@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { createAutosave, parseTags } from "./editing";
+import { makeResolver } from "../core/index";
+import { createAutosave, describeError, linkAction, parseTags } from "./editing";
 
 describe("parseTags", () => {
   test("splits on commas, trims, drops empties and duplicates", () => {
@@ -37,5 +38,32 @@ describe("createAutosave", () => {
     const autosave = createAutosave(async (value: string) => void saved.push(value), 20);
     await autosave.flush();
     expect(saved).toEqual([]);
+  });
+});
+
+describe("linkAction", () => {
+  const resolve = makeResolver(["Aldermere", "Twin", "TWIN"]);
+
+  test("an existing target opens that entry", () => {
+    expect(linkAction(resolve, "aldermere")).toEqual({ kind: "open", name: "Aldermere" });
+  });
+
+  test("a missing target is created", () => {
+    expect(linkAction(resolve, "Ghost")).toEqual({ kind: "create", name: "Ghost" });
+  });
+
+  test("an ambiguous target offers its candidates", () => {
+    expect(linkAction(resolve, "twin")).toEqual({ kind: "choose", names: ["Twin", "TWIN"] });
+  });
+});
+
+describe("describeError", () => {
+  test("explains known error codes", () => {
+    expect(describeError("exists")).toBe("An entry with that name already exists.");
+    expect(describeError("missing")).toBe("That entry no longer exists.");
+  });
+
+  test("falls back to the code itself", () => {
+    expect(describeError("boom")).toBe("boom");
   });
 });

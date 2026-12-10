@@ -3,7 +3,8 @@
   import { ENTRY_TYPES, type Entry, type EntryType } from "../core/entry";
   import { makeResolver } from "../core/index";
   import { api } from "./api";
-  import { createAutosave, parseTags } from "./editing";
+  import Backlinks from "./Backlinks.svelte";
+  import { createAutosave, describeError, linkAction, parseTags } from "./editing";
   import { renderMarkdown } from "./markdown";
   import { arePromptsHidden, promptsFor, setPromptsHidden } from "./prompts";
 
@@ -12,16 +13,26 @@
     names,
     onNavigate,
     onChanged,
+    onRenamed,
+    onDeleted,
   }: {
     name: string;
     names: string[];
     onNavigate: (target: string) => void;
     onChanged: () => void;
+    onRenamed: (newName: string) => void;
+    onDeleted: () => void;
   } = $props();
 
   let entry = $state<Entry | null>(null);
   let tagText = $state("");
   let promptsHidden = $state(false);
+  let backlinks = $state<string[]>([]);
+  let renaming = $state(false);
+  let newName = $state("");
+  let confirmingDelete = $state(false);
+  let message = $state<string | null>(null);
+  let choices = $state<string[]>([]);
 
   const autosave = createAutosave(async (value: Entry) => {
     await api.save({ entry: value });
@@ -34,6 +45,7 @@
     entry = await api.read({ name });
     tagText = entry.tags.join(", ");
     promptsHidden = arePromptsHidden(localStorage, entry.type);
+    backlinks = await api.backlinks({ name });
   });
 
   onDestroy(() => void autosave.flush());
@@ -67,18 +79,69 @@
     setPromptsHidden(localStorage, entry.type, promptsHidden);
   }
 
-  function followLink(event: MouseEvent) {
+  async function followLink(event: MouseEvent) {
     const link = (event.target as HTMLElement).closest<HTMLElement>("a.wikilink");
     if (!link) return;
     event.preventDefault();
-    onNavigate(link.dataset.target!);
+    const action = linkAction(makeResolver(names), link.dataset.target!);
+    if (action.kind === "open") return onNavigate(action.name);
+    if (action.kind === "choose") return void (choices = action.names);
+    await autosave.flush();
+    const created = await api.create({ name: action.name, type: "idea" });
+    if ("error" in created) return void (message = describeError(created.error));
+    onNavigate(created.name);
+  }
+
+  async function submitRename(event: SubmitEvent) {
+    event.preventDefault();
+    await autosave.flush();
+    const result = await api.rename({ oldName: name, newName: newName.trim() });
+    if ("error" in result) return void (message = describeError(result.error));
+    onRenamed(newName.trim());
+  }
+
+  async function confirmDelete() {
+    await autosave.flush();
+    await api.remove({ name });
+    onDeleted();
   }
 </script>
 
 {#if entry}
   <article class="editor">
     <header>
-      <h1>{entry.name}</h1>
+      <div class="title">
+        <h1>{entry.name}</h1>
+        <div class="actions">
+          <button onclick={() => ((renaming = !renaming), (newName = name), (message = null))}>
+            Rename
+          </button>
+          {#if confirmingDelete}
+            <span class="confirm">
+              Delete forever?
+              <button class="danger" onclick={confirmDelete}>Delete</button>
+              <button onclick={() => (confirmingDelete = false)}>Cancel</button>
+            </span>
+          {:else}
+            <button onclick={() => (confirmingDelete = true)}>Delete</button>
+          {/if}
+        </div>
+      </div>
+      {#if renaming}
+        <form class="rename" onsubmit={submitRename}>
+          <input bind:value={newName} aria-label="New name" />
+          <button type="submit" class="primary" disabled={newName.trim() === ""}>Save name</button>
+        </form>
+      {/if}
+      {#if message}<p class="error">{message}</p>{/if}
+      {#if choices.length > 0}
+        <p class="choices">
+          Which one?
+          {#each choices as choice (choice)}
+            <button class="link" onclick={() => onNavigate(choice)}>{choice}</button>
+          {/each}
+        </p>
+      {/if}
       <div class="meta">
         <select value={entry.type} onchange={changeType} aria-label="Type">
           {#each ENTRY_TYPES as option (option)}
@@ -118,5 +181,6 @@
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
       <div class="preview" onclick={followLink}>{@html html}</div>
     </div>
+    <Backlinks names={backlinks} onOpen={onNavigate} />
   </article>
 {/if}

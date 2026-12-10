@@ -3,14 +3,10 @@
   import { ENTRY_TYPES, type EntryType } from "../core/entry";
   import type { EntrySummary } from "../shared/api";
   import { api } from "./api";
+  import { describeError } from "./editing";
   import EntryEditor from "./EntryEditor.svelte";
   import EntryList from "./EntryList.svelte";
   import NewEntryDialog from "./NewEntryDialog.svelte";
-
-  const ERRORS: Record<string, string> = {
-    exists: "An entry with that name already exists.",
-    invalid: "That name can't be used (no slashes, colons or leading dot).",
-  };
 
   let worldPath = $state<string | null>(null);
   let loaded = $state(false);
@@ -49,7 +45,7 @@
 
   async function create(name: string, newType: EntryType): Promise<string | null> {
     const result = await api.create({ name, type: newType });
-    if ("error" in result) return ERRORS[result.error] ?? result.error;
+    if ("error" in result) return describeError(result.error);
     creating = false;
     await reload();
     selected = result.name;
@@ -111,6 +107,14 @@
             names={entries.map((e) => e.name)}
             onNavigate={(target) => (selected = target)}
             onChanged={reload}
+            onRenamed={async (newName) => {
+              await reload();
+              selected = newName;
+            }}
+            onDeleted={async () => {
+              selected = null;
+              await reload();
+            }}
           />
         {/key}
       {:else}

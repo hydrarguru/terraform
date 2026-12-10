@@ -285,3 +285,56 @@ button.link {
 .wikilink.ambiguous {
   text-decoration-style: dotted;
 }
+
+.editor .title {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.editor .actions,
+.editor .confirm,
+.editor .rename {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+button.danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+}
+
+.choices {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin: 0;
+  font-size: 13px;
+}
+
+.backlinks {
+  font-size: 13px;
+}
+
+.backlinks h2 {
+  margin: 0 0 4px;
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.backlinks ul {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0;
+}
+
+.backlinks .hint {
+  margin: 0;
+}
