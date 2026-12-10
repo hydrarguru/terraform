@@ -1,239 +1,116 @@
 <script lang="ts">
-  let count = $state(0);
+  import { onMount } from "svelte";
+  import { ENTRY_TYPES, type EntryType } from "../core/entry";
+  import type { EntrySummary } from "../shared/api";
+  import { api } from "./api";
+  import EntryList from "./EntryList.svelte";
+  import NewEntryDialog from "./NewEntryDialog.svelte";
 
-  function increment() {
-    count += 1;
+  const ERRORS: Record<string, string> = {
+    exists: "An entry with that name already exists.",
+    invalid: "That name can't be used (no slashes, colons or leading dot).",
+  };
+
+  let worldPath = $state<string | null>(null);
+  let loaded = $state(false);
+  let entries = $state<EntrySummary[]>([]);
+  let tags = $state<{ tag: string; count: number }[]>([]);
+  let visibleNames = $state<string[]>([]);
+  let query = $state("");
+  let type = $state<EntryType | "">("");
+  let tag = $state("");
+  let selected = $state<string | null>(null);
+  let creating = $state(false);
+
+  const visible = $derived(entries.filter((e) => visibleNames.includes(e.name)));
+
+  async function runSearch() {
+    const filter = { type: type || undefined, tag: tag || undefined };
+    visibleNames = await api.search({ query, filter });
   }
 
-  function reset() {
-    count = 0;
+  async function reload() {
+    entries = await api.list({});
+    tags = await api.tags({});
+    await runSearch();
   }
+
+  async function openWorld(path: string | null) {
+    worldPath = path;
+    selected = null;
+    if (path) await reload();
+  }
+
+  async function chooseWorld() {
+    const path = await api.pickWorld({});
+    if (path) await openWorld(path);
+  }
+
+  async function create(name: string, newType: EntryType): Promise<string | null> {
+    const result = await api.create({ name, type: newType });
+    if ("error" in result) return ERRORS[result.error] ?? result.error;
+    creating = false;
+    await reload();
+    selected = result.name;
+    return null;
+  }
+
+  onMount(async () => {
+    await openWorld(await api.currentWorld({}));
+    loaded = true;
+  });
+
+  $effect(() => {
+    if (worldPath) runSearch();
+  });
 </script>
 
-<main>
-  <div class="container">
-    <h1>Svelte + Electrobun</h1>
-    <p class="subtitle">A fast desktop app with hot module replacement</p>
-
-    <div class="card">
-      <h2>Interactive Counter</h2>
-      <p>
-        Click the button below to test Svelte reactivity. With HMR enabled, you
-        can edit this component and see changes instantly without losing state.
-      </p>
-      <div class="button-group">
-        <button class="primary" onclick={increment}>
-          Count: {count}
-        </button>
-        <button class="secondary" onclick={reset}>
-          Reset
-        </button>
+{#if !loaded}
+  <main class="center"></main>
+{:else if !worldPath}
+  <main class="center">
+    <h1>Terra Editor</h1>
+    <p>Choose a folder for your world. Each entry is saved there as a Markdown file.</p>
+    <button class="primary" onclick={chooseWorld}>Choose world folder</button>
+  </main>
+{:else}
+  <main class="layout">
+    <aside class="sidebar">
+      <div class="toolbar">
+        <input type="search" placeholder="Search" bind:value={query} />
+        <button class="primary" onclick={() => (creating = true)}>New</button>
       </div>
-    </div>
-
-    <div class="card">
-      <h2>Getting Started</h2>
-      <ul>
-        <li>
-          <span class="number">1.</span>
-          Run <code>hutch run dev</code> for development without HMR
-        </li>
-        <li>
-          <span class="number">2.</span>
-          Run <code>hutch run dev:hmr</code> for development with hot reload
-        </li>
-        <li>
-          <span class="number">3.</span>
-          Run <code>hutch run build:canary</code> to build a canary release
-        </li>
-      </ul>
-    </div>
-
-    <div class="card">
-      <h2>Stack</h2>
-      <div class="stack-grid">
-        <div class="stack-item">
-          <span class="icon">⚡</span>
-          <span>Electrobun</span>
-        </div>
-        <div class="stack-item">
-          <span class="icon">🔶</span>
-          <span>Svelte 5</span>
-        </div>
-        <div class="stack-item">
-          <span class="icon">🔥</span>
-          <span>Vite HMR</span>
-        </div>
-        <div class="stack-item">
-          <span class="icon">📦</span>
-          <span>Bun</span>
-        </div>
+      <div class="filters">
+        <select bind:value={type} aria-label="Type filter">
+          <option value="">All types</option>
+          {#each ENTRY_TYPES as option (option)}
+            <option value={option}>{option}</option>
+          {/each}
+        </select>
+        <select bind:value={tag} aria-label="Tag filter">
+          <option value="">All tags</option>
+          {#each tags as t (t.tag)}
+            <option value={t.tag}>{t.tag} ({t.count})</option>
+          {/each}
+        </select>
       </div>
-    </div>
-
-    <div class="footer">
-      <p>
-        Edit <code>src/mainview/App.svelte</code> and save to see HMR in action
-      </p>
-    </div>
-  </div>
-</main>
-
-<style>
-  main {
-    min-height: 100vh;
-    background: linear-gradient(135deg, #ff3e00 0%, #ff6b35 100%);
-    padding: 40px 20px;
-  }
-
-  .container {
-    max-width: 800px;
-    margin: 0 auto;
-  }
-
-  h1 {
-    color: white;
-    font-size: 3rem;
-    text-align: center;
-    margin-bottom: 8px;
-    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
-  }
-
-  .subtitle {
-    color: rgba(255, 255, 255, 0.9);
-    font-size: 1.25rem;
-    text-align: center;
-    margin-top: 0;
-    margin-bottom: 40px;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
-  }
-
-  .card {
-    background: white;
-    border-radius: 12px;
-    padding: 30px;
-    margin-bottom: 20px;
-    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
-  }
-
-  h2 {
-    color: #ff3e00;
-    margin-top: 0;
-    margin-bottom: 15px;
-  }
-
-  p {
-    color: #666;
-    line-height: 1.6;
-  }
-
-  .button-group {
-    display: flex;
-    gap: 12px;
-    margin-top: 20px;
-  }
-
-  button {
-    padding: 12px 24px;
-    font-size: 1rem;
-    font-weight: 500;
-    border: none;
-    border-radius: 8px;
-    cursor: pointer;
-    transition: all 0.2s ease;
-  }
-
-  button.primary {
-    background: #ff3e00;
-    color: white;
-    box-shadow: 0 2px 4px rgba(255, 62, 0, 0.3);
-  }
-
-  button.primary:hover {
-    background: #e63600;
-    transform: translateY(-1px);
-    box-shadow: 0 4px 8px rgba(255, 62, 0, 0.4);
-  }
-
-  button.secondary {
-    background: #f0f0f0;
-    color: #666;
-  }
-
-  button.secondary:hover {
-    background: #e0e0e0;
-  }
-
-  ul {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-  }
-
-  li {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    padding: 10px 0;
-    color: #666;
-  }
-
-  .number {
-    color: #ff3e00;
-    font-weight: bold;
-  }
-
-  code {
-    background: #f5f5f5;
-    color: #555;
-    padding: 2px 8px;
-    border-radius: 4px;
-    font-family: "Monaco", "Menlo", monospace;
-    font-size: 0.9em;
-  }
-
-  .stack-grid {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 15px;
-  }
-
-  .stack-item {
-    text-align: center;
-    padding: 20px 10px;
-    background: #fafafa;
-    border-radius: 8px;
-  }
-
-  .icon {
-    display: block;
-    font-size: 2rem;
-    margin-bottom: 8px;
-  }
-
-  .footer {
-    text-align: center;
-    color: rgba(255, 255, 255, 0.8);
-    margin-top: 30px;
-    padding: 20px;
-    background: rgba(255, 255, 255, 0.1);
-    border-radius: 8px;
-    backdrop-filter: blur(10px);
-  }
-
-  .footer p {
-    color: inherit;
-    margin: 0;
-  }
-
-  .footer code {
-    background: rgba(255, 255, 255, 0.2);
-    color: white;
-  }
-
-  @media (max-width: 600px) {
-    .stack-grid {
-      grid-template-columns: repeat(2, 1fr);
-    }
-  }
-</style>
+      <EntryList
+        entries={visible}
+        {selected}
+        onSelect={(name) => (selected = name)}
+        onNew={() => (creating = true)}
+      />
+      <button class="link" onclick={chooseWorld}>{worldPath}</button>
+    </aside>
+    <section class="content">
+      {#if selected}
+        <h1>{selected}</h1>
+      {:else}
+        <p class="hint">Select an entry or create a new one.</p>
+      {/if}
+    </section>
+  </main>
+  {#if creating}
+    <NewEntryDialog onCreate={create} onCancel={() => (creating = false)} />
+  {/if}
+{/if}

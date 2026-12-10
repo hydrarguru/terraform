@@ -24,10 +24,10 @@ export type WorldIndex = {
 
 const byName = (a: string, b: string) => a.localeCompare(b);
 
-function makeResolver(entries: Entry[]) {
-  const exact = new Set(entries.map((e) => e.name));
+export function makeResolver(names: string[]) {
+  const exact = new Set(names);
   const byLower = new Map<string, string[]>();
-  for (const { name } of entries) {
+  for (const name of names) {
     const key = name.toLowerCase();
     byLower.set(key, [...(byLower.get(key) ?? []), name]);
   }
@@ -41,7 +41,7 @@ function makeResolver(entries: Entry[]) {
 }
 
 export function buildIndex(entries: Entry[]): WorldIndex {
-  const resolve = makeResolver(entries);
+  const resolve = makeResolver(entries.map((e) => e.name));
   const incoming = new Map<string, Set<string>>();
   const unresolved: { from: string; target: string }[] = [];
 
@@ -86,7 +86,7 @@ export function planRename(
   if (entries.some((e) => e.name.toLowerCase() === newName.toLowerCase())) {
     return { error: "exists" };
   }
-  const resolve = makeResolver(entries);
+  const resolve = makeResolver(entries.map((e) => e.name));
   const rewrite = (body: string) =>
     mapOutsideCode(body, (text) =>
       text.replace(LINK, (whole, target: string, alias: string) => {

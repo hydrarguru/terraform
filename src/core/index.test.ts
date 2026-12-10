@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { Entry, EntryType } from "./entry";
-import { buildIndex, planRename } from "./index";
+import { buildIndex, makeResolver, planRename } from "./index";
 
 const make = (name: string, body = "", type: EntryType = "idea", tags: string[] = []): Entry => ({
   name,
@@ -126,5 +126,13 @@ describe("planRename", () => {
     const ambiguous = [make("Old"), make("OLD"), make("C", "[[old]]")];
     const changed = planRename(ambiguous, "Old", "New") as Entry[];
     expect(changed.map((e) => e.name)).toEqual(["New"]);
+  });
+});
+
+describe("makeResolver", () => {
+  test("resolves a target against a plain list of names", () => {
+    const resolve = makeResolver(["Aldermere", "Venn"]);
+    expect(resolve("venn")).toEqual({ status: "found", name: "Venn" });
+    expect(resolve("Nobody")).toEqual({ status: "missing" });
   });
 });
