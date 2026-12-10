@@ -3,7 +3,7 @@
   import { ENTRY_TYPES, type EntryType } from "../core/entry";
   import type { EntrySummary } from "../shared/api";
   import { api } from "./api";
-  import { describeError } from "./editing";
+  import { describeError, runAfterFlush } from "./editing";
   import EntryEditor from "./EntryEditor.svelte";
   import EntryList from "./EntryList.svelte";
   import NewEntryDialog from "./NewEntryDialog.svelte";
@@ -39,17 +39,20 @@
     if (path) await reload();
   }
 
+  const afterSave = (action: () => void | Promise<void>) =>
+    runAfterFlush(() => editor?.flush() ?? Promise.resolve(), action);
+
+  const navigate = (name: string | null) => afterSave(() => void (selected = name));
+
   async function chooseWorld() {
-    try {
-      await editor?.flush();
-    } catch {
-      return;
-    }
-    const path = await api.pickWorld({});
-    if (path) await openWorld(path);
+    await afterSave(async () => {
+      const path = await api.pickWorld({});
+      if (path) await openWorld(path);
+    });
   }
 
   async function create(name: string, newType: EntryType): Promise<string | null> {
+    if (!(await afterSave(() => {}))) return "Save the open entry first (see the error above it).";
     const result = await api.create({ name, type: newType });
     if ("error" in result) return describeError(result.error);
     creating = false;
@@ -100,7 +103,7 @@
       <EntryList
         entries={visible}
         {selected}
-        onSelect={(name) => (selected = name)}
+        onSelect={navigate}
         onNew={() => (creating = true)}
       />
       <button class="link" onclick={chooseWorld}>{worldPath}</button>
@@ -112,7 +115,7 @@
             bind:this={editor}
             name={selected}
             names={entries.map((e) => e.name)}
-            onNavigate={(target) => (selected = target)}
+            onNavigate={navigate}
             onChanged={reload}
             onRenamed={async (newName) => {
               await reload();

@@ -66,3 +66,16 @@ const ERROR_MESSAGES: Record<string, string> = {
 };
 
 export const describeError = (code: string): string => ERROR_MESSAGES[code] ?? code;
+
+export async function runAfterFlush(
+  flush: (() => Promise<void>) | undefined,
+  action: () => void | Promise<void>,
+): Promise<boolean> {
+  try {
+    await flush?.();
+  } catch {
+    return false;
+  }
+  await action();
+  return true;
+}

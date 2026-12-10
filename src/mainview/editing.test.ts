@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { makeResolver } from "../core/index";
-import { createAutosave, describeError, linkAction, parseTags } from "./editing";
+import { createAutosave, describeError, linkAction, parseTags, runAfterFlush } from "./editing";
 
 describe("parseTags", () => {
   test("splits on commas, trims, drops empties and duplicates", () => {
@@ -124,5 +124,37 @@ describe("describeError", () => {
 
   test("falls back to the code itself", () => {
     expect(describeError("boom")).toBe("boom");
+  });
+});
+
+describe("runAfterFlush", () => {
+  test("runs the action after the flush succeeds", async () => {
+    const events: string[] = [];
+    const ran = await runAfterFlush(
+      async () => void events.push("flushed"),
+      async () => void events.push("action"),
+    );
+    expect(ran).toBe(true);
+    expect(events).toEqual(["flushed", "action"]);
+  });
+
+  test("does not run the action when the flush fails", async () => {
+    let acted = false;
+    const ran = await runAfterFlush(
+      async () => {
+        throw new Error("disk full");
+      },
+      () => {
+        acted = true;
+      },
+    );
+    expect(ran).toBe(false);
+    expect(acted).toBe(false);
+  });
+
+  test("works when there is no editor to flush", async () => {
+    let acted = false;
+    expect(await runAfterFlush(undefined, () => void (acted = true))).toBe(true);
+    expect(acted).toBe(true);
   });
 });
