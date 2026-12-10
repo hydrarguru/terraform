@@ -11,13 +11,16 @@ export function parseTags(text: string): string[] {
 export function createAutosave<T>(save: (value: T) => Promise<void>, delayMs: number) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let pending: { value: T } | undefined;
+  let running: Promise<void> = Promise.resolve();
 
   const flush = async () => {
     clearTimeout(timer);
-    if (!pending) return;
-    const { value } = pending;
-    pending = undefined;
-    await save(value);
+    if (pending) {
+      const { value } = pending;
+      pending = undefined;
+      running = running.catch(() => {}).then(() => save(value));
+    }
+    await running;
   };
 
   return {

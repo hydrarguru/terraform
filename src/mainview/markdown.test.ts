@@ -48,4 +48,21 @@ describe("renderMarkdown", () => {
       'src="../images/a.png"',
     );
   });
+
+  test("a javascript: link is rendered as plain text", () => {
+    const html = renderMarkdown("[x](javascript:alert(1))", resolve);
+    expect(html).not.toContain("javascript:");
+    expect(html).not.toContain("href=");
+  });
+
+  test("an external link has no href so clicking cannot navigate the app", () => {
+    const html = renderMarkdown("[site](https://example.com)", resolve);
+    expect(html).not.toContain("href=");
+    expect(html).toContain('data-url="https://example.com"');
+  });
+
+  test("a remote image is not loaded", () => {
+    const html = renderMarkdown("![logo](https://example.com/a.png)", resolve);
+    expect(html).not.toContain("<img");
+  });
 });

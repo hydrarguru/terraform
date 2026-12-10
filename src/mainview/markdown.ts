@@ -6,7 +6,16 @@ const escapeHtml = (text: string) =>
 
 export function renderMarkdown(body: string, resolve: (target: string) => ResolveResult): string {
   const marked = new Marked({
-    renderer: { html: ({ text }) => escapeHtml(text) },
+    renderer: {
+      html: ({ text }) => escapeHtml(text),
+      link({ href, tokens }) {
+        const label = this.parser.parseInline(tokens);
+        return /^https?:\/\//i.test(href)
+          ? `<a class="external" data-url="${escapeHtml(href)}">${label}</a>`
+          : label;
+      },
+      image: ({ href, text }) => (href.startsWith("../images/") ? false : escapeHtml(text)),
+    },
     extensions: [
       {
         name: "wikilink",

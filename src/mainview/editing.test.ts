@@ -33,6 +33,19 @@ describe("createAutosave", () => {
     expect(saved).toEqual(["a"]);
   });
 
+  test("flush waits for a save that is already running", async () => {
+    const events: string[] = [];
+    const autosave = createAutosave(async (value: string) => {
+      await Bun.sleep(60);
+      events.push(`saved ${value}`);
+    }, 10);
+    autosave.schedule("a");
+    await Bun.sleep(30);
+    await autosave.flush();
+    events.push("flushed");
+    expect(events).toEqual(["saved a", "flushed"]);
+  });
+
   test("flush with nothing pending saves nothing", async () => {
     const saved: string[] = [];
     const autosave = createAutosave(async (value: string) => void saved.push(value), 20);

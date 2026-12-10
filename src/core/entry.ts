@@ -33,6 +33,17 @@ function splitFrontmatter(text: string): { data: Record<string, unknown>; body: 
   }
 }
 
+function toTags(value: unknown): string[] {
+  if (Array.isArray(value)) return value.map(String);
+  if (typeof value === "string" || typeof value === "number") {
+    return String(value)
+      .split(",")
+      .map((tag) => tag.trim())
+      .filter(Boolean);
+  }
+  return [];
+}
+
 export function parseEntry(name: string, text: string): Entry {
   const split = splitFrontmatter(text);
   if (!split) return { name, type: "idea", tags: [], body: text, extra: {} };
@@ -41,7 +52,7 @@ export function parseEntry(name: string, text: string): Entry {
   return {
     name,
     type: isEntryType(type) ? type : "idea",
-    tags: Array.isArray(tags) ? tags.map(String) : [],
+    tags: toTags(tags),
     body: split.body,
     extra,
   };

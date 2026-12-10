@@ -124,9 +124,11 @@
   }
 
   async function followLink(event: MouseEvent) {
-    const link = (event.target as HTMLElement).closest<HTMLElement>("a.wikilink");
-    if (!link) return;
+    const anchor = (event.target as HTMLElement).closest<HTMLElement>("a");
+    if (!anchor) return;
     event.preventDefault();
+    const link = anchor.classList.contains("wikilink") ? anchor : null;
+    if (!link) return;
     const action = linkAction(makeResolver(names), link.dataset.target!);
     if (action.kind === "open") return onNavigate(action.name);
     if (action.kind === "choose") return void (choices = action.names);

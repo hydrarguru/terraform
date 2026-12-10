@@ -41,6 +41,11 @@ describe("parseEntry", () => {
     expect(parseEntry("X", text).body).toBe(text);
   });
 
+  test("a scalar tags value is kept as tags", () => {
+    expect(parseEntry("X", "---\ntags: coast\n---\nb").tags).toEqual(["coast"]);
+    expect(parseEntry("X", "---\ntags: coast, trade\n---\nb").tags).toEqual(["coast", "trade"]);
+  });
+
   test("unknown type falls back to idea and keeps the original value", () => {
     const entry = parseEntry("X", "---\ntype: dragon\n---\nbody");
     expect(entry.type).toBe("idea");
