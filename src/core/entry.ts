@@ -56,7 +56,27 @@ export function serializeEntry(entry: Entry): string {
   return `${FENCE}${stringify({ ...data, ...extra })}---\n${entry.body}`;
 }
 
+const CODE = /(```[\s\S]*?```|`[^`\n]*`)/;
+
+export const LINK = /\[\[([^\]|]+)((?:\|[^\]]*)?)\]\]/g;
+
+export function mapOutsideCode(body: string, fn: (text: string) => string): string {
+  return body
+    .split(CODE)
+    .map((part, i) => (i % 2 === 0 ? fn(part) : part))
+    .join("");
+}
+
 export function extractLinks(body: string): string[] {
-  const withoutCode = body.replace(/```[\s\S]*?```/g, "").replace(/`[^`\n]*`/g, "");
-  return [...withoutCode.matchAll(/\[\[([^\]|]+)(?:\|[^\]]*)?\]\]/g)].map((m) => m[1]!.trim());
+  const links: string[] = [];
+  mapOutsideCode(body, (text) => {
+    for (const match of text.matchAll(LINK)) links.push(match[1]!.trim());
+    return text;
+  });
+  return links;
+}
+
+export function isValidEntryName(name: string): boolean {
+  if (name === "" || name.startsWith(".")) return false;
+  return !/[/\\:\p{Cc}]/u.test(name);
 }

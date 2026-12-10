@@ -1,6 +1,8 @@
 import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { join, parse } from "node:path";
-import { type Entry, parseEntry, serializeEntry } from "../core/entry";
+import { type Entry, isValidEntryName, parseEntry, serializeEntry } from "../core/entry";
+
+export { isValidEntryName };
 
 const ENTRY_EXTENSION = ".md";
 
@@ -12,11 +14,6 @@ export type World = {
   renameFile(oldName: string, newName: string): Promise<void>;
   saveImage(fileName: string, data: Uint8Array): Promise<string>;
 };
-
-export function isValidEntryName(name: string): boolean {
-  if (name === "" || name.startsWith(".")) return false;
-  return !/[/\\:\p{Cc}]/u.test(name);
-}
 
 function assertValid(name: string): void {
   if (!isValidEntryName(name)) throw new Error(`Invalid name: ${JSON.stringify(name)}`);
