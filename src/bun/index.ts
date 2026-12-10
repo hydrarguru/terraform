@@ -1,37 +1,89 @@
-import { BrowserWindow, Updater } from "electrobun/main";
+import { BrowserView, BrowserWindow, Updater, Utils } from "electrobun/main";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { Api } from "../shared/api";
+import type { TerraRPC } from "../shared/rpc";
+import { openWorld } from "./files";
+import { createService } from "./service";
 
-const DEV_SERVER_PORT = 5173;
-const DEV_SERVER_URL = `http://localhost:${DEV_SERVER_PORT}`;
+const DEV_SERVER_URL = "http://localhost:5173";
+const CONFIG_PATH = join(Utils.paths.userData, "config.json");
 
-// Check if Vite dev server is running for HMR
 async function getMainViewUrl(): Promise<string> {
-	const channel = await Updater.localInfo.channel();
-	if (channel === "dev") {
-		try {
-			await fetch(DEV_SERVER_URL, { method: "HEAD" });
-			console.log(`HMR enabled: Using Vite dev server at ${DEV_SERVER_URL}`);
-			return DEV_SERVER_URL;
-		} catch {
-			console.log(
-				"Vite dev server not running. Run 'hutch run dev:hmr' for HMR support.",
-			);
-		}
-	}
-	return "views://mainview/index.html";
+  if ((await Updater.localInfo.channel()) === "dev") {
+    try {
+      await fetch(DEV_SERVER_URL, { method: "HEAD" });
+      return DEV_SERVER_URL;
+    } catch {
+      console.log("Vite dev server not running. Run 'hutch run dev:hmr' for HMR support.");
+    }
+  }
+  return "views://mainview/index.html";
 }
 
-// Create the main application window
-const url = await getMainViewUrl();
+async function loadLastWorld(): Promise<string | null> {
+  try {
+    return JSON.parse(await readFile(CONFIG_PATH, "utf8")).lastWorld ?? null;
+  } catch {
+    return null;
+  }
+}
 
-const mainWindow = new BrowserWindow({
-	title: "Svelte App",
-	url,
-	frame: {
-		width: 900,
-		height: 700,
-		x: 200,
-		y: 200,
-	},
+async function rememberWorld(path: string): Promise<void> {
+  await mkdir(Utils.paths.userData, { recursive: true });
+  await writeFile(CONFIG_PATH, JSON.stringify({ lastWorld: path }));
+}
+
+let worldPath: string | null = null;
+let service: ReturnType<typeof createService> | null = null;
+
+async function useWorld(path: string): Promise<void> {
+  service = createService(await openWorld(path));
+  worldPath = path;
+}
+
+const lastWorld = await loadLastWorld();
+if (lastWorld) await useWorld(lastWorld).catch(() => {});
+
+const requireService = () => {
+  if (!service) throw new Error("No world open");
+  return service;
+};
+
+const handlers: Api = {
+  currentWorld: async () => worldPath,
+  async pickWorld() {
+    const [chosen] = await Utils.openFileDialog({
+      canChooseFiles: false,
+      canChooseDirectory: true,
+      allowsMultipleSelection: false,
+    });
+    if (!chosen) return null;
+    await useWorld(chosen);
+    await rememberWorld(chosen);
+    return chosen;
+  },
+  list: (p) => requireService().list(p),
+  read: (p) => requireService().read(p),
+  save: (p) => requireService().save(p),
+  create: (p) => requireService().create(p),
+  rename: (p) => requireService().rename(p),
+  remove: (p) => requireService().remove(p),
+  backlinks: (p) => requireService().backlinks(p),
+  unresolved: (p) => requireService().unresolved(p),
+  tags: (p) => requireService().tags(p),
+  search: (p) => requireService().search(p),
+  addImage: (p) => requireService().addImage(p),
+};
+
+const rpc = BrowserView.defineRPC<TerraRPC>({
+  maxRequestTime: 30000,
+  handlers: { requests: handlers, messages: {} },
 });
 
-console.log("Svelte app started!");
+new BrowserWindow({
+  title: "Terra Editor",
+  url: await getMainViewUrl(),
+  rpc,
+  frame: { width: 1200, height: 800, x: 120, y: 80 },
+});
