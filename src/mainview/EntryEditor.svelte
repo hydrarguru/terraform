@@ -5,6 +5,7 @@
   import { api } from "./api";
   import Backlinks from "./Backlinks.svelte";
   import { createAutosave, describeError, linkAction, parseTags } from "./editing";
+  import { imageFileName, insertImageMarkdown, isImageFile, safeImageName } from "./images";
   import { renderMarkdown } from "./markdown";
   import { arePromptsHidden, promptsFor, setPromptsHidden } from "./prompts";
 
@@ -33,6 +34,9 @@
   let confirmingDelete = $state(false);
   let message = $state<string | null>(null);
   let choices = $state<string[]>([]);
+  let textarea = $state<HTMLTextAreaElement>();
+  let preview = $state<HTMLElement>();
+  const imageCache = new Map<string, string>();
 
   const autosave = createAutosave(async (value: Entry) => {
     await api.save({ entry: value });
@@ -40,6 +44,46 @@
   }, 500);
 
   const html = $derived(entry ? renderMarkdown(entry.body, makeResolver(names)) : "");
+
+  $effect(() => {
+    if (html) preview?.querySelectorAll("img").forEach(loadImage);
+  });
+
+  async function loadImage(img: HTMLImageElement) {
+    const fileName = imageFileName(img.getAttribute("src") ?? "");
+    if (!fileName) return;
+    if (!imageCache.has(fileName)) imageCache.set(fileName, await api.readImage({ fileName }));
+    img.src = imageCache.get(fileName)!;
+  }
+
+  const toBase64 = (file: File) =>
+    new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve((reader.result as string).split(",")[1]!);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(file);
+    });
+
+  async function addImages(files: File[]) {
+    for (const file of files) {
+      const stored = await api.addImage({
+        fileName: safeImageName(file.name),
+        base64: await toBase64(file),
+      });
+      const alt = stored.replace(/\.[^.]*$/, "");
+      const result = insertImageMarkdown(entry!.body, textarea!.selectionStart, stored, alt);
+      entry!.body = result.body;
+      changed();
+    }
+  }
+
+  function handleImageEvent(event: ClipboardEvent | DragEvent) {
+    const transfer = "clipboardData" in event ? event.clipboardData : event.dataTransfer;
+    const files = [...(transfer?.files ?? [])].filter(isImageFile);
+    if (files.length === 0) return;
+    event.preventDefault();
+    void addImages(files);
+  }
 
   onMount(async () => {
     entry = await api.read({ name });
@@ -174,12 +218,16 @@
     <div class="panes">
       <textarea
         aria-label="Entry text"
+        bind:this={textarea}
         value={entry.body}
         oninput={changeBody}
+        onpaste={handleImageEvent}
+        ondrop={handleImageEvent}
+        ondragover={(e) => e.preventDefault()}
         placeholder="Write here. Link other entries with [[Name]]."
       ></textarea>
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-      <div class="preview" onclick={followLink}>{@html html}</div>
+      <div class="preview" bind:this={preview} onclick={followLink}>{@html html}</div>
     </div>
     <Backlinks names={backlinks} onOpen={onNavigate} />
   </article>

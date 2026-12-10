@@ -19,4 +19,5 @@ export type Api = {
   tags(params: {}): Promise<{ tag: string; count: number }[]>;
   search(params: { query: string; filter?: SearchFilter }): Promise<string[]>;
   addImage(params: { fileName: string; base64: string }): Promise<string>;
+  readImage(params: { fileName: string }): Promise<string>;
 };

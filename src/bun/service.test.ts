@@ -101,4 +101,12 @@ describe("addImage", () => {
     const stored = await service.addImage({ fileName: "a.png", base64: "AQID" });
     expect([...(await readFile(join(root, "images", stored)))]).toEqual([1, 2, 3]);
   });
+
+  test("readImage returns a data url with the right mime type", async () => {
+    const { service } = await setup();
+    const stored = await service.addImage({ fileName: "a.png", base64: "AQID" });
+    expect(await service.readImage({ fileName: stored })).toBe("data:image/png;base64,AQID");
+    const jpg = await service.addImage({ fileName: "b.JPG", base64: "AQID" });
+    expect(await service.readImage({ fileName: jpg })).toBe("data:image/jpeg;base64,AQID");
+  });
 });

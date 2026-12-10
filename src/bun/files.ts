@@ -13,6 +13,7 @@ export type World = {
   deleteEntry(name: string): Promise<void>;
   renameFile(oldName: string, newName: string): Promise<void>;
   saveImage(fileName: string, data: Uint8Array): Promise<string>;
+  readImage(fileName: string): Promise<Uint8Array>;
 };
 
 function assertValid(name: string): void {
@@ -71,6 +72,11 @@ export async function openWorld(root: string): Promise<World> {
       const to = entryPath(newName);
       if (await exists(to)) throw new Error(`Entry already exists: ${newName}`);
       await rename(from, to);
+    },
+
+    async readImage(fileName) {
+      assertValid(fileName);
+      return readFile(join(imagesDir, fileName));
     },
 
     async saveImage(fileName, data) {

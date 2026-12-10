@@ -74,6 +74,7 @@ const handlers: Api = {
   tags: (p) => requireService().tags(p),
   search: (p) => requireService().search(p),
   addImage: (p) => requireService().addImage(p),
+  readImage: (p) => requireService().readImage(p),
 };
 
 const rpc = BrowserView.defineRPC<TerraRPC>({

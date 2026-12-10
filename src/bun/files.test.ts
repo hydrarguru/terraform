@@ -112,4 +112,15 @@ describe("saveImage", () => {
     await expect(world.saveImage("../x.png", new Uint8Array([1]))).rejects.toThrow();
     expect(await readdir(root)).toEqual(["entries", "images"]);
   });
+
+  test("readImage returns the stored bytes", async () => {
+    const world = await openWorld(root);
+    const stored = await world.saveImage("a.png", new Uint8Array([7, 8]));
+    expect([...(await world.readImage(stored))]).toEqual([7, 8]);
+  });
+
+  test("readImage rejects names that escape the images folder", async () => {
+    const world = await openWorld(root);
+    await expect(world.readImage("../entries/x.md")).rejects.toThrow();
+  });
 });

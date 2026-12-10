@@ -3,6 +3,18 @@ import { buildIndex, planRename } from "../core/index";
 import type { Api } from "../shared/api";
 import type { World } from "./files";
 
+const MIME_TYPES: Record<string, string> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  webp: "image/webp",
+  svg: "image/svg+xml",
+};
+
+const mimeTypeFor = (fileName: string) =>
+  MIME_TYPES[fileName.split(".").pop()!.toLowerCase()] ?? "application/octet-stream";
+
 export function createService(world: World): Omit<Api, "currentWorld" | "pickWorld"> {
   const index = async () => buildIndex(await world.listEntries());
 
@@ -56,5 +68,10 @@ export function createService(world: World): Omit<Api, "currentWorld" | "pickWor
     },
 
     addImage: ({ fileName, base64 }) => world.saveImage(fileName, Buffer.from(base64, "base64")),
+
+    async readImage({ fileName }) {
+      const bytes = await world.readImage(fileName);
+      return `data:${mimeTypeFor(fileName)};base64,${Buffer.from(bytes).toString("base64")}`;
+    },
   };
 }
