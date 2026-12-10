@@ -209,3 +209,79 @@ button.link {
   margin: 0;
   font-size: 13px;
 }
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+}
+
+.editor h1 {
+  margin: 0 0 8px;
+}
+
+.editor .meta {
+  display: flex;
+  gap: 8px;
+}
+
+.editor .tags {
+  flex: 1;
+}
+
+.prompts {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 14px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.prompts ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.panes {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.panes textarea {
+  resize: none;
+  line-height: 1.55;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 14px;
+}
+
+.preview {
+  overflow-y: auto;
+  line-height: 1.6;
+}
+
+.preview img {
+  max-width: 100%;
+}
+
+.wikilink {
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.wikilink.unresolved {
+  color: var(--danger);
+  text-decoration-style: dashed;
+}
+
+.wikilink.ambiguous {
+  text-decoration-style: dotted;
+}

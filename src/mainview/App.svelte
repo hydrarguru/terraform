@@ -3,6 +3,7 @@
   import { ENTRY_TYPES, type EntryType } from "../core/entry";
   import type { EntrySummary } from "../shared/api";
   import { api } from "./api";
+  import EntryEditor from "./EntryEditor.svelte";
   import EntryList from "./EntryList.svelte";
   import NewEntryDialog from "./NewEntryDialog.svelte";
 
@@ -104,7 +105,14 @@
     </aside>
     <section class="content">
       {#if selected}
-        <h1>{selected}</h1>
+        {#key selected}
+          <EntryEditor
+            name={selected}
+            names={entries.map((e) => e.name)}
+            onNavigate={(target) => (selected = target)}
+            onChanged={reload}
+          />
+        {/key}
       {:else}
         <p class="hint">Select an entry or create a new one.</p>
       {/if}

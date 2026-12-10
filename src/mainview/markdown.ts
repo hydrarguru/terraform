@@ -1,0 +1,38 @@
+import { Marked, type Tokens } from "marked";
+import type { ResolveResult } from "../core/index";
+
+const escapeHtml = (text: string) =>
+  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+export function renderMarkdown(body: string, resolve: (target: string) => ResolveResult): string {
+  const marked = new Marked({
+    renderer: { html: ({ text }) => escapeHtml(text) },
+    extensions: [
+      {
+        name: "wikilink",
+        level: "inline",
+        start: (src) => src.indexOf("[["),
+        tokenizer(src) {
+          const match = /^\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/.exec(src);
+          if (!match) return undefined;
+          return {
+            type: "wikilink",
+            raw: match[0],
+            target: match[1]!.trim(),
+            label: (match[2] ?? match[1]!).trim(),
+          };
+        },
+        renderer(token: Tokens.Generic) {
+          const result = resolve(token.target);
+          const target = result.status === "found" ? result.name : token.target;
+          const state =
+            result.status === "found"
+              ? ""
+              : ` ${result.status === "missing" ? "unresolved" : "ambiguous"}`;
+          return `<a class="wikilink${state}" data-target="${escapeHtml(target)}">${escapeHtml(token.label)}</a>`;
+        },
+      },
+    ],
+  });
+  return marked.parse(body, { async: false });
+}
