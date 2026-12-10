@@ -18,6 +18,7 @@
   let tag = $state("");
   let selected = $state<string | null>(null);
   let creating = $state(false);
+  let editor = $state<{ flush(): Promise<void> }>();
 
   const visible = $derived(entries.filter((e) => visibleNames.includes(e.name)));
 
@@ -39,6 +40,11 @@
   }
 
   async function chooseWorld() {
+    try {
+      await editor?.flush();
+    } catch {
+      return;
+    }
     const path = await api.pickWorld({});
     if (path) await openWorld(path);
   }
@@ -103,6 +109,7 @@
       {#if selected}
         {#key selected}
           <EntryEditor
+            bind:this={editor}
             name={selected}
             names={entries.map((e) => e.name)}
             onNavigate={(target) => (selected = target)}

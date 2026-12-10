@@ -8,26 +8,40 @@ export function parseTags(text: string): string[] {
   return [...new Set(tags)];
 }
 
-export function createAutosave<T>(save: (value: T) => Promise<void>, delayMs: number) {
+export function createAutosave<T>(
+  save: (value: T) => Promise<void>,
+  delayMs: number,
+  onError: (error: unknown) => void = () => {},
+) {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let pending: { value: T } | undefined;
+  let pending: { value: T; version: number } | undefined;
+  let version = 0;
   let running: Promise<void> = Promise.resolve();
 
   const flush = async () => {
     clearTimeout(timer);
     if (pending) {
-      const { value } = pending;
+      const failed = pending;
       pending = undefined;
-      running = running.catch(() => {}).then(() => save(value));
+      running = running
+        .catch(() => {})
+        .then(async () => {
+          try {
+            await save(failed.value);
+          } catch (error) {
+            if (failed.version === version && !pending) pending = failed;
+            throw error;
+          }
+        });
     }
     await running;
   };
 
   return {
     schedule(value: T) {
-      pending = { value };
+      pending = { value, version: ++version };
       clearTimeout(timer);
-      timer = setTimeout(flush, delayMs);
+      timer = setTimeout(() => flush().catch(onError), delayMs);
     },
     flush,
   };

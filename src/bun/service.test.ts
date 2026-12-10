@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parseEntry } from "../core/entry";
+import { type Entry, parseEntry } from "../core/entry";
 import { openWorld } from "./files";
 import { createService } from "./service";
 
@@ -65,6 +65,49 @@ describe("rename", () => {
     expect(await service.rename({ oldName: "Old", newName: "taken" })).toEqual({ error: "exists" });
     expect((await service.read({ name: "A" })).body).toBe("see [[Old]]");
     expect((await service.read({ name: "Old" })).body).toBe("[[Old]]");
+  });
+
+  test("a failed write leaves the old entry intact and the rename can be retried", async () => {
+    const world = await openWorld(root);
+    let failOn: string | null = "New";
+    const flaky = {
+      ...world,
+      writeEntry: async (entry: Entry) => {
+        if (entry.name === failOn) throw new Error("disk full");
+        return world.writeEntry(entry);
+      },
+    };
+    const service = createService(flaky);
+    await service.save({ entry: withBody("Old", "me") });
+    await service.save({ entry: withBody("A", "see [[Old]]") });
+    await expect(service.rename({ oldName: "Old", newName: "New" })).rejects.toThrow();
+    expect((await service.read({ name: "Old" })).body).toBe("me");
+    failOn = null;
+    expect(await service.rename({ oldName: "Old", newName: "New" })).toEqual({ ok: true });
+    expect((await service.read({ name: "A" })).body).toBe("see [[New]]");
+    expect((await service.list({})).map((e) => e.name)).toEqual(["A", "New"]);
+  });
+
+  test("a failure while rewriting a linking entry can be retried", async () => {
+    const world = await openWorld(root);
+    let failOn: string | null = null;
+    const flaky = {
+      ...world,
+      writeEntry: async (entry: Entry) => {
+        if (entry.name === failOn) throw new Error("disk full");
+        return world.writeEntry(entry);
+      },
+    };
+    const service = createService(flaky);
+    await service.save({ entry: withBody("Old", "me") });
+    await service.save({ entry: withBody("A", "[[Old]]") });
+    await service.save({ entry: withBody("B", "[[Old]]") });
+    failOn = "B";
+    await expect(service.rename({ oldName: "Old", newName: "New" })).rejects.toThrow();
+    failOn = null;
+    expect(await service.rename({ oldName: "Old", newName: "New" })).toEqual({ ok: true });
+    expect((await service.read({ name: "A" })).body).toBe("[[New]]");
+    expect((await service.read({ name: "B" })).body).toBe("[[New]]");
   });
 
   test("an unknown entry returns an error", async () => {

@@ -44,7 +44,9 @@ export function createService(world: World): Omit<Api, "currentWorld" | "pickWor
       if (!entries.some((e) => e.name === oldName)) return { error: "missing" };
       const plan = planRename(entries, oldName, newName);
       if ("error" in plan) return plan;
-      for (const entry of plan) await world.writeEntry(entry);
+      const [renamed, ...linking] = plan;
+      for (const entry of linking) await world.writeEntry(entry);
+      await world.writeEntry(renamed!);
       await world.deleteEntry(oldName);
       return { ok: true };
     },

@@ -46,6 +46,52 @@ describe("createAutosave", () => {
     expect(events).toEqual(["saved a", "flushed"]);
   });
 
+  test("a failed save keeps the edit so the next flush retries it", async () => {
+    const saved: string[] = [];
+    let failures = 1;
+    const autosave = createAutosave(async (value: string) => {
+      if (failures-- > 0) throw new Error("disk full");
+      saved.push(value);
+    }, 10);
+    autosave.schedule("a");
+    await expect(autosave.flush()).rejects.toThrow("disk full");
+    await autosave.flush();
+    expect(saved).toEqual(["a"]);
+  });
+
+  test("a failed save does not overwrite a newer edit", async () => {
+    const saved: string[] = [];
+    let first = true;
+    const autosave = createAutosave(async (value: string) => {
+      if (first) {
+        first = false;
+        await Bun.sleep(30);
+        throw new Error("boom");
+      }
+      saved.push(value);
+    }, 10);
+    autosave.schedule("a");
+    const failing = autosave.flush();
+    autosave.schedule("b");
+    await expect(failing).rejects.toThrow("boom");
+    await autosave.flush();
+    expect(saved).toEqual(["b"]);
+  });
+
+  test("a failure on the timer path is reported to onError", async () => {
+    const errors: string[] = [];
+    const autosave = createAutosave(
+      async () => {
+        throw new Error("nope");
+      },
+      10,
+      (error) => errors.push((error as Error).message),
+    );
+    autosave.schedule("a");
+    await Bun.sleep(50);
+    expect(errors).toEqual(["nope"]);
+  });
+
   test("flush with nothing pending saves nothing", async () => {
     const saved: string[] = [];
     const autosave = createAutosave(async (value: string) => void saved.push(value), 20);

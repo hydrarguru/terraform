@@ -33,15 +33,38 @@
   let newName = $state("");
   let confirmingDelete = $state(false);
   let message = $state<string | null>(null);
+  let saveError = $state<string | null>(null);
   let choices = $state<string[]>([]);
   let textarea = $state<HTMLTextAreaElement>();
   let preview = $state<HTMLElement>();
   const imageCache = new Map<string, string>();
 
-  const autosave = createAutosave(async (value: Entry) => {
-    await api.save({ entry: value });
-    onChanged();
-  }, 500);
+  const describeFailure = (error: unknown) =>
+    `Couldn't save your changes: ${error instanceof Error ? error.message : String(error)}`;
+
+  const autosave = createAutosave(
+    async (value: Entry) => {
+      await api.save({ entry: value });
+      saveError = null;
+      onChanged();
+    },
+    500,
+    (error) => (saveError = describeFailure(error)),
+  );
+
+  export async function flush() {
+    await autosave.flush();
+  }
+
+  async function flushed(): Promise<boolean> {
+    try {
+      await autosave.flush();
+      return true;
+    } catch (error) {
+      saveError = describeFailure(error);
+      return false;
+    }
+  }
 
   const html = $derived(entry ? renderMarkdown(entry.body, makeResolver(names)) : "");
 
@@ -82,7 +105,7 @@
     const files = [...(transfer?.files ?? [])].filter(isImageFile);
     if (files.length === 0) return;
     event.preventDefault();
-    void addImages(files);
+    addImages(files).catch((error) => (message = `Couldn't add the image: ${error}`));
   }
 
   onMount(async () => {
@@ -92,7 +115,7 @@
     backlinks = await api.backlinks({ name });
   });
 
-  onDestroy(() => void autosave.flush());
+  onDestroy(() => void autosave.flush().catch(() => {}));
 
   function changeBody(event: Event) {
     if (!entry) return;
@@ -132,7 +155,7 @@
     const action = linkAction(makeResolver(names), link.dataset.target!);
     if (action.kind === "open") return onNavigate(action.name);
     if (action.kind === "choose") return void (choices = action.names);
-    await autosave.flush();
+    if (!(await flushed())) return;
     const created = await api.create({ name: action.name, type: "idea" });
     if ("error" in created) return void (message = describeError(created.error));
     onNavigate(created.name);
@@ -140,14 +163,14 @@
 
   async function submitRename(event: SubmitEvent) {
     event.preventDefault();
-    await autosave.flush();
+    if (!(await flushed())) return;
     const result = await api.rename({ oldName: name, newName: newName.trim() });
     if ("error" in result) return void (message = describeError(result.error));
     onRenamed(newName.trim());
   }
 
   async function confirmDelete() {
-    await autosave.flush();
+    if (!(await flushed())) return;
     await api.remove({ name });
     onDeleted();
   }
@@ -179,6 +202,7 @@
           <button type="submit" class="primary" disabled={newName.trim() === ""}>Save name</button>
         </form>
       {/if}
+      {#if saveError}<p class="error">{saveError}</p>{/if}
       {#if message}<p class="error">{message}</p>{/if}
       {#if choices.length > 0}
         <p class="choices">
