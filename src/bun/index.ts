@@ -1,4 +1,4 @@
-import { BrowserView, BrowserWindow, Updater, Utils } from "electrobun/main";
+import { ApplicationMenu, BrowserView, BrowserWindow, Updater, Utils } from "electrobun/main";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Api } from "../shared/api";
@@ -82,8 +82,51 @@ const rpc = BrowserView.defineRPC<TerraRPC>({
   handlers: { requests: handlers, messages: {} },
 });
 
+if (process.platform === "darwin")
+  ApplicationMenu.setApplicationMenu([
+    {
+      submenu: [
+        { role: "about" },
+        { type: "divider" },
+        { role: "hide" },
+        { role: "hideOthers" },
+        { role: "showAll" },
+        { type: "divider" },
+        { role: "quit" },
+      ],
+    },
+    {
+      label: "Edit",
+      submenu: [
+        { role: "undo" },
+        { role: "redo" },
+        { type: "divider" },
+        { role: "cut" },
+        { role: "copy" },
+        { role: "paste" },
+        { role: "pasteAndMatchStyle" },
+        { role: "delete" },
+        { role: "selectAll" },
+      ],
+    },
+    {
+      label: "View",
+      submenu: [{ role: "toggleFullScreen" }],
+    },
+    {
+      label: "Window",
+      submenu: [
+        { role: "minimize" },
+        { role: "zoom" },
+        { type: "divider" },
+        { role: "bringAllToFront" },
+      ],
+    },
+  ]);
+
 new BrowserWindow({
   title: "Terraform",
+  titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",
   url: await getMainViewUrl(),
   rpc,
   frame: { width: 1200, height: 800, x: 120, y: 80 },

@@ -291,7 +291,38 @@ button.link {
 
 .pane-toolbar {
   display: flex;
-  justify-content: flex-end;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.pane-toolbar > button:last-child {
+  margin-left: auto;
+}
+
+.format-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+}
+
+.format-bar button {
+  min-width: 28px;
+  padding: 3px 7px;
+  border-color: transparent;
+  background: transparent;
+}
+
+.format-bar button:hover {
+  background: var(--panel);
+}
+
+.format-bar .separator {
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: var(--border);
 }
 
 .pane {
@@ -426,4 +457,49 @@ button.danger {
 
 .backlinks .hint {
   margin: 0;
+}
+
+.titlebar {
+  display: none;
+}
+
+.mac .titlebar {
+  display: block;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 36px;
+  z-index: 0;
+}
+
+.mac .sidebar {
+  padding-top: 44px;
+}
+
+.mac .content {
+  padding-top: 44px;
+}
+
+.mac .sidebar-toggle.floating {
+  top: 6px;
+  left: 84px;
+  z-index: 1;
+}
+
+.mac {
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: default;
+}
+
+.mac textarea,
+.mac input,
+.mac .preview {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.mac button {
+  cursor: default;
 }

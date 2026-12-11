@@ -102,6 +102,7 @@
   </main>
 {:else}
   <main class="layout" class:closed={!sidebarOpen}>
+    <div class="titlebar electrobun-webkit-app-region-drag"></div>
     {#if sidebarOpen}
       <aside class="sidebar">
         <div class="toolbar">

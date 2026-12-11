@@ -6,6 +6,7 @@
   import { caretPoint } from "./caret";
   import Backlinks from "./Backlinks.svelte";
   import { createAutosave, describeError, linkAction, parseTags } from "./editing";
+  import { linePrefix, link, wrap, type Edit } from "./formatting";
   import { imageFileName, insertImageMarkdown, isImageFile, safeImageName } from "./images";
   import LinkSuggestions from "./LinkSuggestions.svelte";
   import { renderMarkdown } from "./markdown";
@@ -230,6 +231,36 @@
     caret = result.caret;
   }
 
+  const FORMAT_BUTTONS: { label: string; title: string; edit: (body: string, from: number, to: number) => Edit }[] = [
+    { label: "B", title: "Bold", edit: (b, s, e) => wrap(b, s, e, "**", "bold") },
+    { label: "I", title: "Italic", edit: (b, s, e) => wrap(b, s, e, "*", "italic") },
+    { label: "S", title: "Strikethrough", edit: (b, s, e) => wrap(b, s, e, "~~", "text") },
+    { label: "H1", title: "Heading 1", edit: (b, s, e) => linePrefix(b, s, e, "# ", true) },
+    { label: "H2", title: "Heading 2", edit: (b, s, e) => linePrefix(b, s, e, "## ", true) },
+    { label: "H3", title: "Heading 3", edit: (b, s, e) => linePrefix(b, s, e, "### ", true) },
+    { label: "•", title: "Bullet list", edit: (b, s, e) => linePrefix(b, s, e, "- ") },
+    { label: "1.", title: "Numbered list", edit: (b, s, e) => linePrefix(b, s, e, "1. ") },
+    { label: "❝", title: "Quote", edit: (b, s, e) => linePrefix(b, s, e, "> ") },
+    { label: "</>", title: "Inline code", edit: (b, s, e) => wrap(b, s, e, "`", "code") },
+    { label: "Link", title: "Link", edit: (b, s, e) => link(b, s, e) },
+    { label: "[[ ]]", title: "Entry link", edit: (b, s, e) => wrap(b, s, e, "[[", "Name") },
+  ];
+
+  function applyFormat(edit: (body: string, from: number, to: number) => Edit) {
+    if (!entry || !textarea) return;
+    const result = edit(entry.body, textarea.selectionStart, textarea.selectionEnd);
+    textarea.focus();
+    textarea.setSelectionRange(result.from, result.to);
+    document.execCommand("insertText", false, result.text);
+    textarea.setSelectionRange(...result.select);
+    trackCaret();
+  }
+
+  function history(command: "undo" | "redo") {
+    textarea?.focus();
+    document.execCommand(command);
+  }
+
   function changed() {
     if (entry) autosave.schedule($state.snapshot(entry));
   }
@@ -335,6 +366,21 @@
     {/if}
 
     <div class="pane-toolbar">
+      {#if mode === "write"}
+        <div class="format-bar" role="toolbar" aria-label="Formatting">
+          <button title="Undo (Cmd/Ctrl+Z)" onmousedown={(e) => e.preventDefault()} onclick={() => history("undo")}>↶</button>
+          <button title="Redo (Cmd/Ctrl+Shift+Z)" onmousedown={(e) => e.preventDefault()} onclick={() => history("redo")}>↷</button>
+          <span class="separator"></span>
+          {#each FORMAT_BUTTONS as button (button.title)}
+            <button
+              title={button.title}
+              aria-label={button.title}
+              onmousedown={(e) => e.preventDefault()}
+              onclick={() => applyFormat(button.edit)}>{button.label}</button
+            >
+          {/each}
+        </div>
+      {/if}
       <button onclick={toggleMode} title="Toggle Write/Preview (Cmd/Ctrl+E)">
         {mode === "write" ? "Preview" : "Write"}
       </button>

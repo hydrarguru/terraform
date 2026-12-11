@@ -9,7 +9,7 @@
 </script>
 
 <button
-  class="sidebar-toggle"
+  class="sidebar-toggle electrobun-webkit-app-region-no-drag"
   class:floating
   onclick={onToggle}
   aria-label={label}
