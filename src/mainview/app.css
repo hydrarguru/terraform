@@ -475,6 +475,10 @@ input:focus-visible {
   padding-inline: var(--space-lg);
 }
 
+.page.rail-closed {
+  grid-template-columns: minmax(0, var(--column));
+}
+
 .column {
   min-width: 0;
 }

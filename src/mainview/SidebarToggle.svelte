@@ -1,17 +1,26 @@
 <script lang="ts">
-  let { open, onToggle }: { open: boolean; onToggle: () => void } = $props();
+  let {
+    open,
+    onToggle,
+    side = "left",
+  }: { open: boolean; onToggle: () => void; side?: "left" | "right" } = $props();
 
-  const label = $derived(open ? "Close sidebar" : "Open sidebar");
+  const label = $derived(
+    side === "left"
+      ? `${open ? "Close" : "Open"} sidebar`
+      : `${open ? "Hide" : "Show"} links and prompts`,
+  );
+  const title = $derived(side === "left" ? `${label} (Cmd/Ctrl+B)` : label);
 </script>
 
 <button
   class="sidebar-toggle electrobun-webkit-app-region-no-drag"
   onclick={onToggle}
   aria-label={label}
-  title="{label} (Cmd/Ctrl+B)"
+  {title}
 >
   <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
     <rect x="3" y="4" width="18" height="16" rx="2.5" />
-    <path d="M9.5 4v16" />
+    <path d={side === "left" ? "M9.5 4v16" : "M14.5 4v16"} />
   </svg>
 </button>

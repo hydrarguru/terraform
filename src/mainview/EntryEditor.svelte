@@ -12,6 +12,7 @@
   import LinkSuggestions from "./LinkSuggestions.svelte";
   import { renderMarkdown } from "./markdown";
   import { arePromptsHidden, promptsFor, setPromptsHidden } from "./prompts";
+  import { isSidebarOpen, setSidebarOpen } from "./sidebar";
   import { activeLinkQuery, applySuggestion, suggestNames } from "./wikilinks";
 
   const SUGGESTION_ROW_HEIGHT = 30;
@@ -48,6 +49,12 @@
   let message = $state<string | null>(null);
   let saveError = $state<string | null>(null);
   let saving = $state(false);
+  let railOpen = $state(isSidebarOpen(localStorage, "rail"));
+
+  function toggleRail() {
+    railOpen = !railOpen;
+    setSidebarOpen(localStorage, railOpen, "rail");
+  }
   let choices = $state<string[]>([]);
   let textarea = $state<HTMLTextAreaElement>();
   let pane = $state<HTMLElement>();
@@ -348,9 +355,10 @@
           <button class="quiet" onclick={() => (confirmingDelete = true)}>Delete</button>
         {/if}
       </div>
+      <SidebarToggle side="right" open={railOpen} onToggle={toggleRail} />
     </div>
 
-    <div class="page">
+    <div class="page" class:rail-closed={!railOpen}>
       <div class="column">
       {#if renaming || saveError || message || choices.length > 0}
         <div class="notices">
@@ -431,6 +439,7 @@
 
       </div>
 
+      {#if railOpen}
       <aside class="rail" aria-label="About this entry">
         <Backlinks names={backlinks} onOpen={onNavigate} />
         <section class="prompts" aria-labelledby="prompts-head">
@@ -447,6 +456,7 @@
           {/if}
         </section>
       </aside>
+      {/if}
     </div>
   </article>
 {/if}
