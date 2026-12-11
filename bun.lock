@@ -5,6 +5,7 @@
       "name": "terraform",
       "dependencies": {
         "@fontsource-variable/epilogue": "^5.3.1",
+        "@lucide/svelte": "^1.90.0",
         "marked": "^18.4.1",
         "yaml": "^2.9.1",
       },
@@ -82,6 +83,8 @@
     "@jridgewell/sourcemap-codec": ["@jridgewell/sourcemap-codec@1.6.0", "", {}, "sha512-T7jf+5zgsZHwNJ4lvQ7/aezbyk0nNX+zJVWpmHA7VYsEx7a7qr5Rg5IbtJFqkgze5Y2sruq1RUY8Q837Od7iFw=="],
 
     "@jridgewell/trace-mapping": ["@jridgewell/trace-mapping@0.3.31", "", { "dependencies": { "@jridgewell/resolve-uri": "^3.1.0", "@jridgewell/sourcemap-codec": "^1.4.14" } }, "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw=="],
+
+    "@lucide/svelte": ["@lucide/svelte@1.90.0", "", { "peerDependencies": { "svelte": "^5" } }, "sha512-4qiHgjcqWSkh5EM3B9X1HvR5VJ/ni1f7T0GzMDoHY7hYA6nTwi+rMmT9QfZQCsqgbpriXPpcOYdT/4yWe+AXbA=="],
 
     "@rollup/rollup-android-arm-eabi": ["@rollup/rollup-android-arm-eabi@4.70.2", "", { "os": "android", "cpu": "arm" }, "sha512-t2ZuK7AkeKqvSJFy2O48RnHVSCap7dx8B6F4WX31qNixIzjA5W/6y8biD/TYzQIUS1RGXULS9aN/QTladNYvBg=="],
 

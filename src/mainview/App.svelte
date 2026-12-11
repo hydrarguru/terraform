@@ -1,11 +1,14 @@
 <script lang="ts">
+  import { Layers, Plus } from "@lucide/svelte";
   import { onMount } from "svelte";
   import { ENTRY_TYPES, type EntryType } from "../core/entry";
   import type { EntrySummary } from "../shared/api";
+  import { ACCENTS, readAccentHue, saveAccentHue } from "./accent";
   import { api } from "./api";
   import { describeError, runAfterFlush } from "./editing";
   import EntryEditor from "./EntryEditor.svelte";
   import EntryList from "./EntryList.svelte";
+  import { TYPE_ICONS } from "./icons";
   import SidebarToggle from "./SidebarToggle.svelte";
   import NewEntryDialog from "./NewEntryDialog.svelte";
   import { isSidebarOpen, setSidebarOpen } from "./sidebar";
@@ -23,6 +26,12 @@
   let pendingName = $state<string | null>(null);
   let editor = $state<{ flush(): Promise<void> }>();
   let sidebarOpen = $state(isSidebarOpen(localStorage));
+  let accentHue = $state(readAccentHue(localStorage));
+
+  $effect(() => {
+    document.documentElement.style.setProperty("--accent-hue", String(accentHue));
+    saveAccentHue(localStorage, accentHue);
+  });
 
   const toggleSidebar = () => {
     sidebarOpen = !sidebarOpen;
@@ -108,13 +117,18 @@
       <aside class="sidebar" aria-label="Entries">
         <div class="sidebar-head">
           <p class="world" title={worldPath}>{worldName}</p>
-          <button class="primary" onclick={() => (creating = true)}>New entry</button>
+          <button class="primary" onclick={() => (creating = true)}><Plus size={16} aria-hidden="true" />New entry</button>
         </div>
         <input type="search" placeholder="Search entries" aria-label="Search entries" bind:value={query} />
         <div class="chips" role="group" aria-label="Filter by type">
-          <button aria-pressed={type === ""} onclick={() => (type = "")}>All</button>
+          <button aria-pressed={type === ""} onclick={() => (type = "")} aria-label="All types" title="All types">
+            <Layers size={14} aria-hidden="true" />
+          </button>
           {#each ENTRY_TYPES as option (option)}
-            <button aria-pressed={type === option} onclick={() => (type = option)}>{option}</button>
+            {@const Icon = TYPE_ICONS[option]}
+            <button aria-pressed={type === option} onclick={() => (type = option)} aria-label={option} title={option}>
+              <Icon size={14} aria-hidden="true" />
+            </button>
           {/each}
           {#if tags.length > 0}
             <select class:chosen={tag !== ""} bind:value={tag} aria-label="Tag filter">
@@ -131,6 +145,18 @@
           onSelect={navigate}
           onNew={() => (creating = true)}
         />
+        <div class="accents" role="radiogroup" aria-label="Accent colour">
+          {#each ACCENTS as accent (accent.hue)}
+            <button
+              role="radio"
+              aria-checked={accentHue === accent.hue}
+              aria-label={accent.name}
+              title={accent.name}
+              style:--swatch-hue={accent.hue}
+              onclick={() => (accentHue = accent.hue)}
+            ></button>
+          {/each}
+        </div>
         <button class="world-path" onclick={chooseWorld} title="Choose another world folder">{worldPath}</button>
       </aside>
     {/if}

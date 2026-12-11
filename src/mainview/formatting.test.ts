@@ -28,6 +28,23 @@ describe("linePrefix", () => {
     expect(run(body, linePrefix(body, 0, body.length, "- ")).body).toBe("one\ntwo");
   });
 
+  test("leaves the caret after the prefix on an empty line so typing keeps it", () => {
+    const body = "one\n";
+    const result = run(body, linePrefix(body, 4, 4, "## ", true));
+    expect(result.body).toBe("one\n## ");
+    expect(result.selection).toEqual([7, 7]);
+  });
+
+  test("leaves the caret at the line end when nothing was selected", () => {
+    const body = "title";
+    expect(run(body, linePrefix(body, 2, 2, "- ")).selection).toEqual([7, 7]);
+  });
+
+  test("keeps a multi-line selection selected", () => {
+    const body = "one\ntwo";
+    expect(run(body, linePrefix(body, 0, 7, "- ")).selection).toEqual([0, 11]);
+  });
+
   test("replaces an existing heading level", () => {
     const body = "# title";
     expect(run(body, linePrefix(body, 0, 0, "## ", true)).body).toBe("## title");

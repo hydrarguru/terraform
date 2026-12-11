@@ -1,5 +1,27 @@
 <script lang="ts">
-  import { onDestroy, onMount, tick } from "svelte";
+  import {
+    BookOpen,
+    Bold,
+    Brackets,
+    CircleQuestionMark,
+    Code,
+    Heading1,
+    Heading2,
+    Heading3,
+    Italic,
+    Link,
+    List,
+    ListOrdered,
+    PenLine,
+    Quote,
+    Redo2,
+    Strikethrough,
+    Tag,
+    TextCursorInput,
+    Trash2,
+    Undo2,
+  } from "@lucide/svelte";
+  import { onDestroy, onMount, tick, type Component } from "svelte";
   import type { Entry } from "../core/entry";
   import { makeResolver } from "../core/index";
   import { api } from "./api";
@@ -8,6 +30,7 @@
   import SidebarToggle from "./SidebarToggle.svelte";
   import { createAutosave, describeError, linkAction, parseTags } from "./editing";
   import { linePrefix, link, wrap, type Edit } from "./formatting";
+  import { TYPE_ICONS } from "./icons";
   import { imageFileName, insertImageMarkdown, isImageFile, safeImageName } from "./images";
   import LinkSuggestions from "./LinkSuggestions.svelte";
   import { renderMarkdown } from "./markdown";
@@ -97,6 +120,7 @@
 
   const article = (word: string) => (/^[aeiou]/.test(word) ? "an" : "a");
 
+  const TypeIcon = $derived(TYPE_ICONS[entry!.type]);
   const html = $derived(entry ? renderMarkdown(entry.body, makeResolver(names)) : "");
 
   $effect(() => {
@@ -251,19 +275,19 @@
     caret = result.caret;
   }
 
-  const FORMAT_BUTTONS: { label: string; title: string; edit: (body: string, from: number, to: number) => Edit }[] = [
-    { label: "B", title: "Bold", edit: (b, s, e) => wrap(b, s, e, "**", "bold") },
-    { label: "I", title: "Italic", edit: (b, s, e) => wrap(b, s, e, "*", "italic") },
-    { label: "S", title: "Strikethrough", edit: (b, s, e) => wrap(b, s, e, "~~", "text") },
-    { label: "H1", title: "Heading 1", edit: (b, s, e) => linePrefix(b, s, e, "# ", true) },
-    { label: "H2", title: "Heading 2", edit: (b, s, e) => linePrefix(b, s, e, "## ", true) },
-    { label: "H3", title: "Heading 3", edit: (b, s, e) => linePrefix(b, s, e, "### ", true) },
-    { label: "•", title: "Bullet list", edit: (b, s, e) => linePrefix(b, s, e, "- ") },
-    { label: "1.", title: "Numbered list", edit: (b, s, e) => linePrefix(b, s, e, "1. ") },
-    { label: "❝", title: "Quote", edit: (b, s, e) => linePrefix(b, s, e, "> ") },
-    { label: "</>", title: "Inline code", edit: (b, s, e) => wrap(b, s, e, "`", "code") },
-    { label: "Link", title: "Link", edit: (b, s, e) => link(b, s, e) },
-    { label: "[[ ]]", title: "Entry link", edit: (b, s, e) => wrap(b, s, e, "[[", "Name") },
+  const FORMAT_BUTTONS: { icon: Component; title: string; edit: (body: string, from: number, to: number) => Edit }[] = [
+    { icon: Bold, title: "Bold", edit: (b, s, e) => wrap(b, s, e, "**", "bold") },
+    { icon: Italic, title: "Italic", edit: (b, s, e) => wrap(b, s, e, "*", "italic") },
+    { icon: Strikethrough, title: "Strikethrough", edit: (b, s, e) => wrap(b, s, e, "~~", "text") },
+    { icon: Heading1, title: "Heading 1", edit: (b, s, e) => linePrefix(b, s, e, "# ", true) },
+    { icon: Heading2, title: "Heading 2", edit: (b, s, e) => linePrefix(b, s, e, "## ", true) },
+    { icon: Heading3, title: "Heading 3", edit: (b, s, e) => linePrefix(b, s, e, "### ", true) },
+    { icon: List, title: "Bullet list", edit: (b, s, e) => linePrefix(b, s, e, "- ") },
+    { icon: ListOrdered, title: "Numbered list", edit: (b, s, e) => linePrefix(b, s, e, "1. ") },
+    { icon: Quote, title: "Quote", edit: (b, s, e) => linePrefix(b, s, e, "> ") },
+    { icon: Code, title: "Inline code", edit: (b, s, e) => wrap(b, s, e, "`", "code") },
+    { icon: Link, title: "Link", edit: (b, s, e) => link(b, s, e) },
+    { icon: Brackets, title: "Entry link", edit: (b, s, e) => wrap(b, s, e, "[[", "Name") },
   ];
 
   function applyFormat(edit: (body: string, from: number, to: number) => Edit) {
@@ -335,12 +359,12 @@
           <button
             aria-pressed={mode === "preview"}
             onclick={() => mode === "write" && toggleMode()}
-            title="Toggle Read/Write (Cmd/Ctrl+E)">Read</button
+            title="Toggle Read/Write (Cmd/Ctrl+E)"><BookOpen size={16} aria-hidden="true" />Read</button
           >
           <button
             aria-pressed={mode === "write"}
             onclick={() => mode === "preview" && toggleMode()}
-            title="Toggle Read/Write (Cmd/Ctrl+E)">Write</button
+            title="Toggle Read/Write (Cmd/Ctrl+E)"><PenLine size={16} aria-hidden="true" />Write</button
           >
         </div>
         <span class="save-state" class:failed={saveError} role="status">
@@ -348,7 +372,7 @@
         </span>
         <div class="actions">
           <button class="quiet" onclick={() => ((renaming = !renaming), (newName = name), (message = null))}>
-            Rename
+            <TextCursorInput size={16} aria-hidden="true" />Rename
           </button>
           {#if confirmingDelete}
             <span class="confirm">
@@ -357,7 +381,7 @@
               <button class="quiet" onclick={() => (confirmingDelete = false)}>Cancel</button>
             </span>
           {:else}
-            <button class="quiet" onclick={() => (confirmingDelete = true)}>Delete</button>
+            <button class="quiet" onclick={() => (confirmingDelete = true)}><Trash2 size={16} aria-hidden="true" />Delete</button>
           {/if}
         </div>
         <SidebarToggle side="right" open={railOpen} onToggle={toggleRail} />
@@ -389,7 +413,8 @@
           <header class="entry-title">
             <h1>{entry.name}</h1>
             <div class="tags">
-              <span class="tag tag-type">{entry.type}</span>
+              <span class="tag tag-type"><TypeIcon size={13} aria-hidden="true" />{entry.type}</span>
+              <Tag size={14} class="tags-icon" aria-hidden="true" />
               <input
                 aria-label="Tags"
                 placeholder="add tags, separated by commas"
@@ -402,15 +427,16 @@
 
           {#if mode === "write"}
             <div class="format-bar" role="toolbar" aria-label="Formatting">
-              <button title="Undo (Cmd/Ctrl+Z)" onmousedown={(e) => e.preventDefault()} onclick={() => history("undo")}>↶</button>
-              <button title="Redo (Cmd/Ctrl+Shift+Z)" onmousedown={(e) => e.preventDefault()} onclick={() => history("redo")}>↷</button>
+              <button title="Undo (Cmd/Ctrl+Z)" onmousedown={(e) => e.preventDefault()} onclick={() => history("undo")} aria-label="Undo"><Undo2 size={17} aria-hidden="true" /></button>
+              <button title="Redo (Cmd/Ctrl+Shift+Z)" onmousedown={(e) => e.preventDefault()} onclick={() => history("redo")} aria-label="Redo"><Redo2 size={17} aria-hidden="true" /></button>
               <span class="separator"></span>
               {#each FORMAT_BUTTONS as button (button.title)}
+                {@const Icon = button.icon}
                 <button
                   title={button.title}
                   aria-label={button.title}
                   onmousedown={(e) => e.preventDefault()}
-                  onclick={() => applyFormat(button.edit)}>{button.label}</button
+                  onclick={() => applyFormat(button.edit)}><Icon size={17} aria-hidden="true" /></button
                 >
               {/each}
             </div>
@@ -449,7 +475,7 @@
         <Backlinks names={backlinks} onOpen={onNavigate} />
         <section class="prompts" aria-labelledby="prompts-head">
           <div class="rail-head">
-            <h2 id="prompts-head">Prompts for {article(entry.type)} {entry.type}</h2>
+            <h2 id="prompts-head"><CircleQuestionMark size={16} aria-hidden="true" />Prompts for {article(entry.type)} {entry.type}</h2>
             <button class="link muted" onclick={togglePrompts}>{promptsHidden ? "Show" : "Hide"}</button>
           </div>
           {#if !promptsHidden}

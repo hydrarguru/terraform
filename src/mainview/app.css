@@ -1,5 +1,6 @@
 :root {
   color-scheme: light dark;
+  --accent-hue: 145;
   --space-3xs: 2px;
   --space-2xs: 4px;
   --space-xs: 8px;
@@ -24,10 +25,10 @@
   --color-ink-2: oklch(28% 0 0);
   --color-muted: oklch(44% 0 0);
   --color-rule: oklch(89% 0.004 100);
-  --color-accent: oklch(48% 0.075 145);
-  --color-accent-2: oklch(42% 0.07 145);
-  --color-accent-soft: oklch(94.5% 0.03 140);
-  --color-accent-soft-ink: oklch(30% 0.05 145);
+  --color-accent: oklch(48% 0.075 var(--accent-hue));
+  --color-accent-2: oklch(42% 0.07 var(--accent-hue));
+  --color-accent-soft: oklch(94.5% 0.03 var(--accent-hue));
+  --color-accent-soft-ink: oklch(30% 0.05 var(--accent-hue));
   --color-focus: var(--color-accent);
   --color-error: oklch(52% 0.19 27);
   --color-error-ink: oklch(99.5% 0.003 100);
@@ -57,10 +58,10 @@
     --color-ink-2: oklch(86% 0.006 90);
     --color-muted: oklch(70% 0.008 90);
     --color-rule: oklch(31% 0.008 80);
-    --color-accent: oklch(74% 0.09 145);
-    --color-accent-2: oklch(80% 0.08 145);
-    --color-accent-soft: oklch(30% 0.045 145);
-    --color-accent-soft-ink: oklch(91% 0.05 140);
+    --color-accent: oklch(74% 0.09 var(--accent-hue));
+    --color-accent-2: oklch(80% 0.08 var(--accent-hue));
+    --color-accent-soft: oklch(30% 0.045 var(--accent-hue));
+    --color-accent-soft-ink: oklch(91% 0.05 var(--accent-hue));
     --color-error: oklch(72% 0.15 27);
     --color-error-ink: oklch(18% 0.006 80);
     --color-scrim: oklch(8% 0 0 / 0.55);
@@ -294,6 +295,11 @@ input:focus-visible {
   font-size: var(--text-xs);
 }
 
+.chips button {
+  min-width: 36px;
+  padding: 0;
+}
+
 .chips button:hover,
 .chips select:hover {
   background: transparent;
@@ -319,8 +325,8 @@ input:focus-visible {
 }
 
 .entry-list button {
-  justify-content: space-between;
-  align-items: baseline;
+  justify-content: flex-start;
+  align-items: center;
   gap: var(--space-sm);
   width: 100%;
   min-height: 40px;
@@ -331,6 +337,7 @@ input:focus-visible {
 }
 
 .entry-list .name {
+  flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -349,8 +356,39 @@ input:focus-visible {
   color: var(--color-accent-soft-ink);
 }
 
+.entry-list .type-icon {
+  flex: none;
+  color: var(--color-muted);
+}
+
+.entry-list button.active .type-icon,
 .entry-list button.active .type {
   color: var(--color-accent-soft-ink);
+}
+
+.accents {
+  display: flex;
+  gap: var(--space-xs);
+  padding: 0 var(--space-xs);
+}
+
+.accents button {
+  min-height: 0;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 2px solid var(--color-paper-2);
+  background: oklch(55% 0.09 var(--swatch-hue));
+  box-shadow: 0 0 0 1px var(--color-rule);
+}
+
+.accents button:hover {
+  background: oklch(55% 0.09 var(--swatch-hue));
+  box-shadow: 0 0 0 1px var(--color-muted);
+}
+
+.accents button[aria-checked="true"] {
+  box-shadow: 0 0 0 2px var(--color-ink);
 }
 
 .world-path {
@@ -531,8 +569,14 @@ input:focus-visible {
 }
 
 .tag-type {
+  gap: var(--space-2xs);
   background: var(--color-ink);
   color: var(--color-paper);
+}
+
+.tags-icon {
+  margin-left: var(--space-2xs);
+  color: var(--color-muted);
 }
 
 .tags input {
@@ -566,7 +610,11 @@ input:focus-visible {
 
 .format-bar button:hover {
   color: var(--color-ink);
-  background: var(--color-paper-2);
+  background: var(--color-paper-3);
+}
+
+.format-bar button:active {
+  background: var(--color-rule);
 }
 
 .format-bar .separator {
@@ -690,6 +738,9 @@ input:focus-visible {
 }
 
 .rail h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
   margin-bottom: var(--space-xs);
   font-size: var(--text-sm);
   letter-spacing: normal;
