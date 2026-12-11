@@ -44,6 +44,7 @@
   --prose-leading: 1.7;
   --column: 48rem;
   --side-w: 300px;
+  --rail-w: 240px;
   --bar-h: 56px;
 }
 
@@ -377,6 +378,7 @@ input:focus-visible {
 
 .content {
   position: relative;
+  container-type: inline-size;
   min-height: 0;
   overflow-y: auto;
 }
@@ -464,11 +466,17 @@ input:focus-visible {
   font-size: var(--text-sm);
 }
 
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, var(--column)) var(--rail-w);
+  justify-content: center;
+  align-items: start;
+  gap: var(--space-xl);
+  padding-inline: var(--space-lg);
+}
+
 .column {
-  width: 100%;
-  max-width: var(--column);
-  margin-inline: auto;
-  padding-inline: var(--space-xl);
+  min-width: 0;
 }
 
 .notices {
@@ -659,10 +667,12 @@ input:focus-visible {
 }
 
 .rail {
+  position: sticky;
+  top: calc(var(--bar-h) + var(--space-md));
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-xl);
-  padding-bottom: var(--space-3xl);
+  padding-top: var(--space-2xl);
+  padding-bottom: var(--space-xl);
   font-size: var(--text-sm);
 }
 
@@ -839,8 +849,22 @@ input:focus-visible {
   cursor: default;
 }
 
-@media (max-width: 52rem) {
-  .column {
+@container (max-width: 50rem) {
+  .page {
+    grid-template-columns: minmax(0, var(--column));
+    padding-inline: var(--space-xl);
+  }
+
+  .rail {
+    position: static;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-top: 0;
+    padding-bottom: var(--space-3xl);
+  }
+}
+
+@container (max-width: 40rem) {
+  .page {
     padding-inline: var(--space-md);
   }
 

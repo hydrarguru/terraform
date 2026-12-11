@@ -350,7 +350,8 @@
       </div>
     </div>
 
-    <div class="column">
+    <div class="page">
+      <div class="column">
       {#if renaming || saveError || message || choices.length > 0}
         <div class="notices">
           {#if renaming}
@@ -428,7 +429,9 @@
         {/if}
       </div>
 
-      <div class="rail">
+      </div>
+
+      <aside class="rail" aria-label="About this entry">
         <Backlinks names={backlinks} onOpen={onNavigate} />
         <section class="prompts" aria-labelledby="prompts-head">
           <div class="rail-head">
@@ -443,7 +446,7 @@
             </ul>
           {/if}
         </section>
-      </div>
+      </aside>
     </div>
   </article>
 {/if}
