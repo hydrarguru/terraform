@@ -34,6 +34,21 @@ describe("save", () => {
     expect(read.type).toBe("place");
     expect(read.body).toBe("forged body");
   });
+
+  test("a failed read of an existing entry does not let the type change", async () => {
+    const { world } = await setup();
+    await world.writeEntry({ ...withBody("Aldermere", "body"), type: "place" });
+    const failing = {
+      ...world,
+      readEntry: async () => {
+        throw new Error("EIO");
+      },
+    };
+    await createService(failing)
+      .save({ entry: { ...withBody("Aldermere", "forged"), type: "character" } })
+      .catch(() => {});
+    expect((await world.readEntry("Aldermere")).type).toBe("place");
+  });
 });
 
 describe("create", () => {

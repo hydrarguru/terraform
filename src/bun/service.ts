@@ -27,12 +27,7 @@ export function createService(world: World): Omit<Api, "currentWorld" | "pickWor
     read: ({ name }) => world.readEntry(name),
 
     async save({ entry }) {
-      let stored: Entry | undefined;
-      try {
-        stored = await world.readEntry(entry.name);
-      } catch {
-        // readEntry throws when the entry does not exist yet, i.e. a first save
-      }
+      const stored = (await world.hasEntry(entry.name)) && (await world.readEntry(entry.name));
       await world.writeEntry(stored ? { ...entry, type: stored.type } : entry);
     },
 
