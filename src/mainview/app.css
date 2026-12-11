@@ -44,7 +44,7 @@
   --prose-leading: 1.7;
   --column: 48rem;
   --side-w: 300px;
-  --rail-w: 240px;
+  --rail-w: 260px;
   --bar-h: 56px;
 }
 
@@ -466,17 +466,25 @@ input:focus-visible {
   font-size: var(--text-sm);
 }
 
-.page {
+.editor {
   display: grid;
-  grid-template-columns: minmax(0, var(--column)) var(--rail-w);
-  justify-content: center;
-  align-items: start;
-  gap: var(--space-xl);
-  padding-inline: var(--space-lg);
+  grid-template-columns: minmax(0, 1fr) var(--rail-w);
+  height: 100%;
 }
 
-.page.rail-closed {
-  grid-template-columns: minmax(0, var(--column));
+.editor.rail-closed {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.editor-main {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.page {
+  max-width: calc(var(--column) + 2 * var(--space-xl));
+  margin-inline: auto;
+  padding-inline: var(--space-xl);
 }
 
 .column {
@@ -671,12 +679,13 @@ input:focus-visible {
 }
 
 .rail {
-  position: sticky;
-  top: calc(var(--bar-h) + var(--space-md));
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: var(--space-xl);
-  padding-top: var(--space-2xl);
-  padding-bottom: var(--space-xl);
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-lg) var(--space-md);
+  border-left: var(--rule-hair) solid var(--color-rule);
   font-size: var(--text-sm);
 }
 
@@ -853,27 +862,9 @@ input:focus-visible {
   cursor: default;
 }
 
-@container (max-width: 50rem) {
-  .page {
-    grid-template-columns: minmax(0, var(--column));
-    padding-inline: var(--space-xl);
-  }
-
-  .rail {
-    position: static;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    padding-top: 0;
-    padding-bottom: var(--space-3xl);
-  }
-}
-
 @container (max-width: 40rem) {
   .page {
     padding-inline: var(--space-md);
-  }
-
-  .rail {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 

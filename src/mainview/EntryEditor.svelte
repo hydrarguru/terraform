@@ -153,6 +153,10 @@
         event.preventDefault();
         void toggleMode();
       }
+      if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === "b") {
+        event.preventDefault();
+        if (!event.repeat) toggleRail();
+      }
     };
     window.addEventListener("keydown", onKeydown);
     return () => window.removeEventListener("keydown", onKeydown);
@@ -323,123 +327,124 @@
 </script>
 
 {#if entry}
-  <article class="editor">
-    <div class="entry-bar">
-      <SidebarToggle open={sidebarOpen} onToggle={onToggleSidebar} />
-      <div class="segmented" role="group" aria-label="Mode">
-        <button
-          aria-pressed={mode === "preview"}
-          onclick={() => mode === "write" && toggleMode()}
-          title="Toggle Read/Write (Cmd/Ctrl+E)">Read</button
-        >
-        <button
-          aria-pressed={mode === "write"}
-          onclick={() => mode === "preview" && toggleMode()}
-          title="Toggle Read/Write (Cmd/Ctrl+E)">Write</button
-        >
-      </div>
-      <span class="save-state" class:failed={saveError} role="status">
-        {saveError ? "Not saved" : saving ? "Saving…" : "Saved"}
-      </span>
-      <div class="actions">
-        <button class="quiet" onclick={() => ((renaming = !renaming), (newName = name), (message = null))}>
-          Rename
-        </button>
-        {#if confirmingDelete}
-          <span class="confirm">
-            Delete forever?
-            <button class="danger" onclick={confirmDelete}>Delete</button>
-            <button class="quiet" onclick={() => (confirmingDelete = false)}>Cancel</button>
-          </span>
-        {:else}
-          <button class="quiet" onclick={() => (confirmingDelete = true)}>Delete</button>
-        {/if}
-      </div>
-      <SidebarToggle side="right" open={railOpen} onToggle={toggleRail} />
-    </div>
-
-    <div class="page" class:rail-closed={!railOpen}>
-      <div class="column">
-      {#if renaming || saveError || message || choices.length > 0}
-        <div class="notices">
-          {#if renaming}
-            <form class="rename" onsubmit={submitRename}>
-              <input bind:value={newName} aria-label="New name" />
-              <button type="submit" class="primary" disabled={newName.trim() === ""}>Save name</button>
-            </form>
+  <article class="editor" class:rail-closed={!railOpen}>
+    <div class="editor-main">
+      <div class="entry-bar">
+        <SidebarToggle open={sidebarOpen} onToggle={onToggleSidebar} />
+        <div class="segmented" role="group" aria-label="Mode">
+          <button
+            aria-pressed={mode === "preview"}
+            onclick={() => mode === "write" && toggleMode()}
+            title="Toggle Read/Write (Cmd/Ctrl+E)">Read</button
+          >
+          <button
+            aria-pressed={mode === "write"}
+            onclick={() => mode === "preview" && toggleMode()}
+            title="Toggle Read/Write (Cmd/Ctrl+E)">Write</button
+          >
+        </div>
+        <span class="save-state" class:failed={saveError} role="status">
+          {saveError ? "Not saved" : saving ? "Saving…" : "Saved"}
+        </span>
+        <div class="actions">
+          <button class="quiet" onclick={() => ((renaming = !renaming), (newName = name), (message = null))}>
+            Rename
+          </button>
+          {#if confirmingDelete}
+            <span class="confirm">
+              Delete forever?
+              <button class="danger" onclick={confirmDelete}>Delete</button>
+              <button class="quiet" onclick={() => (confirmingDelete = false)}>Cancel</button>
+            </span>
+          {:else}
+            <button class="quiet" onclick={() => (confirmingDelete = true)}>Delete</button>
           {/if}
-          {#if saveError}<p class="error">{saveError}</p>{/if}
-          {#if message}<p class="error">{message}</p>{/if}
-          {#if choices.length > 0}
-            <p class="choices">
-              Which one?
-              {#each choices as choice (choice)}
-                <button class="link" onclick={() => onNavigate(choice)}>{choice}</button>
+        </div>
+        <SidebarToggle side="right" open={railOpen} onToggle={toggleRail} />
+      </div>
+
+      <div class="page">
+        <div class="column">
+          {#if renaming || saveError || message || choices.length > 0}
+            <div class="notices">
+              {#if renaming}
+                <form class="rename" onsubmit={submitRename}>
+                  <input bind:value={newName} aria-label="New name" />
+                  <button type="submit" class="primary" disabled={newName.trim() === ""}>Save name</button>
+                </form>
+              {/if}
+              {#if saveError}<p class="error">{saveError}</p>{/if}
+              {#if message}<p class="error">{message}</p>{/if}
+              {#if choices.length > 0}
+                <p class="choices">
+                  Which one?
+                  {#each choices as choice (choice)}
+                    <button class="link" onclick={() => onNavigate(choice)}>{choice}</button>
+                  {/each}
+                </p>
+              {/if}
+            </div>
+          {/if}
+
+          <header class="entry-title">
+            <h1>{entry.name}</h1>
+            <div class="tags">
+              <span class="tag tag-type">{entry.type}</span>
+              <input
+                aria-label="Tags"
+                placeholder="add tags, separated by commas"
+                bind:value={tagText}
+                onblur={commitTags}
+                onkeydown={(e) => e.key === "Enter" && commitTags()}
+              />
+            </div>
+          </header>
+
+          {#if mode === "write"}
+            <div class="format-bar" role="toolbar" aria-label="Formatting">
+              <button title="Undo (Cmd/Ctrl+Z)" onmousedown={(e) => e.preventDefault()} onclick={() => history("undo")}>↶</button>
+              <button title="Redo (Cmd/Ctrl+Shift+Z)" onmousedown={(e) => e.preventDefault()} onclick={() => history("redo")}>↷</button>
+              <span class="separator"></span>
+              {#each FORMAT_BUTTONS as button (button.title)}
+                <button
+                  title={button.title}
+                  aria-label={button.title}
+                  onmousedown={(e) => e.preventDefault()}
+                  onclick={() => applyFormat(button.edit)}>{button.label}</button
+                >
               {/each}
-            </p>
+            </div>
           {/if}
+          <div class="pane" bind:this={pane}>
+            {#if mode === "write"}
+              <textarea
+                aria-label="Entry text"
+                bind:this={textarea}
+                value={entry.body}
+                oninput={changeBody}
+                onkeydown={onEditorKeydown}
+                onkeyup={onEditorKeyup}
+                onclick={refreshSuggestions}
+                onpaste={handleImageEvent}
+                ondrop={handleImageEvent}
+                ondragover={(e) => e.preventDefault()}
+                placeholder="Write here. Link other entries with [[Name]]."
+              ></textarea>
+              <LinkSuggestions
+                names={suggestions}
+                selected={suggestionIndex}
+                position={dropdown}
+                onAccept={acceptSuggestion}
+              />
+            {:else}
+              <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+              <div class="preview" bind:this={preview} onclick={followLink}>{@html html}</div>
+            {/if}
+          </div>
         </div>
-      {/if}
-
-      <header class="entry-title">
-        <h1>{entry.name}</h1>
-        <div class="tags">
-          <span class="tag tag-type">{entry.type}</span>
-          <input
-            aria-label="Tags"
-            placeholder="add tags, separated by commas"
-            bind:value={tagText}
-            onblur={commitTags}
-            onkeydown={(e) => e.key === "Enter" && commitTags()}
-          />
-        </div>
-      </header>
-
-      {#if mode === "write"}
-        <div class="format-bar" role="toolbar" aria-label="Formatting">
-          <button title="Undo (Cmd/Ctrl+Z)" onmousedown={(e) => e.preventDefault()} onclick={() => history("undo")}>↶</button>
-          <button title="Redo (Cmd/Ctrl+Shift+Z)" onmousedown={(e) => e.preventDefault()} onclick={() => history("redo")}>↷</button>
-          <span class="separator"></span>
-          {#each FORMAT_BUTTONS as button (button.title)}
-            <button
-              title={button.title}
-              aria-label={button.title}
-              onmousedown={(e) => e.preventDefault()}
-              onclick={() => applyFormat(button.edit)}>{button.label}</button
-            >
-          {/each}
-        </div>
-      {/if}
-      <div class="pane" bind:this={pane}>
-        {#if mode === "write"}
-          <textarea
-            aria-label="Entry text"
-            bind:this={textarea}
-            value={entry.body}
-            oninput={changeBody}
-            onkeydown={onEditorKeydown}
-            onkeyup={onEditorKeyup}
-            onclick={refreshSuggestions}
-            onpaste={handleImageEvent}
-            ondrop={handleImageEvent}
-            ondragover={(e) => e.preventDefault()}
-            placeholder="Write here. Link other entries with [[Name]]."
-          ></textarea>
-          <LinkSuggestions
-            names={suggestions}
-            selected={suggestionIndex}
-            position={dropdown}
-            onAccept={acceptSuggestion}
-          />
-        {:else}
-          <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-          <div class="preview" bind:this={preview} onclick={followLink}>{@html html}</div>
-        {/if}
       </div>
-
-      </div>
-
-      {#if railOpen}
+    </div>
+    {#if railOpen}
       <aside class="rail" aria-label="About this entry">
         <Backlinks names={backlinks} onOpen={onNavigate} />
         <section class="prompts" aria-labelledby="prompts-head">
@@ -456,7 +461,6 @@
           {/if}
         </section>
       </aside>
-      {/if}
-    </div>
+    {/if}
   </article>
 {/if}

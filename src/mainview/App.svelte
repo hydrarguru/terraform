@@ -75,7 +75,7 @@
   onMount(() => {
     const onKeydown = (event: KeyboardEvent) => {
       if (event.repeat) return;
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "b") {
+      if ((event.metaKey || event.ctrlKey) && !event.shiftKey && event.key.toLowerCase() === "b") {
         event.preventDefault();
         toggleSidebar();
       }

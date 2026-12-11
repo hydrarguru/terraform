@@ -10,7 +10,8 @@
       ? `${open ? "Close" : "Open"} sidebar`
       : `${open ? "Hide" : "Show"} links and prompts`,
   );
-  const title = $derived(side === "left" ? `${label} (Cmd/Ctrl+B)` : label);
+  const shortcut = side === "left" ? "Cmd/Ctrl+B" : "Cmd/Ctrl+Shift+B";
+  const title = $derived(`${label} (${shortcut})`);
 </script>
 
 <button
