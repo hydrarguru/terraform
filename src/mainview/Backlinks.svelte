@@ -2,8 +2,8 @@
   let { names, onOpen }: { names: string[]; onOpen: (name: string) => void } = $props();
 </script>
 
-<section class="backlinks">
-  <h2>Linked from</h2>
+<section class="backlinks" aria-labelledby="backlinks-head">
+  <h2 id="backlinks-head">Linked from</h2>
   {#if names.length === 0}
     <p class="hint">No other entry links here yet.</p>
   {:else}

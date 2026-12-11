@@ -5,6 +5,7 @@
   import { api } from "./api";
   import { caretPoint } from "./caret";
   import Backlinks from "./Backlinks.svelte";
+  import SidebarToggle from "./SidebarToggle.svelte";
   import { createAutosave, describeError, linkAction, parseTags } from "./editing";
   import { linePrefix, link, wrap, type Edit } from "./formatting";
   import { imageFileName, insertImageMarkdown, isImageFile, safeImageName } from "./images";
@@ -23,6 +24,8 @@
     onRenamed,
     onDeleted,
     onCreateRequested,
+    sidebarOpen,
+    onToggleSidebar,
   }: {
     name: string;
     names: string[];
@@ -31,6 +34,8 @@
     onRenamed: (newName: string) => void;
     onDeleted: () => void;
     onCreateRequested: (name: string) => void;
+    sidebarOpen: boolean;
+    onToggleSidebar: () => void;
   } = $props();
 
   let entry = $state<Entry | null>(null);
@@ -42,6 +47,7 @@
   let confirmingDelete = $state(false);
   let message = $state<string | null>(null);
   let saveError = $state<string | null>(null);
+  let saving = $state(false);
   let choices = $state<string[]>([]);
   let textarea = $state<HTMLTextAreaElement>();
   let pane = $state<HTMLElement>();
@@ -61,6 +67,7 @@
     async (value: Entry) => {
       await api.save({ entry: value });
       saveError = null;
+      saving = false;
       onChanged();
     },
     500,
@@ -80,6 +87,8 @@
       return false;
     }
   }
+
+  const article = (word: string) => (/^[aeiou]/.test(word) ? "an" : "a");
 
   const html = $derived(entry ? renderMarkdown(entry.body, makeResolver(names)) : "");
 
@@ -262,7 +271,9 @@
   }
 
   function changed() {
-    if (entry) autosave.schedule($state.snapshot(entry));
+    if (!entry) return;
+    saving = true;
+    autosave.schedule($state.snapshot(entry));
   }
 
   function commitTags() {
@@ -306,66 +317,75 @@
 
 {#if entry}
   <article class="editor">
-    <header>
-      <div class="title">
-        <h1>{entry.name}</h1>
-        <div class="actions">
-          <button onclick={() => ((renaming = !renaming), (newName = name), (message = null))}>
-            Rename
-          </button>
-          {#if confirmingDelete}
-            <span class="confirm">
-              Delete forever?
-              <button class="danger" onclick={confirmDelete}>Delete</button>
-              <button onclick={() => (confirmingDelete = false)}>Cancel</button>
-            </span>
-          {:else}
-            <button onclick={() => (confirmingDelete = true)}>Delete</button>
+    <div class="entry-bar">
+      <SidebarToggle open={sidebarOpen} onToggle={onToggleSidebar} />
+      <div class="segmented" role="group" aria-label="Mode">
+        <button
+          aria-pressed={mode === "preview"}
+          onclick={() => mode === "write" && toggleMode()}
+          title="Toggle Read/Write (Cmd/Ctrl+E)">Read</button
+        >
+        <button
+          aria-pressed={mode === "write"}
+          onclick={() => mode === "preview" && toggleMode()}
+          title="Toggle Read/Write (Cmd/Ctrl+E)">Write</button
+        >
+      </div>
+      <span class="save-state" class:failed={saveError} role="status">
+        {saveError ? "Not saved" : saving ? "Saving…" : "Saved"}
+      </span>
+      <div class="actions">
+        <button class="quiet" onclick={() => ((renaming = !renaming), (newName = name), (message = null))}>
+          Rename
+        </button>
+        {#if confirmingDelete}
+          <span class="confirm">
+            Delete forever?
+            <button class="danger" onclick={confirmDelete}>Delete</button>
+            <button class="quiet" onclick={() => (confirmingDelete = false)}>Cancel</button>
+          </span>
+        {:else}
+          <button class="quiet" onclick={() => (confirmingDelete = true)}>Delete</button>
+        {/if}
+      </div>
+    </div>
+
+    <div class="column">
+      {#if renaming || saveError || message || choices.length > 0}
+        <div class="notices">
+          {#if renaming}
+            <form class="rename" onsubmit={submitRename}>
+              <input bind:value={newName} aria-label="New name" />
+              <button type="submit" class="primary" disabled={newName.trim() === ""}>Save name</button>
+            </form>
+          {/if}
+          {#if saveError}<p class="error">{saveError}</p>{/if}
+          {#if message}<p class="error">{message}</p>{/if}
+          {#if choices.length > 0}
+            <p class="choices">
+              Which one?
+              {#each choices as choice (choice)}
+                <button class="link" onclick={() => onNavigate(choice)}>{choice}</button>
+              {/each}
+            </p>
           {/if}
         </div>
-      </div>
-      {#if renaming}
-        <form class="rename" onsubmit={submitRename}>
-          <input bind:value={newName} aria-label="New name" />
-          <button type="submit" class="primary" disabled={newName.trim() === ""}>Save name</button>
-        </form>
       {/if}
-      {#if saveError}<p class="error">{saveError}</p>{/if}
-      {#if message}<p class="error">{message}</p>{/if}
-      {#if choices.length > 0}
-        <p class="choices">
-          Which one?
-          {#each choices as choice (choice)}
-            <button class="link" onclick={() => onNavigate(choice)}>{choice}</button>
-          {/each}
-        </p>
-      {/if}
-      <div class="meta">
-        <span class="type type-{entry.type}">{entry.type}</span>
-        <input
-          class="tags"
-          placeholder="tags, separated by commas"
-          bind:value={tagText}
-          onblur={commitTags}
-          onkeydown={(e) => e.key === "Enter" && commitTags()}
-        />
-      </div>
-    </header>
 
-    {#if promptsHidden}
-      <button class="link" onclick={togglePrompts}>Show prompts</button>
-    {:else}
-      <aside class="prompts">
-        <ul>
-          {#each promptsFor(entry.type) as prompt (prompt)}
-            <li>{prompt}</li>
-          {/each}
-        </ul>
-        <button class="link" onclick={togglePrompts}>Hide prompts</button>
-      </aside>
-    {/if}
+      <header class="entry-title">
+        <h1>{entry.name}</h1>
+        <div class="tags">
+          <span class="tag tag-type">{entry.type}</span>
+          <input
+            aria-label="Tags"
+            placeholder="add tags, separated by commas"
+            bind:value={tagText}
+            onblur={commitTags}
+            onkeydown={(e) => e.key === "Enter" && commitTags()}
+          />
+        </div>
+      </header>
 
-    <div class="pane-toolbar">
       {#if mode === "write"}
         <div class="format-bar" role="toolbar" aria-label="Formatting">
           <button title="Undo (Cmd/Ctrl+Z)" onmousedown={(e) => e.preventDefault()} onclick={() => history("undo")}>↶</button>
@@ -381,36 +401,49 @@
           {/each}
         </div>
       {/if}
-      <button onclick={toggleMode} title="Toggle Write/Preview (Cmd/Ctrl+E)">
-        {mode === "write" ? "Preview" : "Write"}
-      </button>
+      <div class="pane" bind:this={pane}>
+        {#if mode === "write"}
+          <textarea
+            aria-label="Entry text"
+            bind:this={textarea}
+            value={entry.body}
+            oninput={changeBody}
+            onkeydown={onEditorKeydown}
+            onkeyup={onEditorKeyup}
+            onclick={refreshSuggestions}
+            onpaste={handleImageEvent}
+            ondrop={handleImageEvent}
+            ondragover={(e) => e.preventDefault()}
+            placeholder="Write here. Link other entries with [[Name]]."
+          ></textarea>
+          <LinkSuggestions
+            names={suggestions}
+            selected={suggestionIndex}
+            position={dropdown}
+            onAccept={acceptSuggestion}
+          />
+        {:else}
+          <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+          <div class="preview" bind:this={preview} onclick={followLink}>{@html html}</div>
+        {/if}
+      </div>
+
+      <div class="rail">
+        <Backlinks names={backlinks} onOpen={onNavigate} />
+        <section class="prompts" aria-labelledby="prompts-head">
+          <div class="rail-head">
+            <h2 id="prompts-head">Prompts for {article(entry.type)} {entry.type}</h2>
+            <button class="link muted" onclick={togglePrompts}>{promptsHidden ? "Show" : "Hide"}</button>
+          </div>
+          {#if !promptsHidden}
+            <ul>
+              {#each promptsFor(entry.type) as prompt (prompt)}
+                <li>{prompt}</li>
+              {/each}
+            </ul>
+          {/if}
+        </section>
+      </div>
     </div>
-    <div class="pane" bind:this={pane}>
-      {#if mode === "write"}
-        <textarea
-          aria-label="Entry text"
-          bind:this={textarea}
-          value={entry.body}
-          oninput={changeBody}
-          onkeydown={onEditorKeydown}
-          onkeyup={onEditorKeyup}
-          onclick={refreshSuggestions}
-          onpaste={handleImageEvent}
-          ondrop={handleImageEvent}
-          ondragover={(e) => e.preventDefault()}
-          placeholder="Write here. Link other entries with [[Name]]."
-        ></textarea>
-        <LinkSuggestions
-          names={suggestions}
-          selected={suggestionIndex}
-          position={dropdown}
-          onAccept={acceptSuggestion}
-        />
-      {:else}
-        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-        <div class="preview" bind:this={preview} onclick={followLink}>{@html html}</div>
-      {/if}
-    </div>
-    <Backlinks names={backlinks} onOpen={onNavigate} />
   </article>
 {/if}
