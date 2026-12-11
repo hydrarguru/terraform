@@ -1,13 +1,9 @@
 type KeyValueStorage = Pick<Storage, "getItem" | "setItem">;
-type Panel = "sidebar" | "rail";
 
-const openKey = (panel: Panel) => `terra.${panel}.open`;
+const OPEN_KEY = "terra.sidebar.open";
 
-export const isSidebarOpen = (storage: KeyValueStorage, panel: Panel = "sidebar"): boolean =>
-  storage.getItem(openKey(panel)) !== "false";
+export const isSidebarOpen = (storage: KeyValueStorage): boolean =>
+  storage.getItem(OPEN_KEY) !== "false";
 
-export const setSidebarOpen = (
-  storage: KeyValueStorage,
-  open: boolean,
-  panel: Panel = "sidebar",
-): void => storage.setItem(openKey(panel), String(open));
+export const setSidebarOpen = (storage: KeyValueStorage, open: boolean): void =>
+  storage.setItem(OPEN_KEY, String(open));
