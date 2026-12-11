@@ -1,3 +1,5 @@
+import "@fontsource-variable/epilogue";
+import "@fontsource-variable/epilogue/wght-italic.css";
 import "./app.css";
 import App from "./App.svelte";
 import { mount } from "svelte";

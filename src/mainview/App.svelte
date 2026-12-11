@@ -29,6 +29,7 @@
     setSidebarOpen(localStorage, sidebarOpen);
   };
 
+  const worldName = $derived(worldPath?.split(/[\\/]/).filter(Boolean).pop() ?? "");
   const visible = $derived(entries.filter((e) => visibleNames.includes(e.name)));
 
   async function runSearch() {
@@ -74,7 +75,7 @@
   onMount(() => {
     const onKeydown = (event: KeyboardEvent) => {
       if (event.repeat) return;
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "b") {
+      if ((event.metaKey || event.ctrlKey) && !event.shiftKey && event.key.toLowerCase() === "b") {
         event.preventDefault();
         toggleSidebar();
       }
@@ -104,43 +105,42 @@
   <main class="layout" class:closed={!sidebarOpen}>
     <div class="titlebar electrobun-webkit-app-region-drag"></div>
     {#if sidebarOpen}
-      <aside class="sidebar">
-        <div class="toolbar">
-          <input type="search" placeholder="Search" bind:value={query} />
-          <SidebarToggle open={sidebarOpen} onToggle={toggleSidebar} />
+      <aside class="sidebar" aria-label="Entries">
+        <div class="sidebar-head">
+          <p class="world" title={worldPath}>{worldName}</p>
+          <button class="primary" onclick={() => (creating = true)}>New entry</button>
         </div>
-        <div class="filters">
-          <select bind:value={type} aria-label="Type filter">
-            <option value="">All types</option>
-            {#each ENTRY_TYPES as option (option)}
-              <option value={option}>{option}</option>
-            {/each}
-          </select>
-          <select bind:value={tag} aria-label="Tag filter">
-            <option value="">All tags</option>
-            {#each tags as t (t.tag)}
-              <option value={t.tag}>{t.tag} ({t.count})</option>
-            {/each}
-          </select>
+        <input type="search" placeholder="Search entries" aria-label="Search entries" bind:value={query} />
+        <div class="chips" role="group" aria-label="Filter by type">
+          <button aria-pressed={type === ""} onclick={() => (type = "")}>All</button>
+          {#each ENTRY_TYPES as option (option)}
+            <button aria-pressed={type === option} onclick={() => (type = option)}>{option}</button>
+          {/each}
+          {#if tags.length > 0}
+            <select class:chosen={tag !== ""} bind:value={tag} aria-label="Tag filter">
+              <option value="">any tag</option>
+              {#each tags as t (t.tag)}
+                <option value={t.tag}>{t.tag} ({t.count})</option>
+              {/each}
+            </select>
+          {/if}
         </div>
-        <button class="primary new-entry" onclick={() => (creating = true)}>New entry</button>
         <EntryList
           entries={visible}
           {selected}
           onSelect={navigate}
           onNew={() => (creating = true)}
         />
-        <button class="link" onclick={chooseWorld}>{worldPath}</button>
+        <button class="world-path" onclick={chooseWorld} title="Choose another world folder">{worldPath}</button>
       </aside>
     {/if}
     <section class="content">
-      {#if !sidebarOpen}
-        <SidebarToggle open={sidebarOpen} floating onToggle={toggleSidebar} />
-      {/if}
       {#if selected}
         {#key selected}
           <EntryEditor
             bind:this={editor}
+            {sidebarOpen}
+            onToggleSidebar={toggleSidebar}
             name={selected}
             names={entries.map((e) => e.name)}
             onNavigate={navigate}
@@ -160,6 +160,9 @@
           />
         {/key}
       {:else}
+        <div class="entry-bar">
+          <SidebarToggle open={sidebarOpen} onToggle={toggleSidebar} />
+        </div>
         <p class="hint">Select an entry or create a new one.</p>
       {/if}
     </section>
