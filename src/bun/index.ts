@@ -75,6 +75,7 @@ const handlers: Api = {
   search: (p) => requireService().search(p),
   addImage: (p) => requireService().addImage(p),
   readImage: (p) => requireService().readImage(p),
+  setZoom: async ({ level }) => mainWindow.webview.setPageZoom(level),
 };
 
 const rpc = BrowserView.defineRPC<TerraRPC>({
@@ -124,7 +125,7 @@ if (process.platform === "darwin")
     },
   ]);
 
-new BrowserWindow({
+const mainWindow = new BrowserWindow({
   title: "Terraform",
   titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",
   url: await getMainViewUrl(),

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { closeTab, cycleTab, openTab, renameTab } from "./tabs";
+import { closeTab, cycleTab, openTab, readOpenTabs, renameTab, saveOpenTabs } from "./tabs";
 
 describe("openTab", () => {
   test("appends a new entry", () => {
@@ -47,5 +47,42 @@ describe("cycleTab", () => {
 
   test("with no tabs there is nothing to select", () => {
     expect(cycleTab([], null, 1)).toBeNull();
+  });
+});
+
+const memory = () => {
+  const values = new Map<string, string>();
+  return {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => void values.set(key, value),
+  };
+};
+
+describe("saved tabs", () => {
+  test("restores the tabs and selection saved for a world", () => {
+    const storage = memory();
+    saveOpenTabs(storage, "/w", { tabs: ["a", "b"], selected: "b" });
+    expect(readOpenTabs(storage, "/w", ["a", "b", "c"])).toEqual({ tabs: ["a", "b"], selected: "b" });
+  });
+
+  test("keeps each world's tabs apart", () => {
+    const storage = memory();
+    saveOpenTabs(storage, "/one", { tabs: ["a"], selected: "a" });
+    expect(readOpenTabs(storage, "/two", ["a"])).toEqual({ tabs: [], selected: null });
+  });
+
+  test("drops entries that no longer exist and moves the selection to the first tab", () => {
+    const storage = memory();
+    saveOpenTabs(storage, "/w", { tabs: ["a", "gone", "b"], selected: "gone" });
+    expect(readOpenTabs(storage, "/w", ["a", "b"])).toEqual({ tabs: ["a", "b"], selected: "a" });
+  });
+
+  test("starts empty when nothing was saved or the saved value is corrupt", () => {
+    const storage = memory();
+    expect(readOpenTabs(storage, "/w", ["a"])).toEqual({ tabs: [], selected: null });
+    storage.setItem("terra.tabs:/w", "{not json");
+    expect(readOpenTabs(storage, "/w", ["a"])).toEqual({ tabs: [], selected: null });
+    storage.setItem("terra.tabs:/w", JSON.stringify({ tabs: "a", selected: 3 }));
+    expect(readOpenTabs(storage, "/w", ["a"])).toEqual({ tabs: [], selected: null });
   });
 });

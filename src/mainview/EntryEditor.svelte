@@ -34,6 +34,8 @@
   import { imageFileName, insertImageMarkdown, isImageFile, safeImageName } from "./images";
   import LinkSuggestions from "./LinkSuggestions.svelte";
   import { renderMarkdown } from "./markdown";
+  import { readEntryMode } from "./preferences";
+  import { shortcut } from "./shortcuts";
   import { arePromptsHidden, promptsFor, setPromptsHidden } from "./prompts";
   import { activeLinkQuery, applySuggestion, suggestNames } from "./wikilinks";
 
@@ -162,7 +164,7 @@
   onMount(async () => {
     entry = await api.read({ name });
     tagText = entry.tags.join(", ");
-    mode = entry.body.trim() === "" ? "write" : "preview";
+    mode = entry.body.trim() === "" ? "write" : readEntryMode(localStorage);
     promptsHidden = arePromptsHidden(localStorage, entry.type);
     backlinks = await api.backlinks({ name });
   });
@@ -355,12 +357,12 @@
           <button
             aria-pressed={mode === "preview"}
             onclick={() => mode === "write" && toggleMode()}
-            title="Toggle Read/Write (Cmd/Ctrl+E)"><BookOpen size={16} aria-hidden="true" />Read</button
+            title="Toggle Read/Write ({shortcut(['Mod', 'E'])})"><BookOpen size={16} aria-hidden="true" />Read</button
           >
           <button
             aria-pressed={mode === "write"}
             onclick={() => mode === "preview" && toggleMode()}
-            title="Toggle Read/Write (Cmd/Ctrl+E)"><PenLine size={16} aria-hidden="true" />Write</button
+            title="Toggle Read/Write ({shortcut(['Mod', 'E'])})"><PenLine size={16} aria-hidden="true" />Write</button
           >
         </div>
         <span class="save-state" class:failed={saveError} role="status">
@@ -423,8 +425,8 @@
 
           {#if mode === "write"}
             <div class="format-bar" role="toolbar" aria-label="Formatting">
-              <button title="Undo (Cmd/Ctrl+Z)" onmousedown={(e) => e.preventDefault()} onclick={() => history("undo")} aria-label="Undo"><Undo2 size={17} aria-hidden="true" /></button>
-              <button title="Redo (Cmd/Ctrl+Shift+Z)" onmousedown={(e) => e.preventDefault()} onclick={() => history("redo")} aria-label="Redo"><Redo2 size={17} aria-hidden="true" /></button>
+              <button title="Undo ({shortcut(['Mod', 'Z'])})" onmousedown={(e) => e.preventDefault()} onclick={() => history("undo")} aria-label="Undo"><Undo2 size={17} aria-hidden="true" /></button>
+              <button title="Redo ({shortcut(['Mod', 'Shift', 'Z'])})" onmousedown={(e) => e.preventDefault()} onclick={() => history("redo")} aria-label="Redo"><Redo2 size={17} aria-hidden="true" /></button>
               <span class="separator"></span>
               {#each FORMAT_BUTTONS as button (button.title)}
                 {@const Icon = button.icon}

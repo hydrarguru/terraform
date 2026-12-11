@@ -1,5 +1,5 @@
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --accent-hue: 145;
   --space-3xs: 2px;
   --space-2xs: 4px;
@@ -49,24 +49,23 @@
   --bar-h: 56px;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-paper: oklch(18% 0.006 80);
-    --color-paper-2: oklch(21% 0.007 80);
-    --color-paper-3: oklch(26% 0.008 80);
-    --color-ink: oklch(94% 0.006 90);
-    --color-ink-2: oklch(86% 0.006 90);
-    --color-muted: oklch(70% 0.008 90);
-    --color-rule: oklch(31% 0.008 80);
-    --color-accent: oklch(74% 0.09 var(--accent-hue));
-    --color-accent-2: oklch(80% 0.08 var(--accent-hue));
-    --color-accent-soft: oklch(30% 0.045 var(--accent-hue));
-    --color-accent-soft-ink: oklch(91% 0.05 var(--accent-hue));
-    --color-error: oklch(72% 0.15 27);
-    --color-error-ink: oklch(18% 0.006 80);
-    --color-scrim: oklch(8% 0 0 / 0.55);
-    --shadow-card: 0 20px 40px oklch(5% 0 0 / 0.5);
-  }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-paper: oklch(18% 0.006 80);
+  --color-paper-2: oklch(21% 0.007 80);
+  --color-paper-3: oklch(26% 0.008 80);
+  --color-ink: oklch(94% 0.006 90);
+  --color-ink-2: oklch(86% 0.006 90);
+  --color-muted: oklch(70% 0.008 90);
+  --color-rule: oklch(31% 0.008 80);
+  --color-accent: oklch(74% 0.09 var(--accent-hue));
+  --color-accent-2: oklch(80% 0.08 var(--accent-hue));
+  --color-accent-soft: oklch(30% 0.045 var(--accent-hue));
+  --color-accent-soft-ink: oklch(91% 0.05 var(--accent-hue));
+  --color-error: oklch(72% 0.15 27);
+  --color-error-ink: oklch(18% 0.006 80);
+  --color-scrim: oklch(8% 0 0 / 0.55);
+  --shadow-card: 0 20px 40px oklch(5% 0 0 / 0.5);
 }
 
 *,
@@ -391,7 +390,18 @@ input:focus-visible {
   box-shadow: 0 0 0 2px var(--color-ink);
 }
 
+.sidebar-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin: 0 calc(-1 * var(--space-md));
+  padding: var(--space-sm) var(--space-md) 0;
+  border-top: var(--rule-hair) solid var(--color-rule);
+}
+
 .world-path {
+  flex: 1;
+  min-width: 0;
   justify-content: flex-start;
   min-height: 28px;
   padding: 0 var(--space-xs);
@@ -500,14 +510,16 @@ input:focus-visible {
   border-bottom: var(--rule-hair) solid var(--color-rule);
 }
 
-.sidebar-toggle {
+.sidebar-toggle,
+.settings-button {
   width: 36px;
   padding: 0;
   border-color: transparent;
   color: var(--color-muted);
 }
 
-.sidebar-toggle:hover {
+.sidebar-toggle:hover,
+.settings-button:hover {
   color: var(--color-ink);
   background: var(--color-paper-2);
 }
@@ -894,7 +906,8 @@ input:focus-visible {
   font-size: var(--text-lg);
 }
 
-.dialog label {
+.dialog label,
+.dialog .setting {
   display: flex;
   flex-direction: column;
   gap: var(--space-2xs);
@@ -909,6 +922,89 @@ input:focus-visible {
 
 .dialog .row {
   justify-content: flex-end;
+}
+
+.dialog.settings {
+  width: min(640px, calc(100vw - 2 * var(--space-lg)));
+  outline: none;
+  max-height: calc(100vh - 2 * var(--space-lg));
+  overflow-y: auto;
+}
+
+.settings section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding-top: var(--space-sm);
+  border-top: var(--rule-hair) solid var(--color-rule);
+}
+
+.settings h3 {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-ink);
+}
+
+.settings .setting {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+
+.settings .setting .accents {
+  padding: 0;
+}
+
+.settings .zoom-level {
+  min-width: 56px;
+  font-variant-numeric: tabular-nums;
+}
+
+.settings .note {
+  margin: 0;
+  font-size: var(--text-xs);
+}
+
+.settings .path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shortcuts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2xs) var(--space-lg);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.shortcuts div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.shortcuts dt {
+  color: var(--color-muted);
+}
+
+.shortcuts dd {
+  margin: 0;
+}
+
+.shortcuts kbd {
+  font: inherit;
+  font-size: var(--text-xs);
+  padding: var(--space-3xs) var(--space-xs);
+  border: var(--rule-hair) solid var(--color-rule);
+  border-radius: var(--radius-control);
+  background: var(--color-paper-2);
+  color: var(--color-ink-2);
 }
 
 .suggestions {
