@@ -4,7 +4,7 @@ export default {
 	app: {
 		name: "Terra Editor",
 		identifier: "dev.terra.editor",
-		version: "0.0.1",
+		version: "1.1.0",
 	},
 	build: {
 		mainProcess: "bun",
