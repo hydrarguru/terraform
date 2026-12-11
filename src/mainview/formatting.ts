@@ -43,7 +43,8 @@ export function linePrefix(
       return prefix + (isHeading ? line.replace(HEADING, "") : line);
     })
     .join("\n");
-  return { from, to, text, select: [from, from + text.length] };
+  const lineEndAfter = from + text.length;
+  return { from, to, text, select: [start === end ? lineEndAfter : from, lineEndAfter] };
 }
 
 export function applyEdit(body: string, edit: Edit) {
