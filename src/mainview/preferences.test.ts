@@ -1,0 +1,81 @@
+import { describe, expect, test } from "bun:test";
+import {
+  readEntryMode,
+  readTheme,
+  readZoom,
+  resolveTheme,
+  saveEntryMode,
+  saveTheme,
+  saveZoom,
+} from "./preferences";
+
+const memory = () => {
+  const values = new Map<string, string>();
+  return {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => void values.set(key, value),
+  };
+};
+
+describe("theme", () => {
+  test("defaults to following the system", () => {
+    expect(readTheme(memory())).toBe("system");
+  });
+
+  test("returns a saved theme", () => {
+    const storage = memory();
+    saveTheme(storage, "dark");
+    expect(readTheme(storage)).toBe("dark");
+  });
+
+  test("falls back to system for an unknown stored value", () => {
+    const storage = memory();
+    storage.setItem("terra.theme", "sepia");
+    expect(readTheme(storage)).toBe("system");
+  });
+
+  test("system resolves to the OS preference, explicit themes win", () => {
+    expect(resolveTheme("system", true)).toBe("dark");
+    expect(resolveTheme("system", false)).toBe("light");
+    expect(resolveTheme("light", true)).toBe("light");
+    expect(resolveTheme("dark", false)).toBe("dark");
+  });
+});
+
+describe("entry mode", () => {
+  test("defaults to read", () => {
+    expect(readEntryMode(memory())).toBe("preview");
+  });
+
+  test("returns a saved mode", () => {
+    const storage = memory();
+    saveEntryMode(storage, "write");
+    expect(readEntryMode(storage)).toBe("write");
+  });
+
+  test("falls back to read for an unknown stored value", () => {
+    const storage = memory();
+    storage.setItem("terra.entry.mode", "edit");
+    expect(readEntryMode(storage)).toBe("preview");
+  });
+});
+
+describe("zoom", () => {
+  test("defaults to 100%", () => {
+    expect(readZoom(memory())).toBe(1);
+  });
+
+  test("returns a saved level", () => {
+    const storage = memory();
+    saveZoom(storage, 1.3);
+    expect(readZoom(storage)).toBe(1.3);
+  });
+
+  test("falls back to 100% for missing or out-of-range values", () => {
+    for (const stored of ["", "abc", "0.1", "5"]) {
+      const storage = memory();
+      storage.setItem("terra.zoom", stored);
+      expect(readZoom(storage)).toBe(1);
+    }
+  });
+});

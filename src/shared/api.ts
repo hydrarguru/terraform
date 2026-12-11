@@ -20,4 +20,5 @@ export type Api = {
   search(params: { query: string; filter?: SearchFilter }): Promise<string[]>;
   addImage(params: { fileName: string; base64: string }): Promise<string>;
   readImage(params: { fileName: string }): Promise<string>;
+  setZoom(params: { level: number }): Promise<void>;
 };

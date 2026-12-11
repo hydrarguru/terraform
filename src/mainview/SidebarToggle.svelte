@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { shortcut } from "./shortcuts";
+
   let {
     open,
     onToggle,
@@ -10,8 +12,7 @@
       ? `${open ? "Close" : "Open"} sidebar`
       : `${open ? "Hide" : "Show"} links and prompts`,
   );
-  const shortcut = side === "left" ? "Cmd/Ctrl+B" : "Cmd/Ctrl+Shift+B";
-  const title = $derived(`${label} (${shortcut})`);
+  const title = $derived(`${label} (${shortcut(side === "left" ? ["Mod", "B"] : ["Mod", "Shift", "B"])})`);
 </script>
 
 <button

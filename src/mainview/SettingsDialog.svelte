@@ -1,0 +1,130 @@
+<script lang="ts">
+  import { Minus, Plus } from "@lucide/svelte";
+  import { ACCENTS } from "./accent";
+  import { readEntryMode, saveEntryMode, type EntryMode, type Theme } from "./preferences";
+  import { shortcut } from "./shortcuts";
+  import { nextZoom } from "./zoom";
+
+  let {
+    accentHue = $bindable(),
+    theme = $bindable(),
+    zoomLevel = $bindable(),
+    worldPath,
+    onChangeWorld,
+    onClose,
+  }: {
+    accentHue: number;
+    theme: Theme;
+    zoomLevel: number;
+    worldPath: string | null;
+    onChangeWorld: () => void;
+    onClose: () => void;
+  } = $props();
+
+  let entryMode = $state(readEntryMode(localStorage));
+  $effect(() => saveEntryMode(localStorage, entryMode));
+
+  const THEME_LABELS: Record<Theme, string> = { system: "System", light: "Light", dark: "Dark" };
+  const MODE_LABELS: Record<EntryMode, string> = { preview: "Read", write: "Write" };
+  const SHORTCUTS: [string, string[]][] = [
+    ["Open settings", ["Mod", ","]],
+    ["Toggle sidebar", ["Mod", "B"]],
+    ["Toggle links and prompts", ["Mod", "Shift", "B"]],
+    ["Switch Read/Write", ["Mod", "E"]],
+    ["Close entry tab", ["Mod", "W"]],
+    ["Next tab", ["Ctrl", "Tab"]],
+    ["Previous tab", ["Ctrl", "Shift", "Tab"]],
+    ["Zoom in", ["Mod", "="]],
+    ["Zoom out", ["Mod", "−"]],
+    ["Reset zoom", ["Mod", "0"]],
+  ];
+</script>
+
+<svelte:window onkeydown={(event) => event.key === "Escape" && onClose()} />
+
+<div class="backdrop" role="presentation" onclick={(event) => event.target === event.currentTarget && onClose()}>
+  <!-- svelte-ignore a11y_autofocus -->
+  <div class="dialog settings" role="dialog" aria-modal="true" aria-labelledby="settings-title" tabindex="-1" autofocus>
+    <h2 id="settings-title">Settings</h2>
+
+    <section aria-labelledby="appearance-title">
+      <h3 id="appearance-title">Appearance</h3>
+      <div class="setting">
+        <span id="theme-label">Theme</span>
+        <div class="segmented" role="group" aria-labelledby="theme-label">
+          {#each Object.entries(THEME_LABELS) as [value, label] (value)}
+            <button aria-pressed={theme === value} onclick={() => (theme = value as Theme)}>{label}</button>
+          {/each}
+        </div>
+      </div>
+      <div class="setting">
+        <span id="accent-label">Accent colour</span>
+        <div class="accents" role="radiogroup" aria-labelledby="accent-label">
+          {#each ACCENTS as accent (accent.hue)}
+            <button
+              role="radio"
+              aria-checked={accentHue === accent.hue}
+              aria-label={accent.name}
+              title={accent.name}
+              style:--swatch-hue={accent.hue}
+              onclick={() => (accentHue = accent.hue)}
+            ></button>
+          {/each}
+        </div>
+      </div>
+      <div class="setting">
+        <span id="zoom-label">Zoom</span>
+        <div class="segmented" role="group" aria-labelledby="zoom-label">
+          <button aria-label="Zoom out" onclick={() => (zoomLevel = nextZoom(zoomLevel, -1))}>
+            <Minus size={14} aria-hidden="true" />
+          </button>
+          <button class="zoom-level" title="Reset to 100%" onclick={() => (zoomLevel = nextZoom(zoomLevel, 0))}>
+            {Math.round(zoomLevel * 100)}%
+          </button>
+          <button aria-label="Zoom in" onclick={() => (zoomLevel = nextZoom(zoomLevel, 1))}>
+            <Plus size={14} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="editing-title">
+      <h3 id="editing-title">Editing</h3>
+      <div class="setting">
+        <div>
+          <span id="mode-label">Open entries in</span>
+          <p class="note">Empty entries always open in Write.</p>
+        </div>
+        <div class="segmented" role="group" aria-labelledby="mode-label">
+          {#each Object.entries(MODE_LABELS) as [value, label] (value)}
+            <button aria-pressed={entryMode === value} onclick={() => (entryMode = value as EntryMode)}>{label}</button>
+          {/each}
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="world-title">
+      <h3 id="world-title">World</h3>
+      <div class="setting">
+        <span class="path" title={worldPath}>{worldPath}</span>
+        <button onclick={onChangeWorld}>Change…</button>
+      </div>
+    </section>
+
+    <section aria-labelledby="shortcuts-title">
+      <h3 id="shortcuts-title">Keyboard shortcuts</h3>
+      <dl class="shortcuts">
+        {#each SHORTCUTS as [action, keys] (action)}
+          <div>
+            <dt>{action}</dt>
+            <dd><kbd>{shortcut(keys)}</kbd></dd>
+          </div>
+        {/each}
+      </dl>
+    </section>
+
+    <div class="row">
+      <button class="primary" onclick={onClose}>Done</button>
+    </div>
+  </div>
+</div>

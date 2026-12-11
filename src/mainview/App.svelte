@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { Layers, Plus, X } from "@lucide/svelte";
+  import { Layers, Plus, Settings, X } from "@lucide/svelte";
   import { onMount } from "svelte";
   import { ENTRY_TYPES, type EntryType } from "../core/entry";
   import type { EntrySummary } from "../shared/api";
-  import { ACCENTS, readAccentHue, saveAccentHue } from "./accent";
+  import { readAccentHue, saveAccentHue } from "./accent";
   import { api } from "./api";
   import { describeError, runAfterFlush } from "./editing";
   import EntryEditor from "./EntryEditor.svelte";
@@ -11,8 +11,12 @@
   import { TYPE_ICONS } from "./icons";
   import SidebarToggle from "./SidebarToggle.svelte";
   import NewEntryDialog from "./NewEntryDialog.svelte";
+  import SettingsDialog from "./SettingsDialog.svelte";
+  import { shortcut } from "./shortcuts";
   import { isSidebarOpen, setSidebarOpen } from "./sidebar";
-  import { closeTab, cycleTab, openTab, renameTab } from "./tabs";
+  import { closeTab, cycleTab, openTab, readOpenTabs, renameTab, saveOpenTabs } from "./tabs";
+  import { readTheme, readZoom, resolveTheme, saveTheme, saveZoom } from "./preferences";
+  import { nextZoom, ZOOM_KEYS } from "./zoom";
 
   let worldPath = $state<string | null>(null);
   let loaded = $state(false);
@@ -24,11 +28,28 @@
   let tag = $state("");
   let selected = $state<string | null>(null);
   let tabs = $state<string[]>([]);
+  let tabsWorld = $state<string | null>(null);
   let creating = $state(false);
   let pendingName = $state<string | null>(null);
   let editor = $state<{ flush(): Promise<void> }>();
   let sidebarOpen = $state(isSidebarOpen(localStorage));
   let accentHue = $state(readAccentHue(localStorage));
+  let settingsOpen = $state(false);
+  let theme = $state(readTheme(localStorage));
+  let zoomLevel = $state(readZoom(localStorage));
+  const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
+  let systemPrefersDark = $state(systemDark.matches);
+  systemDark.addEventListener("change", (event) => (systemPrefersDark = event.matches));
+
+  $effect(() => {
+    document.documentElement.dataset.theme = resolveTheme(theme, systemPrefersDark);
+    saveTheme(localStorage, theme);
+  });
+
+  $effect(() => {
+    void api.setZoom({ level: zoomLevel });
+    saveZoom(localStorage, zoomLevel);
+  });
 
   $effect(() => {
     document.documentElement.style.setProperty("--accent-hue", String(accentHue));
@@ -54,11 +75,19 @@
     await runSearch();
   }
 
+  $effect(() => {
+    if (tabsWorld) saveOpenTabs(localStorage, tabsWorld, { tabs, selected });
+  });
+
   async function openWorld(path: string | null) {
     worldPath = path;
+    tabsWorld = null;
     selected = null;
     tabs = [];
-    if (path) await reload();
+    if (!path) return;
+    await reload();
+    ({ tabs, selected } = readOpenTabs(localStorage, path, entries.map((e) => e.name)));
+    tabsWorld = path;
   }
 
   const afterSave = (action: () => void | Promise<void>) =>
@@ -101,8 +130,17 @@
 
   onMount(() => {
     const onKeydown = (event: KeyboardEvent) => {
+      const modifier = event.metaKey || event.ctrlKey;
+      if (modifier && event.key in ZOOM_KEYS) {
+        event.preventDefault();
+        zoomLevel = nextZoom(zoomLevel, ZOOM_KEYS[event.key]);
+        return;
+      }
       if (event.repeat) return;
-      if ((event.metaKey || event.ctrlKey) && !event.shiftKey && event.key.toLowerCase() === "b") {
+      if (modifier && event.key === ",") {
+        event.preventDefault();
+        settingsOpen = true;
+      } else if (modifier && !event.shiftKey && event.key.toLowerCase() === "b") {
         event.preventDefault();
         toggleSidebar();
       } else if (event.ctrlKey && event.key === "Tab") {
@@ -170,19 +208,12 @@
           onSelect={navigate}
           onNew={() => (creating = true)}
         />
-        <div class="accents" role="radiogroup" aria-label="Accent colour">
-          {#each ACCENTS as accent (accent.hue)}
-            <button
-              role="radio"
-              aria-checked={accentHue === accent.hue}
-              aria-label={accent.name}
-              title={accent.name}
-              style:--swatch-hue={accent.hue}
-              onclick={() => (accentHue = accent.hue)}
-            ></button>
-          {/each}
+        <div class="sidebar-foot">
+          <button class="world-path" onclick={chooseWorld} title="Choose another world folder">{worldPath}</button>
+          <button class="settings-button" onclick={() => (settingsOpen = true)} aria-label="Settings" title="Settings ({shortcut(['Mod', ','])})">
+            <Settings size={16} aria-hidden="true" />
+          </button>
         </div>
-        <button class="world-path" onclick={chooseWorld} title="Choose another world folder">{worldPath}</button>
       </aside>
     {/if}
     <section class="content">
@@ -195,13 +226,13 @@
               <button
                 role="tab"
                 aria-selected={tab === selected}
-                title="{tab} (Ctrl+Tab to switch)"
+                title="{tab} ({shortcut(['Ctrl', 'Tab'])} to switch)"
                 onclick={() => navigate(tab)}
               >
                 {#if Icon}<Icon size={14} aria-hidden="true" />{/if}
                 <span class="name">{tab}</span>
               </button>
-              <button class="tab-close" aria-label="Close {tab}" title="Close (Cmd/Ctrl+W)" onclick={() => close(tab)}>
+              <button class="tab-close" aria-label="Close {tab}" title="Close ({shortcut(['Mod', 'W'])})" onclick={() => close(tab)}>
                 <X size={14} aria-hidden="true" />
               </button>
             </div>
@@ -251,4 +282,14 @@
       }}
     />
   {/if}
+{/if}
+{#if settingsOpen}
+  <SettingsDialog
+    bind:accentHue
+    bind:theme
+    bind:zoomLevel
+    {worldPath}
+    onChangeWorld={chooseWorld}
+    onClose={() => (settingsOpen = false)}
+  />
 {/if}
