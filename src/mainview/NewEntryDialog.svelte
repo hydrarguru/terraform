@@ -4,12 +4,14 @@
   let {
     onCreate,
     onCancel,
+    initialName = "",
   }: {
     onCreate: (name: string, type: EntryType) => Promise<string | null>;
     onCancel: () => void;
+    initialName?: string;
   } = $props();
 
-  let name = $state("");
+  let name = $state(initialName);
   let type = $state<EntryType>("place");
   let error = $state<string | null>(null);
 

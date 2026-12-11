@@ -23,6 +23,19 @@ const setup = async () => {
 
 const withBody = (name: string, body: string) => ({ ...parseEntry(name, ""), body });
 
+describe("save", () => {
+  test("an existing entry cannot change its type", async () => {
+    const { service } = await setup();
+    await service.create({ name: "Aldermere", type: "place" });
+    await service.save({
+      entry: { ...withBody("Aldermere", "forged body"), type: "character" },
+    });
+    const read = await service.read({ name: "Aldermere" });
+    expect(read.type).toBe("place");
+    expect(read.body).toBe("forged body");
+  });
+});
+
 describe("create", () => {
   test("writes a typed entry that list shows", async () => {
     const { service } = await setup();
@@ -114,6 +127,13 @@ describe("rename", () => {
     const { service } = await setup();
     expect(await service.rename({ oldName: "Nope", newName: "New" })).toEqual({ error: "missing" });
     expect(await service.list({})).toEqual([]);
+  });
+
+  test("rename keeps the stored type", async () => {
+    const { service } = await setup();
+    await service.create({ name: "Old", type: "faction" });
+    expect(await service.rename({ oldName: "Old", newName: "New" })).toEqual({ ok: true });
+    expect((await service.read({ name: "New" })).type).toBe("faction");
   });
 });
 

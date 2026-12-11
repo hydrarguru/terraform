@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
-  import { ENTRY_TYPES, type Entry, type EntryType } from "../core/entry";
+  import type { Entry } from "../core/entry";
   import { makeResolver } from "../core/index";
   import { api } from "./api";
   import Backlinks from "./Backlinks.svelte";
@@ -16,6 +16,7 @@
     onChanged,
     onRenamed,
     onDeleted,
+    onCreateRequested,
   }: {
     name: string;
     names: string[];
@@ -23,6 +24,7 @@
     onChanged: () => void;
     onRenamed: (newName: string) => void;
     onDeleted: () => void;
+    onCreateRequested: (name: string) => void;
   } = $props();
 
   let entry = $state<Entry | null>(null);
@@ -127,13 +129,6 @@
     if (entry) autosave.schedule($state.snapshot(entry));
   }
 
-  function changeType(event: Event) {
-    if (!entry) return;
-    entry.type = (event.currentTarget as HTMLSelectElement).value as EntryType;
-    promptsHidden = arePromptsHidden(localStorage, entry.type);
-    changed();
-  }
-
   function commitTags() {
     if (!entry) return;
     entry.tags = parseTags(tagText);
@@ -146,7 +141,7 @@
     setPromptsHidden(localStorage, entry.type, promptsHidden);
   }
 
-  async function followLink(event: MouseEvent) {
+  function followLink(event: MouseEvent) {
     const anchor = (event.target as HTMLElement).closest<HTMLElement>("a");
     if (!anchor) return;
     event.preventDefault();
@@ -155,10 +150,7 @@
     const action = linkAction(makeResolver(names), link.dataset.target!);
     if (action.kind === "open") return onNavigate(action.name);
     if (action.kind === "choose") return void (choices = action.names);
-    if (!(await flushed())) return;
-    const created = await api.create({ name: action.name, type: "idea" });
-    if ("error" in created) return void (message = describeError(created.error));
-    onNavigate(created.name);
+    onCreateRequested(action.name);
   }
 
   async function submitRename(event: SubmitEvent) {
@@ -213,11 +205,7 @@
         </p>
       {/if}
       <div class="meta">
-        <select value={entry.type} onchange={changeType} aria-label="Type">
-          {#each ENTRY_TYPES as option (option)}
-            <option value={option}>{option}</option>
-          {/each}
-        </select>
+        <span class="type type-{entry.type}">{entry.type}</span>
         <input
           class="tags"
           placeholder="tags, separated by commas"

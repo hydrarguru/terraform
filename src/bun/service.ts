@@ -26,7 +26,15 @@ export function createService(world: World): Omit<Api, "currentWorld" | "pickWor
 
     read: ({ name }) => world.readEntry(name),
 
-    save: ({ entry }) => world.writeEntry(entry),
+    async save({ entry }) {
+      let stored: Entry | undefined;
+      try {
+        stored = await world.readEntry(entry.name);
+      } catch {
+        // readEntry throws when the entry does not exist yet, i.e. a first save
+      }
+      await world.writeEntry(stored ? { ...entry, type: stored.type } : entry);
+    },
 
     async create({ name, type }) {
       if (!isValidEntryName(name)) return { error: "invalid" };
