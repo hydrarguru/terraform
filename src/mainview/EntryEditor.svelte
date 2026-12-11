@@ -6,8 +6,8 @@
   import Backlinks from "./Backlinks.svelte";
   import { createAutosave, describeError, linkAction, parseTags } from "./editing";
   import { imageFileName, insertImageMarkdown, isImageFile, safeImageName } from "./images";
-  import { renderMarkdown } from "./markdown";
   import LinkSuggestions from "./LinkSuggestions.svelte";
+  import { renderMarkdown } from "./markdown";
   import { arePromptsHidden, promptsFor, setPromptsHidden } from "./prompts";
   import { activeLinkQuery, applySuggestion, suggestNames } from "./wikilinks";
 
