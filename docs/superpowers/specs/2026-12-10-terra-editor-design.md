@@ -1,4 +1,4 @@
-# Terra Editor: v1 design
+# Terraform: v1 design
 
 ## Intent
 

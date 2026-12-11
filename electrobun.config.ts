@@ -2,7 +2,7 @@ import type { ElectrobunConfig } from "electrobun";
 
 export default {
 	app: {
-		name: "Terra Editor",
+		name: "Terraform",
 		identifier: "dev.terra.editor",
 		version: "1.1.0",
 	},

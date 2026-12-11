@@ -83,7 +83,7 @@ const rpc = BrowserView.defineRPC<TerraRPC>({
 });
 
 new BrowserWindow({
-  title: "Terra Editor",
+  title: "Terraform",
   url: await getMainViewUrl(),
   rpc,
   frame: { width: 1200, height: 800, x: 120, y: 80 },

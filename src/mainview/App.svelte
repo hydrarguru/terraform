@@ -96,7 +96,7 @@
   <main class="center"></main>
 {:else if !worldPath}
   <main class="center">
-    <h1>Terra Editor</h1>
+    <h1>Terraform</h1>
     <p>Choose a folder for your world. Each entry is saved there as a Markdown file.</p>
     <button class="primary" onclick={chooseWorld}>Choose world folder</button>
   </main>

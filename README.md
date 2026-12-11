@@ -1,4 +1,4 @@
-# Terra Editor
+# Terraform
 
 A desktop editor for building a fictional world. Each entry (place, character, faction, event or idea) is a Markdown file in a folder you choose, so your writing stays readable and portable.
 
