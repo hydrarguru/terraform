@@ -25,9 +25,7 @@ export function suggestNames(names: string[], query: string, limit = 8): string[
     return lower.includes(needle) ? 1 : -1;
   };
   const matches = names.filter((name) => rank(name) !== -1);
-  return matches
-    .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))
-    .slice(0, limit);
+  return matches.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b)).slice(0, limit);
 }
 
 export function applySuggestion(

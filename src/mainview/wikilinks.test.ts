@@ -69,10 +69,7 @@ describe("suggestNames", () => {
   });
 
   test("matching ignores case", () => {
-    expect(suggestNames(["ALDERMERE", "Aldwin", "Elder"], "ALD")).toEqual([
-      "ALDERMERE",
-      "Aldwin",
-    ]);
+    expect(suggestNames(["ALDERMERE", "Aldwin", "Elder"], "ALD")).toEqual(["ALDERMERE", "Aldwin"]);
   });
 
   test("an empty or whitespace query returns the first names in input order", () => {
