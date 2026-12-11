@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="ink" data-icons="on">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Terraform world editor, three directions</title>
+  <meta name="description" content="Three design directions for the Terraform world editor, built around writing and reading entries.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=IBM+Plex+Mono:wght@400&family=Epilogue:wght@400;600;700&family=Young+Serif&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" hidden>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+    <symbol id="i-place" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></symbol>
+    <symbol id="i-character" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+    <symbol id="i-faction" viewBox="0 0 24 24"><path d="M5 22V3M5 4h13l-2.5 4.5L18 13H5"/></symbol>
+    <symbol id="i-event" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+    <symbol id="i-idea" viewBox="0 0 24 24"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V17h6v-.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2Z"/></symbol>
+    <symbol id="i-read" viewBox="0 0 24 24"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2ZM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7Z"/></symbol>
+    <symbol id="i-write" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+    <symbol id="i-rename" viewBox="0 0 24 24"><path d="M4 7V5h16v2M9 19h6M12 5v14"/></symbol>
+    <symbol id="i-delete" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+    <symbol id="i-bold" viewBox="0 0 24 24"><path d="M6 4h8a4 4 0 0 1 0 8H6ZM6 12h9a4 4 0 0 1 0 8H6Z"/></symbol>
+    <symbol id="i-italic" viewBox="0 0 24 24"><path d="M19 4h-9M14 20H5M15 4 9 20"/></symbol>
+    <symbol id="i-heading" viewBox="0 0 24 24"><path d="M6 4v16M18 4v16M6 12h12"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></symbol>
+    <symbol id="i-entry-link" viewBox="0 0 24 24"><path d="M7 4H4v16h3M11 7H9v10h2M17 4h3v16h-3M13 7h2v10h-2"/></symbol>
+    <symbol id="i-backlinks" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 6 6v4"/></symbol>
+    <symbol id="i-prompts" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0ZM12 9v4M12 17h.01"/></symbol>
+    <symbol id="i-sidebar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></symbol>
+  </svg>
+  <nav class="chooser" aria-label="Design direction">
+    <span class="chooser-label">Direction</span>
+    <div class="segmented" role="group" aria-label="Direction">
+      <a class="segment" href="#almanac" data-pick="almanac" aria-current="true">Almanac</a>
+      <a class="segment" href="#ink" data-pick="ink">Ink</a>
+      <a class="segment" href="#spore" data-pick="spore">Spore</a>
+    </div>
+    <span class="chooser-label">Icons</span>
+    <div class="segmented" role="group" aria-label="Icons">
+      <button type="button" class="segment" data-icons-pick="on" aria-pressed="true">On</button>
+      <button type="button" class="segment" data-icons-pick="off" aria-pressed="false">Off</button>
+    </div>
+    <p class="chooser-note" data-note="almanac">A reference book: slate stock, a printed sheet, serif prose, one magenta.</p>
+    <p class="chooser-note" data-note="ink" hidden>A clean desk: white paper, one grotesk, green for links that exist.</p>
+    <p class="chooser-note" data-note="spore" hidden>Writing at night: warm dark ground, a serif title, one soft pink.</p>
+  </nav>
+
+  <div class="app" data-mode="read" data-sidebar="open">
+    <aside class="sidebar" id="sidebar" aria-label="Entries">
+      <div class="sidebar-head">
+        <p class="world">The Saltmarch</p>
+        <button type="button" class="primary" data-action="new"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>New entry</button>
+      </div>
+      <label class="visually-hidden" for="search">Search entries</label>
+      <div class="search-field"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input id="search" class="search" type="search" name="search" placeholder="Search entries" autocomplete="off"></div>
+      <div class="chips" role="group" aria-label="Filter by type">
+        <button type="button" class="chip" data-type="all" aria-pressed="true">All</button>
+        <button type="button" class="chip" data-type="place" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-place"/></svg>Places</button>
+        <button type="button" class="chip" data-type="character" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-character"/></svg>Characters</button>
+        <button type="button" class="chip" data-type="faction" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-faction"/></svg>Factions</button>
+        <button type="button" class="chip" data-type="event" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-event"/></svg>Events</button>
+        <button type="button" class="chip" data-type="idea" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-idea"/></svg>Ideas</button>
+      </div>
+      <ul class="entries">
+        <li data-type="place"><a class="entry-row" href="#" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-place"/></svg><span class="entry-name">Aldermere</span><span class="entry-type">place</span></a></li>
+        <li data-type="character"><a class="entry-row" href="#"><svg class="icon" aria-hidden="true"><use href="#i-character"/></svg><span class="entry-name">Brother Fenn</span><span class="entry-type">character</span></a></li>
+        <li data-type="place"><a class="entry-row" href="#"><svg class="icon" aria-hidden="true"><use href="#i-place"/></svg><span class="entry-name">Greywater Fen</span><span class="entry-type">place</span></a></li>
+        <li data-type="faction"><a class="entry-row" href="#"><svg class="icon" aria-hidden="true"><use href="#i-faction"/></svg><span class="entry-name">The Lantern Accord</span><span class="entry-type">faction</span></a></li>
+        <li data-type="event"><a class="entry-row" href="#"><svg class="icon" aria-hidden="true"><use href="#i-event"/></svg><span class="entry-name">The Drowning of Low Quay</span><span class="entry-type">event</span></a></li>
+        <li data-type="faction"><a class="entry-row" href="#"><svg class="icon" aria-hidden="true"><use href="#i-faction"/></svg><span class="entry-name">The Salt Wardens</span><span class="entry-type">faction</span></a></li>
+        <li data-type="idea"><a class="entry-row" href="#"><svg class="icon" aria-hidden="true"><use href="#i-idea"/></svg><span class="entry-name">Tidebound oaths</span><span class="entry-type">idea</span></a></li>
+        <li data-type="character"><a class="entry-row" href="#"><svg class="icon" aria-hidden="true"><use href="#i-character"/></svg><span class="entry-name">Ysolde Marr</span><span class="entry-type">character</span></a></li>
+      </ul>
+      <p class="no-match" hidden>No entries match.</p>
+    </aside>
+
+    <div class="workspace">
+      <main class="entry" id="entry">
+        <header class="entry-head">
+          <div class="entry-bar">
+            <button type="button" class="icon-button" data-action="sidebar" aria-controls="sidebar" aria-expanded="true" aria-label="Hide sidebar" title="Toggle sidebar (Cmd+B)">
+              <svg class="icon icon-keep" aria-hidden="true"><use href="#i-sidebar"/></svg>
+            </button>
+            <div class="segmented" role="group" aria-label="Mode">
+              <button type="button" class="segment" data-mode-pick="read" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-read"/></svg>Read</button>
+              <button type="button" class="segment" data-mode-pick="write" aria-pressed="false" title="Toggle Write and Read (Cmd+E)"><svg class="icon" aria-hidden="true"><use href="#i-write"/></svg>Write</button>
+            </div>
+            <span class="save-state" role="status">Saved</span>
+            <div class="entry-actions">
+              <button type="button" class="quiet"><svg class="icon" aria-hidden="true"><use href="#i-rename"/></svg>Rename</button>
+              <button type="button" class="quiet"><svg class="icon" aria-hidden="true"><use href="#i-delete"/></svg>Delete</button>
+            </div>
+          </div>
+          <div class="entry-title">
+            <h1>Aldermere</h1>
+            <ul class="tags" aria-label="Type and tags">
+              <li class="tag tag-type"><svg class="icon" aria-hidden="true"><use href="#i-place"/></svg>place</li>
+              <li class="tag">coast</li>
+              <li class="tag">trade</li>
+              <li class="tag">capital</li>
+            </ul>
+          </div>
+        </header>
+
+        <article class="prose" data-view="read">
+          <p class="opening">Aldermere is the last city before the salt flats, built on nine terraces that step down to a harbour too shallow for anything heavier than a coaster. Everything that leaves the Saltmarch leaves through its gates.</p>
+          <h2>The harbour</h2>
+          <p>At low water the harbour drains to a field of black mud and the boats lie on their sides like sleeping dogs. The pilots who know the channels are paid in salt, and they guard the knowledge jealously. Since <a class="link" href="#">The Drowning of Low Quay</a> no one builds on the bottom terrace, and the old warehouses stand empty with their doors open to the tide.</p>
+          <h2>Who rules</h2>
+          <p>The city answers to <a class="link" href="#">The Salt Wardens</a>, who hold the weighhouse and every key to it. Their present warden, <a class="link" href="#">Ysolde Marr</a>, came up from the pilots and has never forgiven the families on the upper terraces for the way they speak to her.</p>
+          <p>Every warden swears one of the <a class="link" href="#">Tidebound oaths</a> on the harbour steps at the lowest tide of the year. Most of the city turns out to watch, though few could say what the words mean anymore.</p>
+          <h2>Roads out</h2>
+          <p>The coast road runs north to <a class="link link-missing" href="#" title="No entry yet. Click to create it.">Harrowgate</a>, and a causeway crosses the flats to <a class="link" href="#">Greywater Fen</a>, passable for four hours either side of low water.</p>
+        </article>
+
+        <div class="write" data-view="write" hidden>
+          <div class="format-bar" role="toolbar" aria-label="Formatting">
+            <button type="button" class="format" aria-label="Bold" title="Bold (Cmd+B)"><svg class="icon" aria-hidden="true"><use href="#i-bold"/></svg><span class="format-text"><b>B</b></span></button>
+            <button type="button" class="format" aria-label="Italic" title="Italic (Cmd+I)"><svg class="icon" aria-hidden="true"><use href="#i-italic"/></svg><span class="format-text"><i>I</i></span></button>
+            <button type="button" class="format" aria-label="Heading"><svg class="icon" aria-hidden="true"><use href="#i-heading"/></svg><span class="format-text">H</span></button>
+            <button type="button" class="format" aria-label="List"><svg class="icon" aria-hidden="true"><use href="#i-list"/></svg><span class="format-text">List</span></button>
+            <button type="button" class="format" aria-label="Link"><svg class="icon" aria-hidden="true"><use href="#i-link"/></svg><span class="format-text">Link</span></button>
+            <button type="button" class="format" aria-label="Link to an entry"><svg class="icon" aria-hidden="true"><use href="#i-entry-link"/></svg><span class="format-text">[[ ]]</span></button>
+          </div>
+          <label class="visually-hidden" for="source">Entry text</label>
+          <textarea id="source" class="source" name="body" spellcheck="true">Aldermere is the last city before the salt flats, built on nine terraces that step down to a harbour too shallow for anything heavier than a coaster. Everything that leaves the Saltmarch leaves through its gates.
+
+## The harbour
+
+At low water the harbour drains to a field of black mud and the boats lie on their sides like sleeping dogs. The pilots who know the channels are paid in salt, and they guard the knowledge jealously. Since [[The Drowning of Low Quay]] no one builds on the bottom terrace, and the old warehouses stand empty with their doors open to the tide.
+
+## Who rules
+
+The city answers to [[The Salt Wardens]], who hold the weighhouse and every key to it. Their present warden, [[Ysolde Marr]], came up from the pilots and has never forgiven the families on the upper terraces for the way they speak to her.
+
+Every warden swears one of the [[Tidebound oaths]] on the harbour steps at the lowest tide of the year. Most of the city turns out to watch, though few could say what the words mean anymore.
+
+## Roads out
+
+The coast road runs north to [[Harrowgate]], and a causeway crosses the flats to [[Greywater Fen]], passable for four hours either side of low water.</textarea>
+        </div>
+      </main>
+
+      <aside class="rail" aria-label="About this entry">
+        <dl class="particulars">
+          <div><dt>Type</dt><dd>Place</dd></div>
+          <div><dt>Words</dt><dd class="num" data-words>250</dd></div>
+          <div><dt>File</dt><dd class="file">entries/Aldermere.md</dd></div>
+        </dl>
+        <section class="backlinks" aria-labelledby="backlinks-head">
+          <h2 id="backlinks-head"><svg class="icon" aria-hidden="true"><use href="#i-backlinks"/></svg>Linked from</h2>
+          <ul>
+            <li><a class="link-row" href="#">The Salt Wardens</a></li>
+            <li><a class="link-row" href="#">Ysolde Marr</a></li>
+            <li><a class="link-row" href="#">The Drowning of Low Quay</a></li>
+          </ul>
+        </section>
+        <section class="prompts" aria-labelledby="prompts-head">
+          <h2 id="prompts-head"><svg class="icon" aria-hidden="true"><use href="#i-prompts"/></svg>Prompts for a place</h2>
+          <ul>
+            <li>Who lives here?</li>
+            <li>What is its history?</li>
+            <li>What does it smell like?</li>
+            <li>What do people there fear or want?</li>
+          </ul>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <section class="states" aria-labelledby="states-head">
+    <h2 id="states-head">States</h2>
+    <div class="state-grid">
+      <div class="state">
+        <h3>Empty world</h3>
+        <p>This world has no entries yet. Start with a place, a person or an idea.</p>
+        <button type="button" class="secondary"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Write the first entry</button>
+      </div>
+      <div class="state" aria-busy="true">
+        <h3>Loading the world</h3>
+        <div class="skeleton" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+        <p class="visually-hidden">Loading entries</p>
+      </div>
+      <div class="state state-error" role="alert">
+        <h3><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>Could not save</h3>
+        <p>Aldermere.md could not be written. The world folder may have moved or gone read-only. Your text is kept here until it saves.</p>
+        <button type="button" class="secondary">Try again</button>
+      </div>
+      <div class="state">
+        <h3>A link with no entry</h3>
+        <p>No entry is called <a class="link link-missing" href="#">Harrowgate</a> yet. Following the link creates it as a place, a person or anything else.</p>
+      </div>
+    </div>
+    <p class="stand-in">The Saltmarch and its entries are stand-in text, written for these mockups.</p>
+  </section>
+
+  <script>
+    const root = document.documentElement;
+    const app = document.querySelector(".app");
+    const themes = ["almanac", "ink", "spore"];
+
+    function applyTheme() {
+      const theme = themes.includes(location.hash.slice(1)) ? location.hash.slice(1) : "ink";
+      root.dataset.theme = theme;
+      document.querySelectorAll("[data-pick]").forEach((a) => a.toggleAttribute("aria-current", a.dataset.pick === theme));
+      document.querySelectorAll("[data-note]").forEach((p) => (p.hidden = p.dataset.note !== theme));
+    }
+
+    function setIcons(value) {
+      root.dataset.icons = value;
+      document.querySelectorAll("[data-icons-pick]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.iconsPick === value)));
+    }
+
+    function setMode(mode) {
+      app.dataset.mode = mode;
+      document.querySelectorAll("[data-mode-pick]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.modePick === mode)));
+      document.querySelectorAll("[data-view]").forEach((v) => (v.hidden = v.dataset.view !== mode));
+    }
+
+    function toggleSidebar() {
+      const open = app.dataset.sidebar !== "open";
+      app.dataset.sidebar = open ? "open" : "closed";
+      const button = document.querySelector("[data-action=sidebar]");
+      button.setAttribute("aria-expanded", String(open));
+      button.setAttribute("aria-label", open ? "Hide sidebar" : "Show sidebar");
+    }
+
+    function filterEntries() {
+      const query = document.getElementById("search").value.trim().toLowerCase();
+      const type = document.querySelector(".chip[aria-pressed=true]").dataset.type;
+      let shown = 0;
+      document.querySelectorAll(".entries li").forEach((li) => {
+        const match = (type === "all" || li.dataset.type === type) && li.textContent.toLowerCase().includes(query);
+        li.hidden = !match;
+        shown += match;
+      });
+      document.querySelector(".no-match").hidden = shown > 0;
+    }
+
+    function countWords() {
+      const words = document.getElementById("source").value.match(/[\p{L}\p{N}']+/gu) ?? [];
+      document.querySelector("[data-words]").textContent = words.length;
+    }
+
+    document.querySelectorAll("[data-mode-pick]").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.modePick)));
+    document.querySelector("[data-action=sidebar]").addEventListener("click", toggleSidebar);
+    document.querySelectorAll("[data-icons-pick]").forEach((b) => b.addEventListener("click", () => setIcons(b.dataset.iconsPick)));
+    document.querySelectorAll(".chip").forEach((chip) =>
+      chip.addEventListener("click", () => {
+        document.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c === chip)));
+        filterEntries();
+      }),
+    );
+    document.getElementById("search").addEventListener("input", filterEntries);
+    document.getElementById("source").addEventListener("input", countWords);
+    document.addEventListener("keydown", (event) => {
+      if (!(event.metaKey || event.ctrlKey)) return;
+      if (event.key === "e") { event.preventDefault(); setMode(app.dataset.mode === "read" ? "write" : "read"); }
+      if (event.key === "b" && app.dataset.mode === "read") { event.preventDefault(); toggleSidebar(); }
+    });
+    addEventListener("hashchange", applyTheme);
+    applyTheme();
+    countWords();
+    if (matchMedia("(max-width: 60rem)").matches) toggleSidebar();
+  </script>
+</body>
+</html>
