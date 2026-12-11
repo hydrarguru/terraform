@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Layers, Plus } from "@lucide/svelte";
+  import { Layers, Plus, X } from "@lucide/svelte";
   import { onMount } from "svelte";
   import { ENTRY_TYPES, type EntryType } from "../core/entry";
   import type { EntrySummary } from "../shared/api";
@@ -12,6 +12,7 @@
   import SidebarToggle from "./SidebarToggle.svelte";
   import NewEntryDialog from "./NewEntryDialog.svelte";
   import { isSidebarOpen, setSidebarOpen } from "./sidebar";
+  import { closeTab, cycleTab, openTab, renameTab } from "./tabs";
 
   let worldPath = $state<string | null>(null);
   let loaded = $state(false);
@@ -22,6 +23,7 @@
   let type = $state<EntryType | "">("");
   let tag = $state("");
   let selected = $state<string | null>(null);
+  let tabs = $state<string[]>([]);
   let creating = $state(false);
   let pendingName = $state<string | null>(null);
   let editor = $state<{ flush(): Promise<void> }>();
@@ -55,13 +57,29 @@
   async function openWorld(path: string | null) {
     worldPath = path;
     selected = null;
+    tabs = [];
     if (path) await reload();
   }
 
   const afterSave = (action: () => void | Promise<void>) =>
     runAfterFlush(() => editor?.flush() ?? Promise.resolve(), action);
 
-  const navigate = (name: string | null) => afterSave(() => void (selected = name));
+  function show(name: string | null) {
+    if (name) tabs = openTab(tabs, name);
+    selected = name;
+  }
+
+  const navigate = (name: string | null) => afterSave(() => show(name));
+
+  function close(name: string) {
+    const next = closeTab(tabs, name, selected);
+    if (name !== selected) tabs = next.tabs;
+    else
+      void afterSave(() => {
+        tabs = next.tabs;
+        selected = next.selected;
+      });
+  }
 
   async function chooseWorld() {
     await afterSave(async () => {
@@ -77,7 +95,7 @@
     creating = false;
     pendingName = null;
     await reload();
-    selected = result.name;
+    show(result.name);
     return null;
   }
 
@@ -87,6 +105,13 @@
       if ((event.metaKey || event.ctrlKey) && !event.shiftKey && event.key.toLowerCase() === "b") {
         event.preventDefault();
         toggleSidebar();
+      } else if (event.ctrlKey && event.key === "Tab") {
+        event.preventDefault();
+        const next = cycleTab(tabs, selected, event.shiftKey ? -1 : 1);
+        if (next !== selected) void navigate(next);
+      } else if ((event.metaKey || event.ctrlKey) && !event.shiftKey && event.key.toLowerCase() === "w" && selected) {
+        event.preventDefault();
+        close(selected);
       }
     };
     window.addEventListener("keydown", onKeydown);
@@ -161,6 +186,28 @@
       </aside>
     {/if}
     <section class="content">
+      {#if tabs.length > 0}
+        <div class="tabs" role="tablist" aria-label="Open entries">
+          {#each tabs as tab (tab)}
+            {@const entryType = entries.find((e) => e.name === tab)?.type}
+            {@const Icon = entryType && TYPE_ICONS[entryType]}
+            <div class="tab" class:active={tab === selected} role="presentation">
+              <button
+                role="tab"
+                aria-selected={tab === selected}
+                title="{tab} (Ctrl+Tab to switch)"
+                onclick={() => navigate(tab)}
+              >
+                {#if Icon}<Icon size={14} aria-hidden="true" />{/if}
+                <span class="name">{tab}</span>
+              </button>
+              <button class="tab-close" aria-label="Close {tab}" title="Close (Cmd/Ctrl+W)" onclick={() => close(tab)}>
+                <X size={14} aria-hidden="true" />
+              </button>
+            </div>
+          {/each}
+        </div>
+      {/if}
       {#if selected}
         {#key selected}
           <EntryEditor
@@ -177,10 +224,11 @@
             }}
             onRenamed={async (newName) => {
               await reload();
+              tabs = renameTab(tabs, selected!, newName);
               selected = newName;
             }}
             onDeleted={async () => {
-              selected = null;
+              ({ tabs, selected } = closeTab(tabs, selected!, selected));
               await reload();
             }}
           />
