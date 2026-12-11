@@ -241,6 +241,17 @@ button.link {
   gap: 8px;
 }
 
+.editor .meta .type {
+  align-self: center;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 11px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
 .editor .tags {
   flex: 1;
 }
@@ -262,15 +273,19 @@ button.link {
   padding-left: 18px;
 }
 
-.panes {
+.pane {
   flex: 1;
   min-height: 0;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
+  display: flex;
 }
 
-.panes textarea {
+.pane textarea,
+.pane .preview {
+  flex: 1;
+  min-width: 0;
+}
+
+.pane textarea {
   resize: none;
   line-height: 1.55;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;

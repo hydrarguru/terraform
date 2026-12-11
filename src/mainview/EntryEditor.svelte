@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, onMount } from "svelte";
+  import { onDestroy, onMount, tick } from "svelte";
   import type { Entry } from "../core/entry";
   import { makeResolver } from "../core/index";
   import { api } from "./api";
@@ -39,6 +39,8 @@
   let choices = $state<string[]>([]);
   let textarea = $state<HTMLTextAreaElement>();
   let preview = $state<HTMLElement>();
+  let mode = $state<"write" | "preview">("preview");
+  let caret = 0;
   const imageCache = new Map<string, string>();
 
   const describeFailure = (error: unknown) =>
@@ -71,7 +73,7 @@
   const html = $derived(entry ? renderMarkdown(entry.body, makeResolver(names)) : "");
 
   $effect(() => {
-    if (html) preview?.querySelectorAll("img").forEach(loadImage);
+    if (mode === "preview" && html) preview?.querySelectorAll("img").forEach(loadImage);
   });
 
   async function loadImage(img: HTMLImageElement) {
@@ -113,9 +115,33 @@
   onMount(async () => {
     entry = await api.read({ name });
     tagText = entry.tags.join(", ");
+    mode = entry.body.trim() === "" ? "write" : "preview";
     promptsHidden = arePromptsHidden(localStorage, entry.type);
     backlinks = await api.backlinks({ name });
   });
+
+  onMount(() => {
+    const onKeydown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "e") {
+        event.preventDefault();
+        void toggleMode();
+      }
+    };
+    window.addEventListener("keydown", onKeydown);
+    return () => window.removeEventListener("keydown", onKeydown);
+  });
+
+  async function toggleMode() {
+    if (mode === "write") {
+      caret = textarea?.selectionStart ?? 0;
+      mode = "preview";
+      return;
+    }
+    mode = "write";
+    await tick();
+    textarea?.focus();
+    textarea?.setSelectionRange(caret, caret);
+  }
 
   onDestroy(() => void autosave.flush().catch(() => {}));
 
@@ -174,6 +200,9 @@
       <div class="title">
         <h1>{entry.name}</h1>
         <div class="actions">
+          <button onclick={toggleMode} title="Toggle Write/Preview (Cmd/Ctrl+E)">
+            {mode === "write" ? "Preview" : "Write"}
+          </button>
           <button onclick={() => ((renaming = !renaming), (newName = name), (message = null))}>
             Rename
           </button>
@@ -229,19 +258,22 @@
       </aside>
     {/if}
 
-    <div class="panes">
-      <textarea
-        aria-label="Entry text"
-        bind:this={textarea}
-        value={entry.body}
-        oninput={changeBody}
-        onpaste={handleImageEvent}
-        ondrop={handleImageEvent}
-        ondragover={(e) => e.preventDefault()}
-        placeholder="Write here. Link other entries with [[Name]]."
-      ></textarea>
-      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-      <div class="preview" bind:this={preview} onclick={followLink}>{@html html}</div>
+    <div class="pane">
+      {#if mode === "write"}
+        <textarea
+          aria-label="Entry text"
+          bind:this={textarea}
+          value={entry.body}
+          oninput={changeBody}
+          onpaste={handleImageEvent}
+          ondrop={handleImageEvent}
+          ondragover={(e) => e.preventDefault()}
+          placeholder="Write here. Link other entries with [[Name]]."
+        ></textarea>
+      {:else}
+        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+        <div class="preview" bind:this={preview} onclick={followLink}>{@html html}</div>
+      {/if}
     </div>
     <Backlinks names={backlinks} onOpen={onNavigate} />
   </article>
