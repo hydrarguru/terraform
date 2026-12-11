@@ -4,9 +4,10 @@ A desktop editor for building a fictional world. Each entry (place, character, f
 
 ## Features
 
-- Typed entries with tags and optional per-type writing prompts
-- `[[Entry name]]` links with backlinks and one-click creation of missing entries
-- Search, plus filters by type and tag
+- Typed entries with tags and optional per-type writing prompts; the type is fixed once created
+- `[[Entry name]]` links with backlinks, suggestions while typing, and creation of missing entries
+- One editor pane with a Write/Preview toggle (`Cmd/Ctrl+E`)
+- Collapsible sidebar (`Cmd/Ctrl+B`) on top of search and filters by type and tag
 - Images pasted or dropped into an entry, stored in the world's `images/` folder
 - Renaming an entry rewrites the links that point to it
 

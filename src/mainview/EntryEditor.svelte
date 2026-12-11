@@ -7,7 +7,9 @@
   import { createAutosave, describeError, linkAction, parseTags } from "./editing";
   import { imageFileName, insertImageMarkdown, isImageFile, safeImageName } from "./images";
   import { renderMarkdown } from "./markdown";
+  import LinkSuggestions from "./LinkSuggestions.svelte";
   import { arePromptsHidden, promptsFor, setPromptsHidden } from "./prompts";
+  import { activeLinkQuery, applySuggestion, suggestNames } from "./wikilinks";
 
   let {
     name,
@@ -41,6 +43,9 @@
   let preview = $state<HTMLElement>();
   let mode = $state<"write" | "preview">("preview");
   let caret = 0;
+  let suggestions = $state<string[]>([]);
+  let suggestionIndex = $state(0);
+  let linkStart = $state(0);
   const imageCache = new Map<string, string>();
 
   const describeFailure = (error: unknown) =>
@@ -134,6 +139,7 @@
   async function toggleMode() {
     if (mode === "write") {
       caret = textarea?.selectionStart ?? 0;
+      closeSuggestions();
       mode = "preview";
       return;
     }
@@ -149,6 +155,54 @@
     if (!entry) return;
     entry.body = (event.currentTarget as HTMLTextAreaElement).value;
     changed();
+    refreshSuggestions();
+  }
+
+  function closeSuggestions() {
+    suggestions = [];
+    suggestionIndex = 0;
+  }
+
+  function refreshSuggestions() {
+    const lookup = mode === "write" && textarea && activeLinkQuery(entry?.body ?? "", textarea.selectionStart);
+    if (!lookup) return closeSuggestions();
+    linkStart = lookup.start;
+    suggestions = suggestNames(
+      names.filter((candidate) => candidate !== name),
+      lookup.query,
+    );
+    suggestionIndex = 0;
+  }
+
+  function onEditorKeyup(event: KeyboardEvent) {
+    if (["ArrowUp", "ArrowDown", "Enter", "Tab", "Escape"].includes(event.key)) return;
+    refreshSuggestions();
+  }
+
+  function onEditorKeydown(event: KeyboardEvent) {
+    if (suggestions.length === 0) return;
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      suggestionIndex = (suggestionIndex + step + suggestions.length) % suggestions.length;
+    } else if (event.key === "Enter" || event.key === "Tab") {
+      event.preventDefault();
+      void acceptSuggestion(suggestions[suggestionIndex]!);
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      closeSuggestions();
+    }
+  }
+
+  async function acceptSuggestion(suggested: string) {
+    if (!entry || !textarea) return;
+    const result = applySuggestion(entry.body, textarea.selectionStart, linkStart, suggested);
+    entry.body = result.body;
+    closeSuggestions();
+    changed();
+    await tick();
+    textarea.focus();
+    textarea.setSelectionRange(result.caret, result.caret);
   }
 
   function changed() {
@@ -265,11 +319,15 @@
           bind:this={textarea}
           value={entry.body}
           oninput={changeBody}
+          onkeydown={onEditorKeydown}
+          onkeyup={onEditorKeyup}
+          onclick={refreshSuggestions}
           onpaste={handleImageEvent}
           ondrop={handleImageEvent}
           ondragover={(e) => e.preventDefault()}
           placeholder="Write here. Link other entries with [[Name]]."
         ></textarea>
+        <LinkSuggestions names={suggestions} selected={suggestionIndex} onAccept={acceptSuggestion} />
       {:else}
         <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
         <div class="preview" bind:this={preview} onclick={followLink}>{@html html}</div>
