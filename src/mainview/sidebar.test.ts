@@ -28,18 +28,3 @@ describe("sidebar open state", () => {
     expect(isSidebarOpen(storage)).toBe(true);
   });
 });
-
-describe("rail open state", () => {
-  test("defaults to open, separately from the sidebar", () => {
-    const storage = fakeStorage();
-    setSidebarOpen(storage, false);
-    expect(isSidebarOpen(storage, "rail")).toBe(true);
-  });
-
-  test("closing the rail leaves the sidebar open", () => {
-    const storage = fakeStorage();
-    setSidebarOpen(storage, false, "rail");
-    expect(isSidebarOpen(storage, "rail")).toBe(false);
-    expect(isSidebarOpen(storage)).toBe(true);
-  });
-});

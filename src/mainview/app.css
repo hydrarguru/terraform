@@ -417,8 +417,74 @@ input:focus-visible {
 .content {
   position: relative;
   container-type: inline-size;
+  display: flex;
+  flex-direction: column;
   min-height: 0;
   overflow-y: auto;
+}
+
+.tabs {
+  display: flex;
+  flex: none;
+  gap: var(--space-3xs);
+  padding: var(--space-2xs) var(--space-lg) 0;
+  overflow-x: auto;
+  background: var(--color-paper-2);
+  border-bottom: var(--rule-hair) solid var(--color-rule);
+}
+
+.tab {
+  display: flex;
+  flex: none;
+  align-items: center;
+  max-width: 14rem;
+  border: var(--rule-hair) solid transparent;
+  border-bottom: none;
+  border-radius: 8px 8px 0 0;
+  color: var(--color-muted);
+}
+
+.tab.active {
+  background: var(--color-paper);
+  border-color: var(--color-rule);
+  color: var(--color-ink);
+  margin-bottom: calc(-1 * var(--rule-hair));
+}
+
+.tab button {
+  min-height: 32px;
+  border-color: transparent;
+  border-radius: 8px;
+  color: inherit;
+  font-size: var(--text-sm);
+}
+
+.tab button[role="tab"] {
+  gap: var(--space-xs);
+  min-width: 0;
+  padding: 0 var(--space-2xs) 0 var(--space-sm);
+}
+
+.tab svg {
+  flex: none;
+}
+
+.tab .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tab-close {
+  width: 28px;
+  padding: 0;
+  opacity: 0.6;
+}
+
+.tab-close:hover,
+.tab-close:focus-visible {
+  opacity: 1;
+  background: var(--color-paper-3);
 }
 
 .entry-bar {
@@ -507,7 +573,8 @@ input:focus-visible {
 .editor {
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--rail-w);
-  height: 100%;
+  flex: 1;
+  min-height: 0;
 }
 
 .editor.rail-closed {
