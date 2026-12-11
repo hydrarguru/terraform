@@ -90,6 +90,10 @@ button.link {
   height: 100vh;
 }
 
+.layout.closed {
+  grid-template-columns: 1fr;
+}
+
 .sidebar {
   display: flex;
   flex-direction: column;
@@ -160,8 +164,19 @@ button.link {
 }
 
 .content {
-  padding: 24px 32px;
+  position: relative;
+  padding: 28px 32px 24px;
   overflow-y: auto;
+}
+
+.sidebar-toggle {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  padding: 2px 8px;
+  font-size: 14px;
+  line-height: 1;
+  color: var(--muted);
 }
 
 .hint {
