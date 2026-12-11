@@ -147,6 +147,7 @@
     await tick();
     textarea?.focus();
     textarea?.setSelectionRange(caret, caret);
+    trackCaret();
   }
 
   onDestroy(() => void autosave.flush().catch(() => {}));
@@ -156,6 +157,11 @@
     entry.body = (event.currentTarget as HTMLTextAreaElement).value;
     changed();
     refreshSuggestions();
+    trackCaret();
+  }
+
+  function trackCaret() {
+    caret = textarea?.selectionStart ?? caret;
   }
 
   function closeSuggestions() {
@@ -177,6 +183,7 @@
   function onEditorKeyup(event: KeyboardEvent) {
     if (["ArrowUp", "ArrowDown", "Enter", "Tab", "Escape"].includes(event.key)) return;
     refreshSuggestions();
+    trackCaret();
   }
 
   function onEditorKeydown(event: KeyboardEvent) {
@@ -203,6 +210,7 @@
     await tick();
     textarea.focus();
     textarea.setSelectionRange(result.caret, result.caret);
+    caret = result.caret;
   }
 
   function changed() {
