@@ -90,6 +90,10 @@ button.link {
   height: 100vh;
 }
 
+.layout.closed {
+  grid-template-columns: 1fr;
+}
+
 .sidebar {
   display: flex;
   flex-direction: column;
@@ -160,8 +164,35 @@ button.link {
 }
 
 .content {
-  padding: 24px 32px;
+  position: relative;
+  padding: 28px 32px 24px;
   overflow-y: auto;
+}
+
+.sidebar-toggle {
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 5px 9px;
+  color: var(--muted);
+}
+
+.sidebar-toggle svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.new-entry {
+  width: 100%;
+}
+
+.sidebar-toggle.floating {
+  position: absolute;
+  top: 2px;
+  left: 4px;
 }
 
 .hint {
@@ -226,6 +257,17 @@ button.link {
   gap: 8px;
 }
 
+.editor .meta .type {
+  align-self: center;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 11px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
 .editor .tags {
   flex: 1;
 }
@@ -247,15 +289,28 @@ button.link {
   padding-left: 18px;
 }
 
-.panes {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
+.pane-toolbar {
+  display: flex;
+  justify-content: flex-end;
 }
 
-.panes textarea {
+.pane {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pane textarea,
+.pane .preview {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.pane textarea {
   resize: none;
   line-height: 1.55;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -263,6 +318,10 @@ button.link {
 }
 
 .preview {
+  padding: 6px 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
   overflow-y: auto;
   line-height: 1.6;
 }
@@ -313,6 +372,36 @@ button.danger {
   align-items: center;
   margin: 0;
   font-size: 13px;
+}
+
+.suggestions {
+  position: absolute;
+  z-index: 2;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  min-width: 180px;
+  max-width: 320px;
+  margin: 0;
+  padding: 4px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.12);
+}
+
+.suggestions button {
+  width: 100%;
+  border: none;
+  background: none;
+  padding: 4px 8px;
+  text-align: left;
+  font-size: 13px;
+}
+
+.suggestions button.active {
+  background: var(--bg);
+  outline: 1px solid var(--border);
 }
 
 .backlinks {

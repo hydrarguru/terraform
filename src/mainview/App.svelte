@@ -6,7 +6,9 @@
   import { describeError, runAfterFlush } from "./editing";
   import EntryEditor from "./EntryEditor.svelte";
   import EntryList from "./EntryList.svelte";
+  import SidebarToggle from "./SidebarToggle.svelte";
   import NewEntryDialog from "./NewEntryDialog.svelte";
+  import { isSidebarOpen, setSidebarOpen } from "./sidebar";
 
   let worldPath = $state<string | null>(null);
   let loaded = $state(false);
@@ -18,7 +20,14 @@
   let tag = $state("");
   let selected = $state<string | null>(null);
   let creating = $state(false);
+  let pendingName = $state<string | null>(null);
   let editor = $state<{ flush(): Promise<void> }>();
+  let sidebarOpen = $state(isSidebarOpen(localStorage));
+
+  const toggleSidebar = () => {
+    sidebarOpen = !sidebarOpen;
+    setSidebarOpen(localStorage, sidebarOpen);
+  };
 
   const visible = $derived(entries.filter((e) => visibleNames.includes(e.name)));
 
@@ -56,14 +65,26 @@
     const result = await api.create({ name, type: newType });
     if ("error" in result) return describeError(result.error);
     creating = false;
+    pendingName = null;
     await reload();
     selected = result.name;
     return null;
   }
 
-  onMount(async () => {
-    await openWorld(await api.currentWorld({}));
-    loaded = true;
+  onMount(() => {
+    const onKeydown = (event: KeyboardEvent) => {
+      if (event.repeat) return;
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "b") {
+        event.preventDefault();
+        toggleSidebar();
+      }
+    };
+    window.addEventListener("keydown", onKeydown);
+    void (async () => {
+      await openWorld(await api.currentWorld({}));
+      loaded = true;
+    })();
+    return () => window.removeEventListener("keydown", onKeydown);
   });
 
   $effect(() => {
@@ -80,35 +101,41 @@
     <button class="primary" onclick={chooseWorld}>Choose world folder</button>
   </main>
 {:else}
-  <main class="layout">
-    <aside class="sidebar">
-      <div class="toolbar">
-        <input type="search" placeholder="Search" bind:value={query} />
-        <button class="primary" onclick={() => (creating = true)}>New</button>
-      </div>
-      <div class="filters">
-        <select bind:value={type} aria-label="Type filter">
-          <option value="">All types</option>
-          {#each ENTRY_TYPES as option (option)}
-            <option value={option}>{option}</option>
-          {/each}
-        </select>
-        <select bind:value={tag} aria-label="Tag filter">
-          <option value="">All tags</option>
-          {#each tags as t (t.tag)}
-            <option value={t.tag}>{t.tag} ({t.count})</option>
-          {/each}
-        </select>
-      </div>
-      <EntryList
-        entries={visible}
-        {selected}
-        onSelect={navigate}
-        onNew={() => (creating = true)}
-      />
-      <button class="link" onclick={chooseWorld}>{worldPath}</button>
-    </aside>
+  <main class="layout" class:closed={!sidebarOpen}>
+    {#if sidebarOpen}
+      <aside class="sidebar">
+        <div class="toolbar">
+          <input type="search" placeholder="Search" bind:value={query} />
+          <SidebarToggle open={sidebarOpen} onToggle={toggleSidebar} />
+        </div>
+        <div class="filters">
+          <select bind:value={type} aria-label="Type filter">
+            <option value="">All types</option>
+            {#each ENTRY_TYPES as option (option)}
+              <option value={option}>{option}</option>
+            {/each}
+          </select>
+          <select bind:value={tag} aria-label="Tag filter">
+            <option value="">All tags</option>
+            {#each tags as t (t.tag)}
+              <option value={t.tag}>{t.tag} ({t.count})</option>
+            {/each}
+          </select>
+        </div>
+        <button class="primary new-entry" onclick={() => (creating = true)}>New entry</button>
+        <EntryList
+          entries={visible}
+          {selected}
+          onSelect={navigate}
+          onNew={() => (creating = true)}
+        />
+        <button class="link" onclick={chooseWorld}>{worldPath}</button>
+      </aside>
+    {/if}
     <section class="content">
+      {#if !sidebarOpen}
+        <SidebarToggle open={sidebarOpen} floating onToggle={toggleSidebar} />
+      {/if}
       {#if selected}
         {#key selected}
           <EntryEditor
@@ -117,6 +144,10 @@
             names={entries.map((e) => e.name)}
             onNavigate={navigate}
             onChanged={reload}
+            onCreateRequested={(requested) => {
+              pendingName = requested;
+              creating = true;
+            }}
             onRenamed={async (newName) => {
               await reload();
               selected = newName;
@@ -133,6 +164,13 @@
     </section>
   </main>
   {#if creating}
-    <NewEntryDialog onCreate={create} onCancel={() => (creating = false)} />
+    <NewEntryDialog
+      initialName={pendingName ?? undefined}
+      onCreate={create}
+      onCancel={() => {
+        pendingName = null;
+        creating = false;
+      }}
+    />
   {/if}
 {/if}

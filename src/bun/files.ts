@@ -1,4 +1,4 @@
-import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { join, parse } from "node:path";
 import { type Entry, isValidEntryName, parseEntry, serializeEntry } from "../core/entry";
 
@@ -8,6 +8,7 @@ const ENTRY_EXTENSION = ".md";
 
 export type World = {
   listEntries(): Promise<Entry[]>;
+  hasEntry(name: string): Promise<boolean>;
   readEntry(name: string): Promise<Entry>;
   writeEntry(entry: Entry): Promise<void>;
   deleteEntry(name: string): Promise<void>;
@@ -55,6 +56,12 @@ export async function openWorld(root: string): Promise<World> {
     },
 
     readEntry,
+
+    hasEntry: (name) =>
+      access(entryPath(name)).then(
+        () => true,
+        () => false,
+      ),
 
     async writeEntry(entry) {
       const target = entryPath(entry.name);

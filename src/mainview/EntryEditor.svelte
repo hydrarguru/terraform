@@ -1,13 +1,18 @@
 <script lang="ts">
-  import { onDestroy, onMount } from "svelte";
-  import { ENTRY_TYPES, type Entry, type EntryType } from "../core/entry";
+  import { onDestroy, onMount, tick } from "svelte";
+  import type { Entry } from "../core/entry";
   import { makeResolver } from "../core/index";
   import { api } from "./api";
+  import { caretPoint } from "./caret";
   import Backlinks from "./Backlinks.svelte";
   import { createAutosave, describeError, linkAction, parseTags } from "./editing";
   import { imageFileName, insertImageMarkdown, isImageFile, safeImageName } from "./images";
+  import LinkSuggestions from "./LinkSuggestions.svelte";
   import { renderMarkdown } from "./markdown";
   import { arePromptsHidden, promptsFor, setPromptsHidden } from "./prompts";
+  import { activeLinkQuery, applySuggestion, suggestNames } from "./wikilinks";
+
+  const SUGGESTION_ROW_HEIGHT = 30;
 
   let {
     name,
@@ -16,6 +21,7 @@
     onChanged,
     onRenamed,
     onDeleted,
+    onCreateRequested,
   }: {
     name: string;
     names: string[];
@@ -23,6 +29,7 @@
     onChanged: () => void;
     onRenamed: (newName: string) => void;
     onDeleted: () => void;
+    onCreateRequested: (name: string) => void;
   } = $props();
 
   let entry = $state<Entry | null>(null);
@@ -36,7 +43,14 @@
   let saveError = $state<string | null>(null);
   let choices = $state<string[]>([]);
   let textarea = $state<HTMLTextAreaElement>();
+  let pane = $state<HTMLElement>();
+  let dropdown = $state({ left: 0, top: 0 });
   let preview = $state<HTMLElement>();
+  let mode = $state<"write" | "preview">("preview");
+  let caret = 0;
+  let suggestions = $state<string[]>([]);
+  let suggestionIndex = $state(0);
+  let linkStart = $state(0);
   const imageCache = new Map<string, string>();
 
   const describeFailure = (error: unknown) =>
@@ -69,7 +83,7 @@
   const html = $derived(entry ? renderMarkdown(entry.body, makeResolver(names)) : "");
 
   $effect(() => {
-    if (html) preview?.querySelectorAll("img").forEach(loadImage);
+    if (mode === "preview" && html) preview?.querySelectorAll("img").forEach(loadImage);
   });
 
   async function loadImage(img: HTMLImageElement) {
@@ -111,9 +125,35 @@
   onMount(async () => {
     entry = await api.read({ name });
     tagText = entry.tags.join(", ");
+    mode = entry.body.trim() === "" ? "write" : "preview";
     promptsHidden = arePromptsHidden(localStorage, entry.type);
     backlinks = await api.backlinks({ name });
   });
+
+  onMount(() => {
+    const onKeydown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "e") {
+        event.preventDefault();
+        void toggleMode();
+      }
+    };
+    window.addEventListener("keydown", onKeydown);
+    return () => window.removeEventListener("keydown", onKeydown);
+  });
+
+  async function toggleMode() {
+    if (mode === "write") {
+      caret = textarea?.selectionStart ?? 0;
+      closeSuggestions();
+      mode = "preview";
+      return;
+    }
+    mode = "write";
+    await tick();
+    textarea?.focus();
+    textarea?.setSelectionRange(caret, caret);
+    trackCaret();
+  }
 
   onDestroy(() => void autosave.flush().catch(() => {}));
 
@@ -121,17 +161,77 @@
     if (!entry) return;
     entry.body = (event.currentTarget as HTMLTextAreaElement).value;
     changed();
+    refreshSuggestions();
+    trackCaret();
+  }
+
+  function trackCaret() {
+    caret = textarea?.selectionStart ?? caret;
+  }
+
+  function placeDropdown(from: number, rows: number) {
+    const point = caretPoint(textarea!, from);
+    const height = rows * SUGGESTION_ROW_HEIGHT + 12;
+    const below = textarea!.offsetTop + point.top + point.lineHeight;
+    const flip = below + height > pane!.clientHeight && textarea!.offsetTop + point.top > height;
+    dropdown = {
+      left: Math.max(0, textarea!.offsetLeft + point.left),
+      top: flip ? below - point.lineHeight - height : below,
+    };
+  }
+
+  function closeSuggestions() {
+    suggestions = [];
+    suggestionIndex = 0;
+  }
+
+  function refreshSuggestions() {
+    const lookup = mode === "write" && textarea && activeLinkQuery(entry?.body ?? "", textarea.selectionStart);
+    if (!lookup) return closeSuggestions();
+    linkStart = lookup.start;
+    suggestions = suggestNames(
+      names.filter((candidate) => candidate !== name),
+      lookup.query,
+    );
+    suggestionIndex = 0;
+    placeDropdown(lookup.start - 2, suggestions.length);
+  }
+
+  function onEditorKeyup(event: KeyboardEvent) {
+    if (["ArrowUp", "ArrowDown", "Enter", "Tab", "Escape"].includes(event.key)) return;
+    refreshSuggestions();
+    trackCaret();
+  }
+
+  function onEditorKeydown(event: KeyboardEvent) {
+    if (suggestions.length === 0) return;
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      suggestionIndex = (suggestionIndex + step + suggestions.length) % suggestions.length;
+    } else if (event.key === "Enter" || event.key === "Tab") {
+      event.preventDefault();
+      void acceptSuggestion(suggestions[suggestionIndex]!);
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      closeSuggestions();
+    }
+  }
+
+  async function acceptSuggestion(suggested: string) {
+    if (!entry || !textarea) return;
+    const result = applySuggestion(entry.body, textarea.selectionStart, linkStart, suggested);
+    entry.body = result.body;
+    closeSuggestions();
+    changed();
+    await tick();
+    textarea.focus();
+    textarea.setSelectionRange(result.caret, result.caret);
+    caret = result.caret;
   }
 
   function changed() {
     if (entry) autosave.schedule($state.snapshot(entry));
-  }
-
-  function changeType(event: Event) {
-    if (!entry) return;
-    entry.type = (event.currentTarget as HTMLSelectElement).value as EntryType;
-    promptsHidden = arePromptsHidden(localStorage, entry.type);
-    changed();
   }
 
   function commitTags() {
@@ -146,7 +246,7 @@
     setPromptsHidden(localStorage, entry.type, promptsHidden);
   }
 
-  async function followLink(event: MouseEvent) {
+  function followLink(event: MouseEvent) {
     const anchor = (event.target as HTMLElement).closest<HTMLElement>("a");
     if (!anchor) return;
     event.preventDefault();
@@ -155,10 +255,7 @@
     const action = linkAction(makeResolver(names), link.dataset.target!);
     if (action.kind === "open") return onNavigate(action.name);
     if (action.kind === "choose") return void (choices = action.names);
-    if (!(await flushed())) return;
-    const created = await api.create({ name: action.name, type: "idea" });
-    if ("error" in created) return void (message = describeError(created.error));
-    onNavigate(created.name);
+    onCreateRequested(action.name);
   }
 
   async function submitRename(event: SubmitEvent) {
@@ -213,11 +310,7 @@
         </p>
       {/if}
       <div class="meta">
-        <select value={entry.type} onchange={changeType} aria-label="Type">
-          {#each ENTRY_TYPES as option (option)}
-            <option value={option}>{option}</option>
-          {/each}
-        </select>
+        <span class="type type-{entry.type}">{entry.type}</span>
         <input
           class="tags"
           placeholder="tags, separated by commas"
@@ -241,19 +334,36 @@
       </aside>
     {/if}
 
-    <div class="panes">
-      <textarea
-        aria-label="Entry text"
-        bind:this={textarea}
-        value={entry.body}
-        oninput={changeBody}
-        onpaste={handleImageEvent}
-        ondrop={handleImageEvent}
-        ondragover={(e) => e.preventDefault()}
-        placeholder="Write here. Link other entries with [[Name]]."
-      ></textarea>
-      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-      <div class="preview" bind:this={preview} onclick={followLink}>{@html html}</div>
+    <div class="pane-toolbar">
+      <button onclick={toggleMode} title="Toggle Write/Preview (Cmd/Ctrl+E)">
+        {mode === "write" ? "Preview" : "Write"}
+      </button>
+    </div>
+    <div class="pane" bind:this={pane}>
+      {#if mode === "write"}
+        <textarea
+          aria-label="Entry text"
+          bind:this={textarea}
+          value={entry.body}
+          oninput={changeBody}
+          onkeydown={onEditorKeydown}
+          onkeyup={onEditorKeyup}
+          onclick={refreshSuggestions}
+          onpaste={handleImageEvent}
+          ondrop={handleImageEvent}
+          ondragover={(e) => e.preventDefault()}
+          placeholder="Write here. Link other entries with [[Name]]."
+        ></textarea>
+        <LinkSuggestions
+          names={suggestions}
+          selected={suggestionIndex}
+          position={dropdown}
+          onAccept={acceptSuggestion}
+        />
+      {:else}
+        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+        <div class="preview" bind:this={preview} onclick={followLink}>{@html html}</div>
+      {/if}
     </div>
     <Backlinks names={backlinks} onOpen={onNavigate} />
   </article>
