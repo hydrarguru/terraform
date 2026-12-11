@@ -3,6 +3,7 @@
   import type { Entry } from "../core/entry";
   import { makeResolver } from "../core/index";
   import { api } from "./api";
+  import { caretPoint } from "./caret";
   import Backlinks from "./Backlinks.svelte";
   import { createAutosave, describeError, linkAction, parseTags } from "./editing";
   import { imageFileName, insertImageMarkdown, isImageFile, safeImageName } from "./images";
@@ -10,6 +11,8 @@
   import { renderMarkdown } from "./markdown";
   import { arePromptsHidden, promptsFor, setPromptsHidden } from "./prompts";
   import { activeLinkQuery, applySuggestion, suggestNames } from "./wikilinks";
+
+  const SUGGESTION_ROW_HEIGHT = 30;
 
   let {
     name,
@@ -40,6 +43,8 @@
   let saveError = $state<string | null>(null);
   let choices = $state<string[]>([]);
   let textarea = $state<HTMLTextAreaElement>();
+  let pane = $state<HTMLElement>();
+  let dropdown = $state({ left: 0, top: 0 });
   let preview = $state<HTMLElement>();
   let mode = $state<"write" | "preview">("preview");
   let caret = 0;
@@ -164,6 +169,17 @@
     caret = textarea?.selectionStart ?? caret;
   }
 
+  function placeDropdown(from: number, rows: number) {
+    const point = caretPoint(textarea!, from);
+    const height = rows * SUGGESTION_ROW_HEIGHT + 12;
+    const below = textarea!.offsetTop + point.top + point.lineHeight;
+    const flip = below + height > pane!.clientHeight && textarea!.offsetTop + point.top > height;
+    dropdown = {
+      left: Math.max(0, textarea!.offsetLeft + point.left),
+      top: flip ? below - point.lineHeight - height : below,
+    };
+  }
+
   function closeSuggestions() {
     suggestions = [];
     suggestionIndex = 0;
@@ -178,6 +194,7 @@
       lookup.query,
     );
     suggestionIndex = 0;
+    placeDropdown(lookup.start - 2, suggestions.length);
   }
 
   function onEditorKeyup(event: KeyboardEvent) {
@@ -262,9 +279,6 @@
       <div class="title">
         <h1>{entry.name}</h1>
         <div class="actions">
-          <button onclick={toggleMode} title="Toggle Write/Preview (Cmd/Ctrl+E)">
-            {mode === "write" ? "Preview" : "Write"}
-          </button>
           <button onclick={() => ((renaming = !renaming), (newName = name), (message = null))}>
             Rename
           </button>
@@ -320,7 +334,12 @@
       </aside>
     {/if}
 
-    <div class="pane">
+    <div class="pane-toolbar">
+      <button onclick={toggleMode} title="Toggle Write/Preview (Cmd/Ctrl+E)">
+        {mode === "write" ? "Preview" : "Write"}
+      </button>
+    </div>
+    <div class="pane" bind:this={pane}>
       {#if mode === "write"}
         <textarea
           aria-label="Entry text"
@@ -335,7 +354,12 @@
           ondragover={(e) => e.preventDefault()}
           placeholder="Write here. Link other entries with [[Name]]."
         ></textarea>
-        <LinkSuggestions names={suggestions} selected={suggestionIndex} onAccept={acceptSuggestion} />
+        <LinkSuggestions
+          names={suggestions}
+          selected={suggestionIndex}
+          position={dropdown}
+          onAccept={acceptSuggestion}
+        />
       {:else}
         <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
         <div class="preview" bind:this={preview} onclick={followLink}>{@html html}</div>

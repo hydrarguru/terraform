@@ -2,12 +2,24 @@
   let {
     names,
     selected,
+    position,
     onAccept,
-  }: { names: string[]; selected: number; onAccept: (name: string) => void } = $props();
+  }: {
+    names: string[];
+    selected: number;
+    position: { left: number; top: number };
+    onAccept: (name: string) => void;
+  } = $props();
 </script>
 
 {#if names.length > 0}
-  <ul class="suggestions" role="listbox" aria-label="Link suggestions">
+  <ul
+    class="suggestions"
+    role="listbox"
+    aria-label="Link suggestions"
+    style:left="{position.left}px"
+    style:top="{position.top}px"
+  >
     {#each names as name, index (name)}
       <li>
         <button

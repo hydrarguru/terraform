@@ -6,6 +6,7 @@
   import { describeError, runAfterFlush } from "./editing";
   import EntryEditor from "./EntryEditor.svelte";
   import EntryList from "./EntryList.svelte";
+  import SidebarToggle from "./SidebarToggle.svelte";
   import NewEntryDialog from "./NewEntryDialog.svelte";
   import { isSidebarOpen, setSidebarOpen } from "./sidebar";
 
@@ -105,7 +106,7 @@
       <aside class="sidebar">
         <div class="toolbar">
           <input type="search" placeholder="Search" bind:value={query} />
-          <button class="primary" onclick={() => (creating = true)}>New</button>
+          <SidebarToggle open={sidebarOpen} onToggle={toggleSidebar} />
         </div>
         <div class="filters">
           <select bind:value={type} aria-label="Type filter">
@@ -121,6 +122,7 @@
             {/each}
           </select>
         </div>
+        <button class="primary new-entry" onclick={() => (creating = true)}>New entry</button>
         <EntryList
           entries={visible}
           {selected}
@@ -131,7 +133,9 @@
       </aside>
     {/if}
     <section class="content">
-      <button class="sidebar-toggle" onclick={toggleSidebar} aria-label="Toggle sidebar" title="Toggle sidebar (Cmd/Ctrl+B)">☰</button>
+      {#if !sidebarOpen}
+        <SidebarToggle open={sidebarOpen} floating onToggle={toggleSidebar} />
+      {/if}
       {#if selected}
         {#key selected}
           <EntryEditor
