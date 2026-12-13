@@ -75,6 +75,10 @@ const handlers: Api = {
   search: (p) => requireService().search(p),
   addImage: (p) => requireService().addImage(p),
   readImage: (p) => requireService().readImage(p),
+  mapInfo: (p) => requireService().mapInfo(p),
+  readChunks: (p) => requireService().readChunks(p),
+  saveChunk: (p) => requireService().saveChunk(p),
+  removeChunk: (p) => requireService().removeChunk(p),
   setZoom: async ({ level }) => mainWindow.webview.setPageZoom(level),
 };
 

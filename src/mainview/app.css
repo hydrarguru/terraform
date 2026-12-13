@@ -518,6 +518,11 @@ input:focus-visible {
   color: var(--color-muted);
 }
 
+.settings-button.active {
+  color: var(--color-ink);
+  background: var(--color-accent-soft);
+}
+
 .sidebar-toggle:hover,
 .settings-button:hover {
   color: var(--color-ink);

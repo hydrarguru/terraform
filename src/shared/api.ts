@@ -1,3 +1,5 @@
+import type { ChunkCoord } from "../core/camera";
+import type { ChunkPayload, MapInfo } from "../core/chunk";
 import type { Entry, EntryType } from "../core/entry";
 import type { SearchFilter } from "../core/index";
 
@@ -20,5 +22,9 @@ export type Api = {
   search(params: { query: string; filter?: SearchFilter }): Promise<string[]>;
   addImage(params: { fileName: string; base64: string }): Promise<string>;
   readImage(params: { fileName: string }): Promise<string>;
+  mapInfo(params: {}): Promise<MapInfo>;
+  readChunks(params: { coords: ChunkCoord[] }): Promise<(ChunkPayload | null)[]>;
+  saveChunk(params: { coord: ChunkCoord; chunk: ChunkPayload }): Promise<void>;
+  removeChunk(params: { coord: ChunkCoord }): Promise<void>;
   setZoom(params: { level: number }): Promise<void>;
 };
