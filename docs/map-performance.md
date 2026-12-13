@@ -1,34 +1,35 @@
 # Map performance
 
-How the Map view stays fast regardless of world size, and what was measured.
+The Map view is a Canvas 2D vector scene. Pan and zoom cost depends on what is in the viewport, not on map size.
 
 ## Design
 
-- Only chunks inside the viewport are drawn; the visible set is computed from the camera rectangle (`src/core/camera.ts`).
-- Startup reads the chunk index in `maps/map.json`, not chunk heights.
-- Heights load lazily in batches of 64 chunks, nearest to the viewport centre first.
-- Each chunk is drawn once into a cached canvas; panning only blits cached canvases.
-- Below 128 px per chunk on screen the view draws an 8 by 8 thumbnail instead (kept in a 20,000-entry cache); full bitmaps and heights live in 400-entry LRU caches.
-- Minimum zoom is clamped so at most 2,500 chunks are visible.
-- Painting redraws only the edited chunk; saves happen once per stroke.
-- Terrain generation runs in a Web Worker.
+- Shapes are indexed in a uniform grid (256 world-unit cells); a frame queries only the cells under the viewport.
+- Shapes smaller than half a pixel on screen are skipped.
+- Zoomed out, shapes draw from simplified polylines at power-of-two tolerances; zoomed in they draw exact Béziers. Paths are cached per shape and level in a `WeakMap`, so editing one shape rebuilds only that path.
+- The scene canvas redraws only when the camera or document changes; selection, anchors and the pen preview live on a separate overlay canvas.
+- The document is immutable with structural sharing, so undo is a snapshot swap and unchanged shapes keep their caches.
+- The whole SVG is rewritten on save, debounced by one second.
 
 ## Measurements
 
-Test world: 100 by 100 chunks (10,000 files, 78 MB), made with `bun run test-world <folder> 100`.
+Test map: `bun run test-map <folder> 10000 256 0.005` gives 10,000 shapes, 994,896 anchors, a 54 MB `map.svg`.
 
 | Check | Result |
 | --- | --- |
-| `readMap` on the 10,000-chunk world (storage) | 102 ms |
-| `readChunks` for 64 chunks (storage) | 7 ms |
-| Draw callback at minimum zoom, about 1,800 thumbnails on screen, nothing loading | p50 4.9 ms, p95 15.3 ms, max 16.4 ms |
-| Chunks read while panning over already loaded area | 1 |
+| Fetch and parse the 54 MB SVG until the first draw | 776 ms |
+| Zoom out to the whole map, frame interval | p50 16.8 ms, p95 76.2 ms, max 99.7 ms |
+| Whole map, idle redraw | p50 16.6 ms |
+| Pan across the whole map | p50 16.6 ms, p95 17.3 ms, max 19.9 ms |
+| Zoom in from the whole map | p50 16.6 ms, p95 17.2 ms, max 52.2 ms |
 
-Measured in the built-in browser pane with a mocked backend (chunk heights generated in memory), an 800 by 600 viewport, and a pane that throttles animation frames to about 30 fps. Draw time was measured by timing each animation-frame callback, so it excludes compositing.
+Measured in the built-in browser pane with a mocked backend (the SVG served by the dev server), an 800 by 600 viewport, and animation-frame intervals (capped at about 16.6 ms by the display).
+
+The 60 fps panning and 2 s load targets are met. The slow frames while zooming are the first draw of each zoom level building its path caches; they are above the 16.6 ms budget.
 
 ## Not measured
 
-- 60 fps in the packaged desktop app; the pane's throttled frame rate hides it.
-- Real RPC and disk cost while chunks stream in during a fast pan. Storage reads were timed separately above.
-- Memory after a long pan; the caches are capped, but heap size was not sampled.
-- Larger viewports: the 2,500-chunk cap scales draw count with screen area.
+- The packaged desktop app, real disk writes of a 54 MB file, and the RPC transfer of that string (the mock fetches over HTTP).
+- Time to move one anchor on a very large shape.
+- Memory after a long pan.
+- Larger viewports.

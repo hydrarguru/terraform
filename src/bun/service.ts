@@ -1,4 +1,3 @@
-import { fromPayload, toPayload } from "../core/chunk";
 import { type Entry, isValidEntryName, parseEntry } from "../core/entry";
 import { buildIndex, planRename } from "../core/index";
 import type { Api } from "../shared/api";
@@ -65,6 +64,10 @@ export function createService(world: World): Omit<Api, "currentWorld" | "pickWor
       return (await index()).unresolved();
     },
 
+    readMapSvg: () => world.readMapSvg(),
+
+    writeMapSvg: ({ svg }) => world.writeMapSvg(svg),
+
     async tags() {
       return (await index()).tags();
     },
@@ -72,22 +75,6 @@ export function createService(world: World): Omit<Api, "currentWorld" | "pickWor
     async search({ query, filter }) {
       return (await index()).search(query, filter);
     },
-
-    mapInfo: () => world.readMap(),
-
-    async readChunks({ coords }) {
-      const chunks = await world.readChunks(coords);
-      return chunks.map((chunk) => (chunk ? toPayload(chunk) : null));
-    },
-
-    async saveChunk({ coord, chunk }) {
-      const { chunkSize } = await world.readMap();
-      const decoded = fromPayload(chunk, chunkSize);
-      if (!decoded) throw new Error("Invalid chunk");
-      await world.writeChunk(coord, decoded);
-    },
-
-    removeChunk: ({ coord }) => world.deleteChunk(coord),
 
     addImage: ({ fileName, base64 }) => world.saveImage(fileName, Buffer.from(base64, "base64")),
 

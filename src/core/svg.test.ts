@@ -1,0 +1,94 @@
+import { describe, expect, test } from "bun:test";
+import { parseSvg, serializeSvg } from "./svg";
+import { type Anchor, type MapDocument, type Shape, corner, emptyDocument } from "./vector";
+
+const smooth = (x: number, y: number, dx: number, dy: number): Anchor => ({
+  x,
+  y,
+  inX: -dx,
+  inY: -dy,
+  outX: dx,
+  outY: dy,
+});
+
+const shape = (id: string, anchors: Anchor[], closed: boolean, extra: Partial<Shape> = {}): Shape => ({
+  id,
+  anchors,
+  closed,
+  fill: "#6a9a55",
+  stroke: "#2d4a28",
+  strokeWidth: 2,
+  ...extra,
+});
+
+const sample = (): MapDocument => ({
+  layers: [
+    {
+      id: "a",
+      name: "Land",
+      visible: true,
+      locked: false,
+      shapes: [
+        shape("s1", [smooth(0, 0, 5.456, 1.25), smooth(10.123, 4, 2, -3), smooth(3, 9, -1, 2)], true),
+        shape("s2", [corner(1, 1), corner(5, 5.5)], false, { fill: null }),
+      ],
+    },
+    { id: "b", name: "Hidden", visible: false, locked: true, shapes: [] },
+  ],
+});
+
+const wrap = (body: string) => `<svg xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
+const group = (paths: string) => wrap(`<g data-layer-id="a" data-name="L">${paths}</g>`);
+
+describe("svg round trip", () => {
+  test("round-trips layers, flags, shapes and styling", () => {
+    expect(parseSvg(serializeSvg(sample()))).toEqual(sample());
+  });
+
+  test("closed shape writes the closing curve before Z and keeps its anchor count", () => {
+    const text = serializeSvg(sample());
+    expect(text).toMatch(/C[^MZ]*Z/);
+    expect(parseSvg(text).layers[0]!.shapes[0]!.anchors.length).toBe(3);
+  });
+
+  test("escapes quotes and angle brackets in layer names", () => {
+    const doc = emptyDocument();
+    doc.layers[0]!.name = `a "b" <c> & d`;
+    expect(parseSvg(serializeSvg(doc)).layers[0]!.name).toBe(`a "b" <c> & d`);
+  });
+});
+
+describe("parseSvg robustness", () => {
+  test("returns an empty document for empty, garbage and group-less input", () => {
+    for (const text of ["", "garbage", wrap("")]) {
+      const doc = parseSvg(text);
+      expect(doc.layers.length).toBe(1);
+      expect(doc.layers[0]!.shapes).toEqual([]);
+    }
+  });
+
+  test("skips paths with unknown commands or fewer than 2 points and keeps the others", () => {
+    const doc = parseSvg(
+      group(
+        `<path data-id="bad" d="M 0 0 Q 1 1 2 2"/><path data-id="one" d="M 0 0"/><path data-id="ok" d="M 0 0 L 4 4"/>`,
+      ),
+    );
+    expect(doc.layers[0]!.shapes.map((s) => s.id)).toEqual(["ok"]);
+  });
+
+  test("skips coordinates that are not finite", () => {
+    const doc = parseSvg(group(`<path data-id="x" d="M 0 0 L 1e999 4"/><path data-id="y" d="M 0 0 L 3 4"/>`));
+    expect(doc.layers[0]!.shapes.map((s) => s.id)).toEqual(["y"]);
+  });
+
+  test("skips a truncated path", () => {
+    const doc = parseSvg(group(`<path data-id="t" d="M 0 0 C 1 1 2"/>`));
+    expect(doc.layers[0]!.shapes).toEqual([]);
+  });
+
+  test("accepts L as corner segments", () => {
+    const [only] = parseSvg(group(`<path data-id="l" d="M 0 0 L 4 0 L 4 4 Z"/>`)).layers[0]!.shapes;
+    expect(only!.closed).toBe(true);
+    expect(only!.anchors).toEqual([corner(0, 0), corner(4, 0), corner(4, 4)]);
+  });
+});

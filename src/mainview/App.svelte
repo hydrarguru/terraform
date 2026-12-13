@@ -10,7 +10,7 @@
   import EntryList from "./EntryList.svelte";
   import { TYPE_ICONS } from "./icons";
   import SidebarToggle from "./SidebarToggle.svelte";
-  import MapView from "./MapView.svelte";
+  import MapCanvas from "./MapCanvas.svelte";
   import NewEntryDialog from "./NewEntryDialog.svelte";
   import SettingsDialog from "./SettingsDialog.svelte";
   import { shortcut } from "./shortcuts";
@@ -224,7 +224,7 @@
     {/if}
     <section class="content">
       {#if mapOpen}
-        <MapView {sidebarOpen} onToggleSidebar={toggleSidebar} />
+        <MapCanvas {sidebarOpen} onToggleSidebar={toggleSidebar} />
       {:else}
       {#if tabs.length > 0}
         <div class="tabs" role="tablist" aria-label="Open entries">

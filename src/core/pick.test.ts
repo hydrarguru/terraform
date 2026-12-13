@@ -1,0 +1,66 @@
+import { describe, expect, test } from "bun:test";
+import { pickAnchorPart, pickShape } from "./pick";
+import { type MapDocument, type Shape, corner } from "./vector";
+
+const square = (id: string): Shape => ({
+  id,
+  anchors: [corner(0, 0), corner(10, 0), corner(10, 10), corner(0, 10)],
+  closed: true,
+  fill: "#fff",
+  stroke: null,
+  strokeWidth: 1,
+});
+
+const doc = (): MapDocument => ({
+  layers: [
+    { id: "bottom", name: "b", visible: true, locked: false, shapes: [square("low")] },
+    { id: "top", name: "t", visible: true, locked: false, shapes: [square("high")] },
+  ],
+});
+
+describe("pickShape", () => {
+  test("the topmost shape wins", () => {
+    expect(pickShape(doc(), ["low", "high"], 5, 5, 1)).toBe("high");
+  });
+
+  test("hidden and locked layers are skipped", () => {
+    const d = doc();
+    d.layers[1]!.locked = true;
+    expect(pickShape(d, ["low", "high"], 5, 5, 1)).toBe("low");
+    d.layers[0]!.visible = false;
+    expect(pickShape(d, ["low", "high"], 5, 5, 1)).toBeNull();
+  });
+
+  test("returns null when nothing is within tolerance", () => {
+    expect(pickShape(doc(), ["low", "high"], 50, 50, 1)).toBeNull();
+  });
+
+  test("only candidates are tested", () => {
+    expect(pickShape(doc(), ["low"], 5, 5, 1)).toBe("low");
+  });
+});
+
+describe("pickAnchorPart", () => {
+  const shape = (): Shape => ({
+    ...square("s"),
+    anchors: [
+      { x: 0, y: 0, inX: 0, inY: 0, outX: 0.5, outY: 0 },
+      { x: 20, y: 0, inX: -6, inY: 0, outX: 6, outY: 0 },
+    ],
+  });
+
+  test("prefers the anchor over an overlapping handle", () => {
+    expect(pickAnchorPart(shape(), 0.2, 0, 2)).toEqual({ index: 0, part: "anchor" });
+  });
+
+  test("finds a handle away from its anchor", () => {
+    expect(pickAnchorPart(shape(), 26, 0, 2)).toEqual({ index: 1, part: "out" });
+    expect(pickAnchorPart(shape(), 14, 0, 2)).toEqual({ index: 1, part: "in" });
+  });
+
+  test("zero handles are not pickable and empty space returns null", () => {
+    const plain = { ...shape(), anchors: [corner(0, 0), corner(20, 0)] };
+    expect(pickAnchorPart(plain, 10, 10, 2)).toBeNull();
+    expect(pickAnchorPart(plain, 0.1, 0, 2)).toEqual({ index: 0, part: "anchor" });
+  });
+});

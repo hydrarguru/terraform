@@ -71,14 +71,12 @@ const handlers: Api = {
   remove: (p) => requireService().remove(p),
   backlinks: (p) => requireService().backlinks(p),
   unresolved: (p) => requireService().unresolved(p),
+  readMapSvg: (p) => requireService().readMapSvg(p),
+  writeMapSvg: (p) => requireService().writeMapSvg(p),
   tags: (p) => requireService().tags(p),
   search: (p) => requireService().search(p),
   addImage: (p) => requireService().addImage(p),
   readImage: (p) => requireService().readImage(p),
-  mapInfo: (p) => requireService().mapInfo(p),
-  readChunks: (p) => requireService().readChunks(p),
-  saveChunk: (p) => requireService().saveChunk(p),
-  removeChunk: (p) => requireService().removeChunk(p),
   setZoom: async ({ level }) => mainWindow.webview.setPageZoom(level),
 };
 

@@ -2,9 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { bytesToBase64 } from "../core/chunk";
 import { type Entry, parseEntry } from "../core/entry";
-import { CHUNK_SIZE } from "../core/terrain";
 import { openWorld } from "./files";
 import { createService } from "./service";
 
@@ -191,41 +189,15 @@ describe("addImage", () => {
   });
 });
 
-describe("map", () => {
-  const payload = (heights: Uint8Array) => ({
-    preset: "island" as const,
-    seed: 3,
-    painted: false,
-    heights: bytesToBase64(heights),
-  });
-  const full = () => new Uint8Array(CHUNK_SIZE * CHUNK_SIZE).fill(90);
-
-  test("mapInfo returns an empty map for a new world", async () => {
+describe("map svg", () => {
+  test("readMapSvg returns null for a new world", async () => {
     const { service } = await setup();
-    expect((await service.mapInfo({})).chunks).toEqual([]);
+    expect(await service.readMapSvg({})).toBeNull();
   });
 
-  test("saveChunk then readChunks returns the same payload", async () => {
+  test("writeMapSvg then readMapSvg returns the same text", async () => {
     const { service } = await setup();
-    await service.saveChunk({ coord: { x: -1, y: 2 }, chunk: payload(full()) });
-    expect(await service.readChunks({ coords: [{ x: -1, y: 2 }] })).toEqual([payload(full())]);
-  });
-
-  test("readChunks returns null for a chunk that was never saved", async () => {
-    const { service } = await setup();
-    expect(await service.readChunks({ coords: [{ x: 9, y: 9 }] })).toEqual([null]);
-  });
-
-  test("removeChunk makes the chunk disappear from mapInfo", async () => {
-    const { service } = await setup();
-    await service.saveChunk({ coord: { x: 0, y: 0 }, chunk: payload(full()) });
-    await service.removeChunk({ coord: { x: 0, y: 0 } });
-    expect((await service.mapInfo({})).chunks).toEqual([]);
-  });
-
-  test("saveChunk rejects heights of the wrong length", async () => {
-    const { service } = await setup();
-    const bad = payload(new Uint8Array(10));
-    await expect(service.saveChunk({ coord: { x: 0, y: 0 }, chunk: bad })).rejects.toThrow();
+    await service.writeMapSvg({ svg: "<svg>x</svg>" });
+    expect(await service.readMapSvg({})).toBe("<svg>x</svg>");
   });
 });

@@ -1,0 +1,96 @@
+import type { AnchorPart } from "../core/ops";
+import type { PenState } from "../core/pen";
+import type { Anchor, Shape } from "../core/vector";
+import type { Camera, Viewport } from "../core/viewCamera";
+
+const ACCENT = "#2f7cf6";
+const HANDLE_PIXELS = 4;
+const ANCHOR_PIXELS = 4;
+
+export type OverlayState = {
+  camera: Camera;
+  viewport: Viewport;
+  ratio: number;
+  selected: Shape[];
+  showAnchors: boolean;
+  selectedAnchor: { shapeId: string; index: number; part: AnchorPart } | null;
+  pen: PenState;
+  cursor: { x: number; y: number } | null;
+};
+
+function tracePath(ctx: CanvasRenderingContext2D, anchors: Anchor[], closed: boolean) {
+  ctx.beginPath();
+  ctx.moveTo(anchors[0]!.x, anchors[0]!.y);
+  const curveTo = (from: Anchor, to: Anchor) =>
+    ctx.bezierCurveTo(from.x + from.outX, from.y + from.outY, to.x + to.inX, to.y + to.inY, to.x, to.y);
+  for (let i = 1; i < anchors.length; i++) curveTo(anchors[i - 1]!, anchors[i]!);
+  if (closed) {
+    curveTo(anchors[anchors.length - 1]!, anchors[0]!);
+    ctx.closePath();
+  }
+}
+
+function drawAnchors(ctx: CanvasRenderingContext2D, zoom: number, anchors: Anchor[], selectedIndex: number | null) {
+  const unit = 1 / zoom;
+  ctx.lineWidth = unit;
+  ctx.strokeStyle = ACCENT;
+  anchors.forEach((anchor, index) => {
+    for (const [dx, dy] of [[anchor.inX, anchor.inY], [anchor.outX, anchor.outY]] as const) {
+      if (dx === 0 && dy === 0) continue;
+      ctx.beginPath();
+      ctx.moveTo(anchor.x, anchor.y);
+      ctx.lineTo(anchor.x + dx, anchor.y + dy);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(anchor.x + dx, anchor.y + dy, HANDLE_PIXELS * unit * 0.75, 0, Math.PI * 2);
+      ctx.fillStyle = "#fff";
+      ctx.fill();
+      ctx.stroke();
+    }
+    const half = ANCHOR_PIXELS * unit;
+    ctx.fillStyle = index === selectedIndex ? ACCENT : "#fff";
+    ctx.fillRect(anchor.x - half, anchor.y - half, half * 2, half * 2);
+    ctx.strokeRect(anchor.x - half, anchor.y - half, half * 2, half * 2);
+  });
+}
+
+export function drawOverlay(ctx: CanvasRenderingContext2D, state: OverlayState) {
+  const { camera, viewport, ratio } = state;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, viewport.width * ratio, viewport.height * ratio);
+  const scale = camera.zoom * ratio;
+  ctx.setTransform(scale, 0, 0, scale, -camera.x * scale, -camera.y * scale);
+  const unit = 1 / camera.zoom;
+
+  for (const shape of state.selected) {
+    if (shape.anchors.length < 2) continue;
+    tracePath(ctx, shape.anchors, shape.closed);
+    ctx.lineWidth = 1.5 * unit;
+    ctx.strokeStyle = ACCENT;
+    ctx.stroke();
+    if (state.showAnchors) {
+      const selected = state.selectedAnchor?.shapeId === shape.id ? state.selectedAnchor.index : null;
+      drawAnchors(ctx, camera.zoom, shape.anchors, selected);
+    }
+  }
+
+  const pen = state.pen;
+  if (pen && pen.anchors.length > 0) {
+    if (pen.anchors.length > 1) {
+      tracePath(ctx, pen.anchors, false);
+      ctx.lineWidth = 1.5 * unit;
+      ctx.strokeStyle = ACCENT;
+      ctx.stroke();
+    }
+    const last = pen.anchors[pen.anchors.length - 1]!;
+    if (state.cursor) {
+      ctx.setLineDash([4 * unit, 4 * unit]);
+      ctx.beginPath();
+      ctx.moveTo(last.x, last.y);
+      ctx.lineTo(state.cursor.x, state.cursor.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    drawAnchors(ctx, camera.zoom, pen.anchors, pen.anchors.length - 1);
+  }
+}

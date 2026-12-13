@@ -1,11 +1,11 @@
 {
 	"name": "terraform",
-	"version": "1.6.0",
+	"version": "1.7.0",
 	"type": "module",
 	"scripts": {
 		"test": "bun test",
 		"lint": "oxlint --deny-warnings --format=agent",
-		"test-world": "bun scripts/make-test-world.ts"
+		"test-map": "bun scripts/make-test-map.ts"
 	},
 	"description": "Electrobun app with Svelte and Vite HMR",
 	"devDependencies": {
