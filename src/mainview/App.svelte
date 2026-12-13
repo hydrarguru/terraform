@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Layers, Plus, Settings, X } from "@lucide/svelte";
+  import { Layers, Map as MapIcon, Plus, Settings, X } from "@lucide/svelte";
   import { onMount } from "svelte";
   import { ENTRY_TYPES, type EntryType } from "../core/entry";
   import type { EntrySummary } from "../shared/api";
@@ -10,6 +10,7 @@
   import EntryList from "./EntryList.svelte";
   import { TYPE_ICONS } from "./icons";
   import SidebarToggle from "./SidebarToggle.svelte";
+  import MapCanvas from "./MapCanvas.svelte";
   import NewEntryDialog from "./NewEntryDialog.svelte";
   import SettingsDialog from "./SettingsDialog.svelte";
   import { shortcut } from "./shortcuts";
@@ -30,6 +31,7 @@
   let tabs = $state<string[]>([]);
   let tabsWorld = $state<string | null>(null);
   let creating = $state(false);
+  let mapOpen = $state(false);
   let pendingName = $state<string | null>(null);
   let editor = $state<{ flush(): Promise<void> }>();
   let sidebarOpen = $state(isSidebarOpen(localStorage));
@@ -94,6 +96,7 @@
     runAfterFlush(() => editor?.flush() ?? Promise.resolve(), action);
 
   function show(name: string | null) {
+    if (name) mapOpen = false;
     if (name) tabs = openTab(tabs, name);
     selected = name;
   }
@@ -210,6 +213,9 @@
         />
         <div class="sidebar-foot">
           <button class="world-path" onclick={chooseWorld} title="Choose another world folder">{worldPath}</button>
+          <button class="settings-button" class:active={mapOpen} onclick={() => afterSave(() => (mapOpen = !mapOpen))} aria-label="Map" aria-pressed={mapOpen} title="Map">
+            <MapIcon size={16} aria-hidden="true" />
+          </button>
           <button class="settings-button" onclick={() => (settingsOpen = true)} aria-label="Settings" title="Settings ({shortcut(['Mod', ','])})">
             <Settings size={16} aria-hidden="true" />
           </button>
@@ -217,6 +223,9 @@
       </aside>
     {/if}
     <section class="content">
+      {#if mapOpen}
+        <MapCanvas {sidebarOpen} onToggleSidebar={toggleSidebar} />
+      {:else}
       {#if tabs.length > 0}
         <div class="tabs" role="tablist" aria-label="Open entries">
           {#each tabs as tab (tab)}
@@ -269,6 +278,7 @@
           <SidebarToggle open={sidebarOpen} onToggle={toggleSidebar} />
         </div>
         <p class="hint">Select an entry or create a new one.</p>
+      {/if}
       {/if}
     </section>
   </main>

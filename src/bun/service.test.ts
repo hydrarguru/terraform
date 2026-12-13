@@ -188,3 +188,16 @@ describe("addImage", () => {
     expect(await service.readImage({ fileName: jpg })).toBe("data:image/jpeg;base64,AQID");
   });
 });
+
+describe("map svg", () => {
+  test("readMapSvg returns null for a new world", async () => {
+    const { service } = await setup();
+    expect(await service.readMapSvg({})).toBeNull();
+  });
+
+  test("writeMapSvg then readMapSvg returns the same text", async () => {
+    const { service } = await setup();
+    await service.writeMapSvg({ svg: "<svg>x</svg>" });
+    expect(await service.readMapSvg({})).toBe("<svg>x</svg>");
+  });
+});

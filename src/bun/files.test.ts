@@ -124,3 +124,25 @@ describe("saveImage", () => {
     await expect(world.readImage("../entries/x.md")).rejects.toThrow();
   });
 });
+
+describe("map svg", () => {
+  test("readMapSvg returns null on a fresh world and creates no maps folder", async () => {
+    const world = await openWorld(root);
+    expect(await world.readMapSvg()).toBeNull();
+    expect(existsSync(join(root, "maps"))).toBe(false);
+  });
+
+  test("writeMapSvg then readMapSvg round-trips and a second write replaces the first", async () => {
+    const world = await openWorld(root);
+    await world.writeMapSvg("<svg>one</svg>");
+    expect(await world.readMapSvg()).toBe("<svg>one</svg>");
+    await world.writeMapSvg("<svg>two</svg>");
+    expect(await world.readMapSvg()).toBe("<svg>two</svg>");
+  });
+
+  test("writing leaves no temp file behind", async () => {
+    const world = await openWorld(root);
+    await world.writeMapSvg("<svg/>");
+    expect(await readdir(join(root, "maps"))).toEqual(["map.svg"]);
+  });
+});

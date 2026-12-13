@@ -1,0 +1,131 @@
+import { type Anchor, type Layer, type MapDocument, type Shape, corner, emptyDocument, newId } from "./vector";
+
+const DEFAULT_STROKE_WIDTH = 1;
+const TOKEN = /[MLCZ]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g;
+const FOREIGN_CHARACTER = /[^MLCZ0-9eE+\-.,\s]/;
+const ENTITIES: Record<string, string> = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"' };
+
+const round = (value: number) => Math.round(value * 1000) / 1000 || 0;
+
+const escapeText = (text: string) =>
+  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+const unescapeText = (text: string) => text.replace(/&(?:amp|lt|gt|quot);/g, (entity) => ENTITIES[entity]!);
+
+function segment(from: Anchor, to: Anchor): string {
+  const values = [
+    from.x + from.outX,
+    from.y + from.outY,
+    to.x + to.inX,
+    to.y + to.inY,
+    to.x,
+    to.y,
+  ];
+  return `C ${values.map(round).join(" ")}`;
+}
+
+function pathData(shape: Shape): string {
+  const { anchors, closed } = shape;
+  const first = anchors[0]!;
+  const parts = [`M ${round(first.x)} ${round(first.y)}`];
+  for (let i = 1; i < anchors.length; i++) parts.push(segment(anchors[i - 1]!, anchors[i]!));
+  if (closed) parts.push(segment(anchors[anchors.length - 1]!, first), "Z");
+  return parts.join(" ");
+}
+
+function serializeShape(shape: Shape): string {
+  const fill = shape.fill ?? "none";
+  const stroke = shape.stroke ?? "none";
+  return `<path data-id="${escapeText(shape.id)}" d="${pathData(shape)}" fill="${escapeText(fill)}" stroke="${escapeText(stroke)}" stroke-width="${round(shape.strokeWidth)}"/>`;
+}
+
+function serializeLayer(layer: Layer): string {
+  const attributes = `data-layer-id="${escapeText(layer.id)}" data-name="${escapeText(layer.name)}" data-visible="${layer.visible}" data-locked="${layer.locked}"`;
+  return `<g ${attributes}>${layer.shapes.filter((s) => s.anchors.length >= 2).map(serializeShape).join("")}</g>`;
+}
+
+export const serializeSvg = (doc: MapDocument): string =>
+  `<svg xmlns="http://www.w3.org/2000/svg">${doc.layers.map(serializeLayer).join("\n")}</svg>`;
+
+function readAttributes(text: string): Record<string, string> {
+  const attributes: Record<string, string> = {};
+  for (const [, name, value] of text.matchAll(/([\w:-]+)="([^"]*)"/g)) {
+    attributes[name!] = unescapeText(value!);
+  }
+  return attributes;
+}
+
+function takeNumbers(tokens: string[], at: number, count: number): number[] | null {
+  const values = tokens.slice(at, at + count).map(Number);
+  const complete = values.length === count && values.every(Number.isFinite);
+  return complete ? values : null;
+}
+
+function parsePath(data: string): { anchors: Anchor[]; closed: boolean } | null {
+  if (FOREIGN_CHARACTER.test(data)) return null;
+  const tokens = data.match(TOKEN) ?? [];
+  const anchors: Anchor[] = [];
+  let closed = false;
+  let at = 0;
+  while (at < tokens.length) {
+    const command = tokens[at++]!;
+    if (command === "Z") {
+      closed = true;
+      continue;
+    }
+    const arity = command === "C" ? 6 : command === "M" || command === "L" ? 2 : 0;
+    const values = arity ? takeNumbers(tokens, at, arity) : null;
+    if (!values || (command === "M" && anchors.length > 0)) return null;
+    at += arity;
+    if (command === "C") {
+      const previous = anchors[anchors.length - 1];
+      if (!previous) return null;
+      const [c1x, c1y, c2x, c2y, x, y] = values as [number, number, number, number, number, number];
+      previous.outX = round(c1x - previous.x);
+      previous.outY = round(c1y - previous.y);
+      anchors.push({ ...corner(x, y), inX: round(c2x - x), inY: round(c2y - y) });
+    } else {
+      anchors.push(corner(values[0]!, values[1]!));
+    }
+  }
+  const first = anchors[0];
+  const last = anchors[anchors.length - 1];
+  if (closed && first && last && anchors.length > 2 && last.x === first.x && last.y === first.y) {
+    first.inX = last.inX;
+    first.inY = last.inY;
+    anchors.pop();
+  }
+  return anchors.length >= 2 ? { anchors, closed } : null;
+}
+
+function parseShape(attributes: Record<string, string>): Shape | null {
+  const path = parsePath(attributes.d ?? "");
+  if (!path) return null;
+  const width = Number(attributes["stroke-width"]);
+  const paint = (value: string | undefined) => (value === undefined || value === "none" ? null : value);
+  return {
+    id: attributes["data-id"] || newId(),
+    ...path,
+    fill: paint(attributes.fill),
+    stroke: paint(attributes.stroke),
+    strokeWidth: Number.isFinite(width) ? width : DEFAULT_STROKE_WIDTH,
+  };
+}
+
+export function parseSvg(text: string): MapDocument {
+  const layers: Layer[] = [];
+  for (const [, openAttributes, body] of text.matchAll(/<g\b([^>]*)>([\s\S]*?)<\/g>/g)) {
+    const attributes = readAttributes(openAttributes!);
+    const shapes = [...body!.matchAll(/<path\b([^>]*?)\/?>/g)]
+      .map(([, pathAttributes]) => parseShape(readAttributes(pathAttributes!)))
+      .filter((shape): shape is Shape => shape !== null);
+    layers.push({
+      id: attributes["data-layer-id"] || newId(),
+      name: attributes["data-name"] ?? "Layer",
+      visible: attributes["data-visible"] !== "false",
+      locked: attributes["data-locked"] === "true",
+      shapes,
+    });
+  }
+  return layers.length > 0 ? { layers } : emptyDocument();
+}

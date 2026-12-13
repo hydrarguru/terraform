@@ -5,6 +5,8 @@ import { type Entry, isValidEntryName, parseEntry, serializeEntry } from "../cor
 export { isValidEntryName };
 
 const ENTRY_EXTENSION = ".md";
+const MAPS_DIR = "maps";
+const MAP_SVG_FILE = "map.svg";
 
 export type World = {
   listEntries(): Promise<Entry[]>;
@@ -15,6 +17,8 @@ export type World = {
   renameFile(oldName: string, newName: string): Promise<void>;
   saveImage(fileName: string, data: Uint8Array): Promise<string>;
   readImage(fileName: string): Promise<Uint8Array>;
+  readMapSvg(): Promise<string | null>;
+  writeMapSvg(text: string): Promise<void>;
 };
 
 function assertValid(name: string): void {
@@ -44,7 +48,26 @@ export async function openWorld(root: string): Promise<World> {
   const readEntry = async (name: string) =>
     parseEntry(name, await readFile(entryPath(name), "utf8"));
 
+  const mapsDir = join(root, MAPS_DIR);
+  const mapPath = join(mapsDir, MAP_SVG_FILE);
+
   return {
+    async readMapSvg() {
+      try {
+        return await readFile(mapPath, "utf8");
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+        throw error;
+      }
+    },
+
+    async writeMapSvg(text) {
+      await mkdir(mapsDir, { recursive: true });
+      const temp = `${mapPath}.tmp`;
+      await writeFile(temp, text);
+      await rename(temp, mapPath);
+    },
+
     async listEntries() {
       const files = await readdir(entriesDir);
       const names = files

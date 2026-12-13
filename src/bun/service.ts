@@ -64,6 +64,10 @@ export function createService(world: World): Omit<Api, "currentWorld" | "pickWor
       return (await index()).unresolved();
     },
 
+    readMapSvg: () => world.readMapSvg(),
+
+    writeMapSvg: ({ svg }) => world.writeMapSvg(svg),
+
     async tags() {
       return (await index()).tags();
     },

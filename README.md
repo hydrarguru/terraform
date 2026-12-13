@@ -10,6 +10,7 @@ A desktop editor for building a fictional world. Each entry (place, character, f
 - Collapsible sidebar (`Cmd/Ctrl+B`) on top of search and filters by type and tag
 - Images pasted or dropped into an entry, stored in the world's `images/` folder
 - Renaming an entry rewrites the links that point to it
+- A vector world map: draw with a pen, edit anchors and handles, organise shapes in layers, or generate islands, archipelagos, continents and lakes as editable shapes
 
 ## Run
 
@@ -23,7 +24,10 @@ Pick a world folder on first launch. Layout:
 my-world/
   entries/Aldermere.md
   images/aldermere-1.png
+  maps/map.svg
 ```
+
+The Map view (map button in the sidebar footer) is a vector canvas stored as plain `maps/map.svg`, which opens in Illustrator or Inkscape. Tools: select (`V`), direct select (`A`), pen (`P`) and hand (`H`, or hold `Space`). `Delete` removes the selection, `Enter` or double click finishes a pen path, `Escape` cancels, `Cmd/Ctrl+Z` and `Cmd/Ctrl+Shift+Z` undo and redo. Use **Generate island** to add a generated landmass to the active layer. Saves are debounced by one second.
 
 ## Develop
 
@@ -32,9 +36,9 @@ bun test
 npx oxlint --deny-warnings --format=agent
 ```
 
-- `src/core`: parsing, links and search (pure, no I/O)
+- `src/core`: parsing, links, search, vector geometry, SVG, terrain generation and camera math (pure, no I/O)
 - `src/bun`: Electrobun main process, file access and RPC handlers
 - `src/mainview`: Svelte UI
 - `src/shared`: types shared by both sides
 
-Design and plan: `docs/superpowers/`.
+Design and plan: `docs/superpowers/`. Map performance notes: `docs/map-performance.md`.
