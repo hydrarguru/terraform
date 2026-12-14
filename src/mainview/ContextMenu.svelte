@@ -25,7 +25,6 @@
     const rect = menu.getBoundingClientRect();
     menu.style.left = `${Math.max(4, Math.min(x, window.innerWidth - rect.width - 4))}px`;
     menu.style.top = `${Math.max(4, Math.min(y, window.innerHeight - rect.height - 4))}px`;
-    menu.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
   });
 
   function choose(item: MenuItem) {
@@ -44,7 +43,8 @@
     const buttons = [...menu.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
     const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
     const step = event.key === "ArrowDown" ? 1 : -1;
-    buttons[(at + step + buttons.length) % buttons.length]?.focus();
+    const next = at < 0 ? (step > 0 ? 0 : buttons.length - 1) : (at + step + buttons.length) % buttons.length;
+    buttons[next]?.focus();
   }
 </script>
 
