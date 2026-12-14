@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { cubicOut } from "svelte/easing";
+  import { fade, fly } from "svelte/transition";
   import { CELL_SIZE, LAND_FILL, WATER_FILL, rollSeed } from "../core/generate";
   import { Dices, Info, Waves } from "@lucide/svelte";
   import {
@@ -146,8 +148,8 @@
 
 <svelte:window onkeydown={(event) => event.key === "Escape" && onClose()} />
 
-<div class="backdrop" role="presentation" onclick={(event) => event.target === event.currentTarget && onClose()}>
-  <div class="dialog generate" role="dialog" aria-modal="true" aria-labelledby="generate-title" use:modal>
+<div class="backdrop" role="presentation" transition:fade|global={{ duration: 150 }} onclick={(event) => event.target === event.currentTarget && onClose()}>
+  <div class="dialog generate" role="dialog" transition:fly|global={{ y: 12, duration: 200, easing: cubicOut }} aria-modal="true" aria-labelledby="generate-title" use:modal>
     <h2 id="generate-title">Generate terrain</h2>
     <div class="body">
       <div class="preview" class:empty={!previewable} style:--preview-background={previewBackground}>

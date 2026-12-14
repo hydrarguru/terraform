@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { cubicOut } from "svelte/easing";
+  import { fade, fly } from "svelte/transition";
   import { modal } from "./keyboard";
   import { ENTRY_TYPES, type EntryType } from "../core/entry";
   import Select from "./Select.svelte";
@@ -25,8 +27,8 @@
 
 <svelte:window onkeydown={(event) => event.key === "Escape" && onCancel()} />
 
-<div class="backdrop" role="presentation">
-  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="new-entry-title" use:modal>
+<div class="backdrop" role="presentation" transition:fade|global={{ duration: 150 }}>
+  <div class="dialog" role="dialog" transition:fly|global={{ y: 12, duration: 200, easing: cubicOut }} aria-modal="true" aria-labelledby="new-entry-title" use:modal>
     <h2 id="new-entry-title">New entry</h2>
     <form onsubmit={submit}>
     <label>

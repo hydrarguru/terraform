@@ -164,43 +164,47 @@
       .flatMap((layer) => layer.shapes.filter((shape) => shape.locked && inView.has(shape.id)));
   }
 
+  function paint() {
+    const ratio = window.devicePixelRatio || 1;
+    if (sceneDirty) {
+      const background = getComputedStyle(stage).getPropertyValue("--color-paper-2").trim() || "#222";
+      const focus = dimOthers ? doc.layers.findIndex((layer) => layer.id === activeLayerId) : -1;
+      renderer.draw(
+        sceneCanvas.getContext("2d")!,
+        camera,
+        viewport,
+        ratio,
+        background,
+        focus >= 0 ? focus : null,
+      );
+    }
+    if (overlayDirty) {
+      drawOverlay(overlayCanvas.getContext("2d")!, {
+        camera,
+        viewport,
+        ratio,
+        layerOutlines: layerOutlines(),
+        lockedShapes: lockedInView(),
+        selected: selectedIds.flatMap((id) => findShape(doc, id)?.shape ?? []),
+        showSelectionOutline: !showLayerColors,
+        emphasizeSelection: tool === "select",
+        pivot: tool === "rotate" || tool === "scale" ? selectionCenter(doc, selectedIds) : null,
+        showAnchors: tool === "direct",
+        selectedAnchor,
+        pen,
+        cursor: tool === "pen" ? cursor : null,
+        marquee: drag?.kind === "marquee" ? drag : null,
+      });
+    }
+    sceneDirty = overlayDirty = false;
+  }
+
   function invalidate(scene: boolean) {
     sceneDirty ||= scene;
     overlayDirty = true;
     frame ||= requestAnimationFrame(() => {
       frame = 0;
-      const ratio = window.devicePixelRatio || 1;
-      if (sceneDirty) {
-        const background = getComputedStyle(stage).getPropertyValue("--color-paper-2").trim() || "#222";
-        const focus = dimOthers ? doc.layers.findIndex((layer) => layer.id === activeLayerId) : -1;
-        renderer.draw(
-          sceneCanvas.getContext("2d")!,
-          camera,
-          viewport,
-          ratio,
-          background,
-          focus >= 0 ? focus : null,
-        );
-      }
-      if (overlayDirty) {
-        drawOverlay(overlayCanvas.getContext("2d")!, {
-          camera,
-          viewport,
-          ratio,
-          layerOutlines: layerOutlines(),
-          lockedShapes: lockedInView(),
-          selected: selectedIds.flatMap((id) => findShape(doc, id)?.shape ?? []),
-          showSelectionOutline: !showLayerColors,
-          emphasizeSelection: tool === "select",
-          pivot: tool === "rotate" || tool === "scale" ? selectionCenter(doc, selectedIds) : null,
-          showAnchors: tool === "direct",
-          selectedAnchor,
-          pen,
-          cursor: tool === "pen" ? cursor : null,
-          marquee: drag?.kind === "marquee" ? drag : null,
-        });
-      }
-      sceneDirty = overlayDirty = false;
+      paint();
     });
   }
 
@@ -424,7 +428,9 @@
       canvas.height = Math.round(viewport.height * ratio);
     }
     if (first) camera = { ...camera, x: -viewport.width / 2, y: -viewport.height / 2 };
-    invalidate(true);
+    sceneDirty = true;
+    overlayDirty = true;
+    paint();
   }
 
   const screenPoint = (event: { clientX: number; clientY: number }) => {

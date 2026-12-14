@@ -3,6 +3,8 @@
 </script>
 
 <script lang="ts">
+  import { cubicOut } from "svelte/easing";
+  import { fade, fly } from "svelte/transition";
   import { modal } from "./keyboard";
   import type { Layer } from "../core/vector";
   import Select from "./Select.svelte";
@@ -33,8 +35,8 @@
 
 <svelte:window onkeydown={(event) => event.key === "Escape" && onClose()} />
 
-<div class="backdrop" role="presentation" onclick={(event) => event.target === event.currentTarget && onClose()}>
-  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="merge-title" use:modal>
+<div class="backdrop" role="presentation" transition:fade|global={{ duration: 150 }} onclick={(event) => event.target === event.currentTarget && onClose()}>
+  <div class="dialog" role="dialog" transition:fly|global={{ y: 12, duration: 200, easing: cubicOut }} aria-modal="true" aria-labelledby="merge-title" use:modal>
     <h2 id="merge-title">Merge across layers</h2>
     <label>
       Place the merged object on

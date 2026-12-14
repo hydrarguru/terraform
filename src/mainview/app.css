@@ -17,6 +17,7 @@
   --text-3xl: 2.074rem;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --dur-micro: 120ms;
+  --dur-panel: 220ms;
 
   --color-paper: oklch(99.5% 0.003 100);
   --color-paper-2: oklch(97% 0.004 100);
@@ -238,16 +239,51 @@ input:focus-visible {
 }
 
 .layout {
+  position: relative;
   display: grid;
   grid-template-columns: var(--side-w) minmax(0, 1fr);
   height: 100vh;
+  overflow: hidden;
 }
 
 .layout.closed {
+  grid-template-columns: 0 minmax(0, 1fr);
+  transition: grid-template-columns 0s var(--dur-panel);
+}
+
+.layout.overlay,
+.layout.overlay.closed {
   grid-template-columns: minmax(0, 1fr);
 }
 
+.layout.closed .sidebar {
+  transform: translateX(-100%);
+  visibility: hidden;
+  transition:
+    transform var(--dur-panel) var(--ease-out),
+    visibility 0s var(--dur-panel);
+}
+
+.sidebar-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+}
+
+.mac .sidebar-backdrop {
+  top: 36px;
+}
+
+.layout.overlay .sidebar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 5;
+  box-shadow: var(--shadow-card);
+}
+
 .sidebar {
+  width: var(--side-w);
+  transition: transform var(--dur-panel) var(--ease-out);
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);

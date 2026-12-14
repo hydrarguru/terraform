@@ -217,53 +217,54 @@
     <button class="primary" onclick={chooseWorld}>Choose world folder</button>
   </main>
 {:else}
-  <main class="layout" class:closed={!sidebarOpen}>
+  <main class="layout" class:closed={!sidebarOpen} class:overlay={mapOpen}>
     <div class="titlebar electrobun-webkit-app-region-drag"></div>
-    {#if sidebarOpen}
-      <aside class="sidebar" aria-label="Entries">
-        <div class="sidebar-head">
-          <p class="world" title={worldPath}>{worldName}</p>
-          <button class="primary" onclick={() => (creating = true)}><Plus size={16} aria-hidden="true" />New entry</button>
-        </div>
-        <input type="search" placeholder="Search entries" aria-label="Search entries" bind:value={query} />
-        <div class="chips" role="group" aria-label="Filter by type" use:arrowNav={{ selector: "button[aria-pressed]", orientation: "horizontal" }}>
-          <button aria-pressed={type === ""} onclick={() => (type = "")} aria-label="All types" title="All types">
-            <Layers size={14} aria-hidden="true" />
+    <aside class="sidebar" aria-label="Entries" inert={!sidebarOpen}>
+      <div class="sidebar-head">
+        <p class="world" title={worldPath}>{worldName}</p>
+        <button class="primary" onclick={() => (creating = true)}><Plus size={16} aria-hidden="true" />New entry</button>
+      </div>
+      <input type="search" placeholder="Search entries" aria-label="Search entries" bind:value={query} />
+      <div class="chips" role="group" aria-label="Filter by type" use:arrowNav={{ selector: "button[aria-pressed]", orientation: "horizontal" }}>
+        <button aria-pressed={type === ""} onclick={() => (type = "")} aria-label="All types" title="All types">
+          <Layers size={14} aria-hidden="true" />
+        </button>
+        {#each ENTRY_TYPES as option (option)}
+          {@const Icon = TYPE_ICONS[option]}
+          <button aria-pressed={type === option} onclick={() => (type = option)} aria-label={option} title={option}>
+            <Icon size={14} aria-hidden="true" />
           </button>
-          {#each ENTRY_TYPES as option (option)}
-            {@const Icon = TYPE_ICONS[option]}
-            <button aria-pressed={type === option} onclick={() => (type = option)} aria-label={option} title={option}>
-              <Icon size={14} aria-hidden="true" />
-            </button>
-          {/each}
-          {#if tags.length > 0}
-            <Select
-              class={tag !== "" ? "chosen" : ""}
-              bind:value={tag}
-              label="Tag filter"
-              options={[
-                { value: "", label: "any tag" },
-                ...tags.map((t) => ({ value: t.tag, label: `${t.tag} (${t.count})` })),
-              ]}
-            />
-          {/if}
-        </div>
-        <EntryList
-          entries={visible}
-          {selected}
-          onSelect={navigate}
-          onNew={() => (creating = true)}
-        />
-        <div class="sidebar-foot">
-          <button class="world-path" onclick={chooseWorld} title="Choose another world folder">{worldPath}</button>
-          <button class="settings-button" class:active={mapOpen} onclick={() => afterSave(toggleMap)} aria-label="Map" aria-pressed={mapOpen} title="Map">
-            <MapIcon size={16} aria-hidden="true" />
-          </button>
-          <button class="settings-button" onclick={() => (settingsOpen = true)} aria-label="Settings" title="Settings ({shortcut(['Mod', ','])})">
-            <Settings size={16} aria-hidden="true" />
-          </button>
-        </div>
-      </aside>
+        {/each}
+        {#if tags.length > 0}
+          <Select
+            class={tag !== "" ? "chosen" : ""}
+            bind:value={tag}
+            label="Tag filter"
+            options={[
+              { value: "", label: "any tag" },
+              ...tags.map((t) => ({ value: t.tag, label: `${t.tag} (${t.count})` })),
+            ]}
+          />
+        {/if}
+      </div>
+      <EntryList
+        entries={visible}
+        {selected}
+        onSelect={navigate}
+        onNew={() => (creating = true)}
+      />
+      <div class="sidebar-foot">
+        <button class="world-path" onclick={chooseWorld} title="Choose another world folder">{worldPath}</button>
+        <button class="settings-button" class:active={mapOpen} onclick={() => afterSave(toggleMap)} aria-label="Map" aria-pressed={mapOpen} title="Map">
+          <MapIcon size={16} aria-hidden="true" />
+        </button>
+        <button class="settings-button" onclick={() => (settingsOpen = true)} aria-label="Settings" title="Settings ({shortcut(['Mod', ','])})">
+          <Settings size={16} aria-hidden="true" />
+        </button>
+      </div>
+    </aside>
+    {#if mapOpen && sidebarOpen}
+      <div class="sidebar-backdrop" role="presentation" onclick={toggleSidebar}></div>
     {/if}
     <section class="content">
       {#if mapOpen}

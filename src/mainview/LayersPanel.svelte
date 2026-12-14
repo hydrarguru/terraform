@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { cubicOut } from "svelte/easing";
+  import { fade, fly } from "svelte/transition";
   import {
     ArrowDown,
     ArrowUp,
@@ -92,11 +94,11 @@
 </script>
 
 {#if !open}
-  <button class="layers-reopen" aria-label="Show layers" title="Show layers (L)" onclick={onToggleOpen}>
+  <button class="layers-reopen" transition:fade={{ duration: 120 }} aria-label="Show layers" title="Show layers (L)" onclick={onToggleOpen}>
     <Layers size={16} aria-hidden="true" />
   </button>
 {:else}
-  <aside class="layers" aria-label="Layers">
+  <aside class="layers" aria-label="Layers" transition:fly={{ x: 24, duration: 200, easing: cubicOut }}>
     <header>
       <h3>Layers</h3>
       <span class="header-actions">
