@@ -32,7 +32,6 @@
   import { nearestShapeCenter, pickAnchorPart, pickShape, selectableIds } from "../core/pick";
   import { parseSvg, serializeSvg } from "../core/svg";
   import { type Camera, type Viewport, MAX_ZOOM, centerOn, panBy, screenToWorld, viewBounds, zoomAt } from "../core/viewCamera";
-  import type { Preset } from "../core/terrain";
   import { Dices, Merge, Trash2 } from "@lucide/svelte";
   import ContextMenu, { type MenuGroup, type MenuItem } from "./ContextMenu.svelte";
   import { api } from "./api";
@@ -43,7 +42,7 @@
   import { cursorStyle } from "./cursors";
   import GenerateDialog from "./GenerateDialog.svelte";
   import MergeLayerDialog, { NEW_LAYER } from "./MergeLayerDialog.svelte";
-  import { generateInWorker } from "./generateWorker";
+  import { type GenerateParams, generateInWorker } from "./generateWorker";
   import LayersPanel from "./LayersPanel.svelte";
   import TransformBar from "./TransformBar.svelte";
   import PropertiesBar, { type StylePatch } from "./PropertiesBar.svelte";
@@ -240,13 +239,7 @@
     selectedIds = [sea.id];
   }
 
-  async function generate(params: {
-    preset: Preset;
-    seed: number;
-    size: number;
-    roughness: number;
-    warp: number;
-  }) {
+  async function generate(params: Omit<GenerateParams, "origin">) {
     const layer = activeLayer();
     if (!layer || layer.locked) throw new Error("Select an unlocked layer first.");
     const origin = generating ?? screenToWorld(camera, viewport.width / 2, viewport.height / 2);
@@ -271,13 +264,8 @@
         const members = doc.layers.flatMap((layer) =>
           layer.shapes.filter((shape) => shape.group === group).map((shape) => ({ layer, shape })),
         );
-        const { preset, size, origin, roughness, warp } = members[0]!.shape.terrain!;
         const fresh = await generateInWorker({
-          preset,
-          size,
-          origin,
-          roughness,
-          warp,
+          ...members[0]!.shape.terrain!,
           seed: rollSeed(),
         });
         const withoutOld = members.reduce((next, { shape }) => removeShape(next, shape.id), doc);

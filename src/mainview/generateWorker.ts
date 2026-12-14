@@ -1,4 +1,4 @@
-import type { Preset } from "../core/terrain";
+import type { Preset, TerrainStyle } from "../core/terrain";
 import type { Shape } from "../core/vector";
 
 export type GenerateParams = {
@@ -6,9 +6,7 @@ export type GenerateParams = {
   seed: number;
   size: number;
   origin: { x: number; y: number };
-  roughness?: number;
-  warp?: number;
-};
+} & Partial<TerrainStyle>;
 export type WorkerRequest = GenerateParams & { id: number };
 type WorkerResponse = { id: number; shapes?: Shape[]; error?: string };
 
@@ -36,15 +34,11 @@ export function generateInWorker(params: GenerateParams): Promise<Shape[]> {
   const id = nextId++;
   return new Promise((resolve, reject) => {
     pending.set(id, { resolve, reject });
-    const { preset, seed, size, origin, roughness, warp } = params;
+    const { origin, ...rest } = params;
     getWorker().postMessage({
       id,
-      preset,
-      seed,
-      size,
+      ...rest,
       origin: { x: origin.x, y: origin.y },
-      roughness,
-      warp,
     } satisfies WorkerRequest);
   });
 }

@@ -1,5 +1,5 @@
 import { fitClosedCurve } from "./fit";
-import { type Preset, SEA_LEVEL, generateChunk } from "./terrain";
+import { type Preset, SEA_LEVEL, type TerrainStyle, generateChunk } from "./terrain";
 import { assembleRegions } from "./rings";
 import { type Point, ringArea, traceContours } from "./trace";
 import { type Shape, type TerrainSpec, newId } from "./vector";
@@ -13,16 +13,16 @@ const SHORE = "#1f4a80";
 const DEFAULT_FIT_ERROR_CELLS = 0.75;
 const MIN_RING_AREA_CELLS = 4;
 
-export function generateIsland(params: {
-  preset: Preset;
-  seed: number;
-  size?: number;
-  cellSize?: number;
-  fitErrorCells?: number;
-  origin: Point;
-  roughness?: number;
-  warp?: number;
-}): Shape[] {
+export function generateIsland(
+  params: {
+    preset: Preset;
+    seed: number;
+    size?: number;
+    cellSize?: number;
+    fitErrorCells?: number;
+    origin: Point;
+  } & Partial<TerrainStyle>,
+): Shape[] {
   const {
     preset,
     seed,
@@ -30,20 +30,15 @@ export function generateIsland(params: {
     cellSize = CELL_SIZE,
     fitErrorCells = DEFAULT_FIT_ERROR_CELLS,
     origin,
-    roughness,
-    warp,
+    ...style
   } = params;
   const group = newId();
   const isLake = preset === "lake";
-  const terrain: TerrainSpec = {
-    preset,
-    seed,
-    size,
-    origin,
-    ...(roughness !== undefined && { roughness }),
-    ...(warp !== undefined && { warp }),
-  };
-  const heights = generateChunk({ x: 0, y: 0, seed, preset, chunkSize: size, roughness, warp });
+  const definedStyle: Partial<TerrainStyle> = Object.fromEntries(
+    Object.entries(style).filter(([, value]) => value !== undefined),
+  );
+  const terrain: TerrainSpec = { preset, seed, size, origin, ...definedStyle };
+  const heights = generateChunk({ x: 0, y: 0, seed, preset, chunkSize: size, ...definedStyle });
   const centre = (size - 1) / 2;
   const rings = traceContours(heights, size, SEA_LEVEL).filter(
     (ring) => Math.abs(ringArea(ring)) >= MIN_RING_AREA_CELLS,

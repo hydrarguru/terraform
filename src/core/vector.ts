@@ -1,4 +1,4 @@
-import type { Preset } from "./terrain";
+import type { Preset, TerrainStyle } from "./terrain";
 
 export type Anchor = {
   x: number;
@@ -14,9 +14,7 @@ export type TerrainSpec = {
   seed: number;
   size: number;
   origin: { x: number; y: number };
-  roughness?: number;
-  warp?: number;
-};
+} & Partial<TerrainStyle>;
 
 export type Shape = {
   id: string;

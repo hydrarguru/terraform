@@ -1,23 +1,24 @@
 <script lang="ts">
   import { CELL_SIZE, WATER_FILL, rollSeed } from "../core/generate";
   import { Dices } from "@lucide/svelte";
-  import { DEFAULT_ROUGHNESS, DEFAULT_WARP, PRESETS, type Preset } from "../core/terrain";
+  import {
+    DEFAULT_STYLE,
+    METHODS,
+    PRESETS,
+    type Method,
+    type Preset,
+    type TerrainStyle,
+  } from "../core/terrain";
   import { pathData } from "../core/svg";
   import type { Shape } from "../core/vector";
-  import { generateInWorker } from "./generateWorker";
+  import { type GenerateParams, generateInWorker } from "./generateWorker";
   import Select, { type SelectOption } from "./Select.svelte";
 
   let {
     onGenerate,
     onClose,
   }: {
-    onGenerate: (params: {
-      preset: Preset;
-      seed: number;
-      size: number;
-      roughness: number;
-      warp: number;
-    }) => Promise<void>;
+    onGenerate: (params: Omit<GenerateParams, "origin">) => Promise<void>;
     onClose: () => void;
   } = $props();
 
@@ -30,6 +31,19 @@
     peninsula: "Land reaching out from one edge.",
     bay: "A coastline with a bay cut into it.",
   };
+  const METHOD_INFO: Record<Method, string> = {
+    noise: "Smooth, natural coastlines.",
+    voronoi: "Angular coasts shaped like hand-drawn map cells.",
+    cellular: "Chunky, cave-like blobs.",
+  };
+  type SliderKey = Exclude<keyof TerrainStyle, "method">;
+  const SLIDERS: { key: SliderKey; label: string; min: number; max: number; step: number; hint: string }[] = [
+    { key: "featureSize", label: "Feature size", min: 0.5, max: 2, step: 0.05, hint: "Smaller values give more, smaller landmasses." },
+    { key: "landAmount", label: "Land amount", min: -0.15, max: 0.15, step: 0.01, hint: "Raise or lower the sea level." },
+    { key: "roughness", label: "Roughness", min: 0.2, max: 0.8, step: 0.05, hint: "Amount of fine detail along the coast." },
+    { key: "warp", label: "Coast warp", min: 0, max: 0.8, step: 0.05, hint: "Bends coastlines into fjords and inlets." },
+    { key: "clustering", label: "Clustering", min: 0, max: 1, step: 0.05, hint: "Groups land into regions of dense and sparse islands. Breaks up repetition on large maps." },
+  ];
   const SIZES = [
     { cells: 32, name: "Tiny" },
     { cells: 64, name: "Small" },
@@ -42,6 +56,10 @@
   const MIN_CELLS = 16;
   const MAX_CELLS = 1024;
   const SLOW_CELLS = 512;
+  const methodOptions = METHODS.map((value) => ({
+    value,
+    label: value[0]!.toUpperCase() + value.slice(1),
+  }));
   const presetOptions = PRESETS.map((value) => ({
     value,
     label: value[0]!.toUpperCase() + value.slice(1),
@@ -59,8 +77,7 @@
   let customSize = $state(200);
   const size = $derived(sizeChoice === CUSTOM ? Math.round(customSize) : (sizeChoice as number));
   const sizeValid = $derived(Number.isInteger(size) && size >= MIN_CELLS && size <= MAX_CELLS);
-  let roughness = $state(DEFAULT_ROUGHNESS);
-  let warp = $state(DEFAULT_WARP);
+  let style = $state<TerrainStyle>({ ...DEFAULT_STYLE });
   let busy = $state(false);
   let error = $state<string | null>(null);
 
@@ -101,7 +118,7 @@
       previewShapes = [];
       return;
     }
-    renderPreview({ preset, seed, size, roughness, warp, origin: { x: 0, y: 0 } });
+    renderPreview({ preset, seed, size, ...style, origin: { x: 0, y: 0 } });
   });
 
   async function submit() {
@@ -112,7 +129,7 @@
     busy = true;
     error = null;
     try {
-      await onGenerate({ preset, seed, size, roughness, warp });
+      await onGenerate({ preset, seed, size, ...style });
       onClose();
     } catch (failure) {
       error = failure instanceof Error ? failure.message : String(failure);
@@ -155,6 +172,11 @@
         <Select bind:value={preset} label="Preset" options={presetOptions} />
         <span class="info">{PRESET_INFO[preset]}</span>
       </label>
+      <label class="wide">
+        Method
+        <Select bind:value={style.method} label="Method" options={methodOptions} />
+        <span class="info">{METHOD_INFO[style.method]}</span>
+      </label>
       <label>
         Size
         <Select bind:value={sizeChoice} label="Size" options={sizeOptions} />
@@ -178,14 +200,12 @@
           </button>
         </span>
       </label>
-      <label>
-        Roughness
-        <input type="range" min="0.2" max="0.8" step="0.05" bind:value={roughness} />
-      </label>
-      <label>
-        Coast warp
-        <input type="range" min="0" max="0.8" step="0.05" bind:value={warp} />
-      </label>
+      {#each SLIDERS as { key, label, min, max, step, hint } (key)}
+        <label title={hint}>
+          {label}
+          <input type="range" {min} {max} {step} bind:value={style[key]} />
+        </label>
+      {/each}
       <span class="info wide">
         {sizeValid ? sizeInfo(size) : `Enter ${MIN_CELLS}–${MAX_CELLS} cells.`}
         {#if size >= SLOW_CELLS}Large areas can take a while to generate.{/if}
@@ -202,6 +222,8 @@
 <style>
   .generate {
     width: min(460px, calc(100vw - 2 * var(--space-lg)));
+    max-height: calc(100vh - 2 * var(--space-lg));
+    overflow-y: auto;
   }
 
   .fields {
