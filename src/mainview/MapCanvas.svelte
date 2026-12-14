@@ -47,7 +47,7 @@
   import LayersPanel from "./LayersPanel.svelte";
   import TransformBar from "./TransformBar.svelte";
   import PropertiesBar, { type StylePatch } from "./PropertiesBar.svelte";
-  import { shortcut } from "./shortcuts";
+  import { IS_MAC, shortcut } from "./shortcuts";
   import SidebarToggle from "./SidebarToggle.svelte";
   import Toolbar, { type Tool } from "./Toolbar.svelte";
 
@@ -308,6 +308,8 @@
     commit(moveShapesToLayer(doc, selectedIds, layerId));
   }
 
+  const DELETE_HINT = IS_MAC ? shortcut(["Mod", "⌫"]) : "Del";
+
   const generateHere: MenuItem = { label: "Generate terrain…", run: () => (generating = menuWorld) };
 
   function menuGroups(onShape: boolean): MenuGroup[] {
@@ -334,7 +336,7 @@
             })),
           ]
         : []),
-      [{ label: "Delete", hint: "Del", danger: true, run: deleteSelection }],
+      [{ label: "Delete", hint: DELETE_HINT, danger: true, run: deleteSelection }],
     ];
   }
 
@@ -645,7 +647,11 @@
     if (target instanceof HTMLElement && /INPUT|SELECT|TEXTAREA/.test(target.tagName)) return;
     const modifier = event.metaKey || event.ctrlKey;
     const key = event.key.toLowerCase();
-    if (modifier && key === "z") {
+    const deleteKey = key === "delete" || key === "backspace";
+    if (deleteKey && (IS_MAC ? event.metaKey : !modifier)) {
+      event.preventDefault();
+      deleteSelection();
+    } else if (modifier && key === "z") {
       event.preventDefault();
       if (event.shiftKey) redo();
       else undo();
@@ -661,9 +667,6 @@
       event.preventDefault();
       if (!event.repeat) spacePanned = false;
       spaceHeld = true;
-    } else if (key === "delete" || key === "backspace") {
-      event.preventDefault();
-      deleteSelection();
     } else if (key === "escape") {
       pen = null;
       selectedIds = [];
@@ -768,7 +771,7 @@
     >
       <Merge size={16} aria-hidden="true" />Merge
     </button>
-    <button disabled={selectedIds.length === 0} onclick={deleteSelection} title="Delete selection (Del)">
+    <button disabled={selectedIds.length === 0} onclick={deleteSelection} title="Delete selection ({DELETE_HINT})">
       <Trash2 size={16} aria-hidden="true" />Delete
     </button>
   </div>

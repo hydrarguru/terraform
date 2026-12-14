@@ -111,7 +111,6 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, state: OverlayState) 
   for (const shape of state.selected) {
     if (shape.anchors.length < 2) continue;
     if (state.emphasizeSelection) {
-      strokeContours(ctx, shape, "#fff", 4 * unit);
       strokeContours(ctx, shape, ACCENT, 2 * unit);
     } else if (state.showSelectionOutline) {
       strokeContours(ctx, shape, ACCENT, 1.5 * unit);
