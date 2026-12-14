@@ -17,6 +17,7 @@ export type OverlayState = {
   layerOutlines: LayerOutline[];
   selected: Shape[];
   showSelectionOutline: boolean;
+  emphasizeSelection: boolean;
   pivot: { x: number; y: number } | null;
   showAnchors: boolean;
   selectedAnchor: { shapeId: string; index: number; part: AnchorPart } | null;
@@ -76,6 +77,15 @@ function drawAnchors(
   });
 }
 
+function strokeContours(ctx: CanvasRenderingContext2D, shape: Shape, color: string, width: number) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  for (const contour of contourShapes(shape)) {
+    tracePath(ctx, contour.anchors, contour.closed);
+    ctx.stroke();
+  }
+}
+
 export function drawOverlay(ctx: CanvasRenderingContext2D, state: OverlayState) {
   const { camera, viewport, ratio } = state;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -100,13 +110,11 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, state: OverlayState) 
 
   for (const shape of state.selected) {
     if (shape.anchors.length < 2) continue;
-    ctx.lineWidth = 1.5 * unit;
-    ctx.strokeStyle = ACCENT;
-    if (state.showSelectionOutline) {
-      for (const contour of contourShapes(shape)) {
-        tracePath(ctx, contour.anchors, contour.closed);
-        ctx.stroke();
-      }
+    if (state.emphasizeSelection) {
+      strokeContours(ctx, shape, "#fff", 6 * unit);
+      strokeContours(ctx, shape, ACCENT, 3 * unit);
+    } else if (state.showSelectionOutline) {
+      strokeContours(ctx, shape, ACCENT, 1.5 * unit);
     }
     if (state.showAnchors) {
       const selected =

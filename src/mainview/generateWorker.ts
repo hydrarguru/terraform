@@ -34,6 +34,13 @@ export function generateInWorker(params: GenerateParams): Promise<Shape[]> {
   const id = nextId++;
   return new Promise((resolve, reject) => {
     pending.set(id, { resolve, reject });
-    getWorker().postMessage({ id, ...params } satisfies WorkerRequest);
+    const { preset, seed, size, origin } = params;
+    getWorker().postMessage({
+      id,
+      preset,
+      seed,
+      size,
+      origin: { x: origin.x, y: origin.y },
+    } satisfies WorkerRequest);
   });
 }

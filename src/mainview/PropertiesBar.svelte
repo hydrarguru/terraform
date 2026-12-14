@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Shape } from "../core/vector";
+  import Select, { type SelectOption } from "./Select.svelte";
 
   export type StylePatch = Partial<Pick<Shape, "fill" | "stroke" | "strokeWidth">>;
 
@@ -15,7 +16,21 @@
     onScale: (factor: number) => void;
   } = $props();
 
-  const ROTATE_STEPS = [-180, -135, -90, -45, 45, 90, 135, 180];
+  const ROTATE_OPTIONS: SelectOption<number>[] = [
+    { value: 0, label: "Preset…" },
+    ...[-180, -135, -90, -45, 45, 90, 135, 180].map((step) => ({
+      value: step,
+      label: `${step > 0 ? "+" : "−"}${Math.abs(step)}°`,
+    })),
+  ];
+  let rotateChoice = $state(0);
+
+  $effect(() => {
+    if (!rotateChoice) return;
+    onRotate(rotateChoice);
+    rotateChoice = 0;
+  });
+
   const SCALE_STEPS = [0.5, 2];
 
   function applyFree(event: Event, apply: (value: number) => void, neutral: number) {
@@ -53,28 +68,7 @@
   <span class="divider" aria-hidden="true"></span>
   <span class="transform" role="group" aria-label="Rotate">
     Rotate
-    <select
-      aria-label="Rotate by a preset angle"
-      title="Rotate by a preset angle (clockwise is positive)"
-      onchange={(e) => {
-        const degrees = Number(e.currentTarget.value);
-        e.currentTarget.value = "0";
-        if (degrees) onRotate(degrees);
-      }}
-    >
-      <option value="0">Preset…</option>
-      {#each ROTATE_STEPS as step (step)}
-        <option value={step}>{step > 0 ? "+" : "−"}{Math.abs(step)}°</option>
-      {/each}
-    </select>
-    <input
-      type="number"
-      step="1"
-      value="0"
-      aria-label="Rotate by degrees"
-      title="Rotate by any angle in degrees (clockwise is positive)"
-      onchange={(e) => applyFree(e, onRotate, 0)}
-    />
+    <Select class="rotate-select" label="Rotate by a preset angle" options={ROTATE_OPTIONS} bind:value={rotateChoice} />
   </span>
   <span class="transform" role="group" aria-label="Scale">
     Scale
@@ -97,8 +91,10 @@
   .properties {
     position: absolute;
     bottom: var(--space-sm);
-    left: 50%;
-    transform: translateX(-50%);
+    left: 0;
+    right: 0;
+    width: fit-content;
+    margin-inline: auto;
     display: flex;
     align-items: center;
     gap: var(--space-sm);
@@ -126,6 +122,12 @@
   .divider {
     align-self: stretch;
     border-left: var(--rule-hair) solid var(--color-rule);
+  }
+
+  .transform :global(.rotate-select .select-trigger) {
+    min-height: 0;
+    padding: 2px 6px;
+    gap: var(--space-2xs);
   }
 
   .transform button {

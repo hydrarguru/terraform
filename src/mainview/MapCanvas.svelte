@@ -177,6 +177,7 @@
           layerOutlines: layerOutlines(),
           selected: selectedIds.flatMap((id) => findShape(doc, id)?.shape ?? []),
           showSelectionOutline: !showLayerColors,
+          emphasizeSelection: tool === "select",
           pivot: tool === "rotate" || tool === "scale" ? selectionCenter(doc, selectedIds) : null,
           showAnchors: tool === "direct",
           selectedAnchor,

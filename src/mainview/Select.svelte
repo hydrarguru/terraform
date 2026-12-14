@@ -22,7 +22,11 @@
 
   function show() {
     const rect = trigger.getBoundingClientRect();
-    menuStyle = `left:${rect.left}px;top:${rect.bottom + 4}px;min-width:${rect.width}px`;
+    const horizontal = `left:${rect.left}px;min-width:${rect.width}px`;
+    menuStyle =
+      rect.bottom > window.innerHeight / 2
+        ? `${horizontal};bottom:${window.innerHeight - rect.top + 4}px`
+        : `${horizontal};top:${rect.bottom + 4}px`;
     active = Math.max(0, options.findIndex((option) => option.value === value));
     open = true;
   }
