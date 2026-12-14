@@ -5,9 +5,8 @@ import { type MapDocument, type Shape, corner, newId } from "./vector";
 const MIN_MARGIN = 40;
 const MARGIN_RATIO = 0.1;
 
-function contentBounds(doc: MapDocument): Bounds | null {
-  const boxes = doc.layers
-    .flatMap((layer) => layer.shapes)
+function contentBounds(shapes: Shape[]): Bounds | null {
+  const boxes = shapes
     .filter((shape) => shape.role !== "sea" && shape.anchors.length >= 2)
     .map(shapeBounds);
   if (boxes.length === 0) return null;
@@ -19,8 +18,8 @@ function contentBounds(doc: MapDocument): Bounds | null {
   };
 }
 
-export function createSea(doc: MapDocument, fallback: Bounds): Shape {
-  const box = contentBounds(doc) ?? fallback;
+export function createSea(doc: MapDocument, fallback: Bounds, around?: Shape[]): Shape {
+  const box = contentBounds(around ?? doc.layers.flatMap((layer) => layer.shapes)) ?? fallback;
   const margin = Math.max(
     MIN_MARGIN,
     MARGIN_RATIO * Math.max(box.maxX - box.minX, box.maxY - box.minY),

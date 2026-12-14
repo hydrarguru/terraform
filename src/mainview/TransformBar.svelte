@@ -1,9 +1,10 @@
 <script lang="ts">
   let {
     mode,
+    snap = $bindable(),
     onRotate,
     onScale,
-  }: { mode: "rotate" | "scale"; onRotate: (degrees: number) => void; onScale: (factor: number) => void } = $props();
+  }: { mode: "rotate" | "scale"; snap: boolean; onRotate: (degrees: number) => void; onScale: (factor: number) => void } = $props();
 
   const ROTATE_STEPS = [-180, -135, -90, -45, 45, 90, 135, 180];
   const SCALE_STEPS = [0.5, 2];
@@ -22,6 +23,10 @@
     {#each ROTATE_STEPS as step (step)}
       <button title="Rotate {step}°" onclick={() => onRotate(step)}>{step > 0 ? "+" : "−"}{Math.abs(step)}°</button>
     {/each}
+    <label class="snap" title="Snap dragged rotation to 15° steps (or hold Shift)">
+      <input type="checkbox" bind:checked={snap} />
+      Snap
+    </label>
   </span>
   {:else}
   <span class="group" role="group" aria-label="Scale">
@@ -54,6 +59,12 @@
   }
 
   .group {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2xs);
+  }
+
+  .snap {
     display: flex;
     align-items: center;
     gap: var(--space-2xs);

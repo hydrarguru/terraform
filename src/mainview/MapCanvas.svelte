@@ -106,7 +106,7 @@
   let generating = $state<Point | null>(null);
   let mergeChoice = $state(false);
   let layersOpen = $state(true);
-  let showLayerColors = $state(true);
+  let showLayerColors = $state(false);
   let dimOthers = $state(false);
   let menu = $state<(Point & { groups: MenuGroup[] }) | null>(null);
   let actionError = $state<string | null>(null);
@@ -120,6 +120,8 @@
   let history = createHistory(initial);
   let drag: Drag | null = null;
   let spaceHeld = false;
+  let snapRotation = $state(false);
+  let panning = $state(false);
   let spacePanned = false;
   let frame = 0;
   let sceneDirty = false;
@@ -226,14 +228,14 @@
     commit(reorderLayer(doc, layerId, index + delta));
   }
 
-  function addSea() {
+  function addSea(around?: Shape[]) {
     const layer = activeLayer();
     if (!layer || layer.locked) {
       actionError = "Select an unlocked layer first.";
       return;
     }
     actionError = null;
-    const sea = createSea(doc, viewBounds(camera, viewport));
+    const sea = createSea(doc, viewBounds(camera, viewport), around);
     commit(addShape(doc, layer.id, sea));
     selectedIds = [sea.id];
   }
@@ -291,6 +293,11 @@
     menu = { x: event.clientX, y: event.clientY, groups: menuGroups(id !== null) };
   }
 
+  const overlayCursor = $derived.by(() => {
+    if (cursorMode !== "custom") return panning ? "grabbing" : undefined;
+    return cursorStyle(panning ? "hand" : tool, activeColor, cursorFill === "filled");
+  });
+
   const moveTargets = $derived(
     doc.layers
       .map((layer, index) => ({ layer, index }))
@@ -308,11 +315,12 @@
       { label: "Undo", hint: shortcut(["Mod", "Z"]), disabled: !history.canUndo && !pen, run: undo },
       { label: "Redo", hint: shortcut(["Mod", "Shift", "Z"]), disabled: !history.canRedo || !!pen, run: redo },
     ];
-    if (!onShape) return [edit, [generateHere, { label: "Generate sea", run: addSea }]];
+    if (!onShape) return [edit, [generateHere, { label: "Generate sea", run: () => addSea() }]];
     return [
       edit,
       [
         generateHere,
+        { label: "Generate sea around selection", run: () => addSea(selectedShapes) },
         { label: "Regenerate terrain", disabled: !canRegenerate, run: regenerateSelection },
         { label: "Merge", hint: shortcut(["Mod", "J"]), disabled: !canMerge, run: mergeSelection },
       ],
@@ -541,6 +549,7 @@
     if (tool === "hand" || spaceHeld || event.button === 1) {
       spacePanned = spaceHeld;
       drag = { kind: "pan", x: event.clientX, y: event.clientY };
+      panning = true;
       return;
     }
     const point = worldPoint(event);
@@ -581,7 +590,7 @@
       const dy = point.y - start.y;
       apply(ids.reduce((next, id) => updateShape(next, id, (shape) => moveShape(shape, dx, dy)), base));
     } else if (drag.kind === "rotate" || drag.kind === "scale") {
-      dragTransform(drag, point, event.shiftKey);
+      dragTransform(drag, point, event.shiftKey || snapRotation);
     } else if (drag.kind === "marquee") {
       drag = { ...drag, end: point };
       selectedIds = marqueeSelection(drag);
@@ -606,6 +615,7 @@
     }
     const wasMarquee = drag?.kind === "marquee";
     drag = null;
+    panning = false;
     if (wasMarquee) invalidate(false);
   }
 
@@ -767,7 +777,7 @@
   <canvas class="scene" bind:this={sceneCanvas}></canvas>
   <canvas
     class="overlay tool-{tool}"
-    style:cursor={cursorMode === "custom" ? cursorStyle(tool, activeColor, cursorFill === "filled") : undefined}
+    style:cursor={overlayCursor}
     bind:this={overlayCanvas}
     onwheel={onWheel}
     oncontextmenu={openMenu}
@@ -787,6 +797,7 @@
   {#if tool === "rotate" || tool === "scale"}
     <TransformBar
       mode={tool}
+      bind:snap={snapRotation}
       onRotate={(degrees) => commit(transformShapes(doc, selectedIds, { angle: (degrees * Math.PI) / 180 }))}
       onScale={(factor) => commit(transformShapes(doc, selectedIds, { scale: factor }))}
     />

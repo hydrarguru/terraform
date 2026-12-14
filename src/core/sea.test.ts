@@ -43,4 +43,13 @@ describe("createSea", () => {
     expect(bounds.minX).toBeLessThan(0);
     expect(bounds.maxX).toBeGreaterThan(100);
   });
+
+  test("can wrap only the given shapes", () => {
+    const doc: MapDocument = emptyDocument();
+    const near = land(0, 0, 100);
+    doc.layers[0]!.shapes = [near, land(5000, 5000, 100)];
+    const bounds = shapeBounds(createSea(doc, fallback, [near]));
+    expect(bounds.maxX).toBeLessThan(500);
+    expect(bounds.maxY).toBeLessThan(500);
+  });
 });
