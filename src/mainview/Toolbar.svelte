@@ -44,7 +44,6 @@
     border: var(--rule-hair) solid var(--color-rule);
     border-radius: var(--radius-card);
     background: var(--color-paper);
-    box-shadow: var(--shadow-card);
   }
 
   button {

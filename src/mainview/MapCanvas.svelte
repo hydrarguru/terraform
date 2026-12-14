@@ -45,6 +45,7 @@
   import MergeLayerDialog, { NEW_LAYER } from "./MergeLayerDialog.svelte";
   import { generateInWorker } from "./generateWorker";
   import LayersPanel from "./LayersPanel.svelte";
+  import TransformBar from "./TransformBar.svelte";
   import PropertiesBar, { type StylePatch } from "./PropertiesBar.svelte";
   import { shortcut } from "./shortcuts";
   import SidebarToggle from "./SidebarToggle.svelte";
@@ -781,6 +782,11 @@
     <PropertiesBar
       shape={firstSelected}
       onChange={restyle}
+    />
+  {/if}
+  {#if tool === "rotate" || tool === "scale"}
+    <TransformBar
+      mode={tool}
       onRotate={(degrees) => commit(transformShapes(doc, selectedIds, { angle: (degrees * Math.PI) / 180 }))}
       onScale={(factor) => commit(transformShapes(doc, selectedIds, { scale: factor }))}
     />

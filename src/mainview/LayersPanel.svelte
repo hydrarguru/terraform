@@ -225,7 +225,6 @@
     border: var(--rule-hair) solid var(--color-rule);
     border-radius: var(--radius-card);
     background: var(--color-paper);
-    box-shadow: var(--shadow-card);
   }
 
   .layers-reopen {
@@ -235,7 +234,6 @@
     width: 36px;
     padding: 0;
     background: var(--color-paper);
-    box-shadow: var(--shadow-card);
   }
 
   header {
