@@ -25,6 +25,8 @@
     onToggleColors,
     dimOthers,
     onToggleDim,
+    showLocked,
+    onToggleLocked,
     onColor,
     doc,
     activeLayerId,
@@ -43,6 +45,8 @@
     onToggleColors: () => void;
     dimOthers: boolean;
     onToggleDim: () => void;
+    showLocked: boolean;
+    onToggleLocked: () => void;
     onColor: (id: string, color: string) => void;
     doc: MapDocument;
     activeLayerId: string;
@@ -113,6 +117,15 @@
           onclick={onToggleDim}
         >
           <Contrast size={14} aria-hidden="true" />
+        </button>
+        <button
+          aria-label="Always outline locked shapes"
+          title="Always outline locked shapes"
+          aria-pressed={showLocked}
+          class:on={showLocked}
+          onclick={onToggleLocked}
+        >
+          <Lock size={14} aria-hidden="true" />
         </button>
         <button aria-label="Add layer" title="Add layer" onclick={onAdd}><Plus size={14} aria-hidden="true" /></button>
         <button aria-label="Hide layers" title="Hide layers (L)" onclick={onToggleOpen}>

@@ -35,18 +35,14 @@ export const addShape = (doc: MapDocument, layerId: string, shape: Shape): MapDo
 
 export function removeShape(doc: MapDocument, shapeId: string): MapDocument {
   const found = findShape(doc, shapeId);
-  if (!found) return doc;
+  if (!found || found.shape.locked) return doc;
   return mapLayer(doc, found.layer.id, (layer) => ({
     ...layer,
     shapes: layer.shapes.filter((shape) => shape.id !== shapeId),
   }));
 }
 
-export function updateShape(
-  doc: MapDocument,
-  shapeId: string,
-  change: (shape: Shape) => Shape,
-): MapDocument {
+function mapShape(doc: MapDocument, shapeId: string, change: (shape: Shape) => Shape): MapDocument {
   const found = findShape(doc, shapeId);
   if (!found) return doc;
   return mapLayer(doc, found.layer.id, (layer) => ({
@@ -54,6 +50,15 @@ export function updateShape(
     shapes: layer.shapes.map((shape) => (shape.id === shapeId ? change(shape) : shape)),
   }));
 }
+
+export const updateShape = (
+  doc: MapDocument,
+  shapeId: string,
+  change: (shape: Shape) => Shape,
+): MapDocument => (findShape(doc, shapeId)?.shape.locked ? doc : mapShape(doc, shapeId, change));
+
+export const setShapesLocked = (doc: MapDocument, ids: string[], locked: boolean): MapDocument =>
+  ids.reduce((next, id) => mapShape(next, id, (shape) => ({ ...shape, locked })), doc);
 
 const shiftAnchors = (anchors: Shape["anchors"], dx: number, dy: number) =>
   anchors.map((anchor) => ({ ...anchor, x: anchor.x + dx, y: anchor.y + dy }));

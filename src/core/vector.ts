@@ -26,6 +26,7 @@ export type Shape = {
   strokeWidth: number;
   group?: string;
   role?: "sea" | "lake";
+  locked?: boolean;
   terrain?: TerrainSpec;
 };
 

@@ -7,6 +7,7 @@ export type LayerOutline = { color: string; active: boolean; shapes: Shape[] };
 import type { Camera, Viewport } from "../core/viewCamera";
 
 const ACCENT = "#2f7cf6";
+const LOCKED = "#f2a900";
 const HANDLE_PIXELS = 4;
 const ANCHOR_PIXELS = 4;
 
@@ -16,6 +17,7 @@ export type OverlayState = {
   ratio: number;
   layerOutlines: LayerOutline[];
   selected: Shape[];
+  lockedShapes: Shape[];
   showSelectionOutline: boolean;
   emphasizeSelection: boolean;
   pivot: { x: number; y: number } | null;
@@ -86,6 +88,12 @@ function strokeContours(ctx: CanvasRenderingContext2D, shape: Shape, color: stri
   }
 }
 
+function strokeLocked(ctx: CanvasRenderingContext2D, shape: Shape, unit: number) {
+  ctx.setLineDash([6 * unit, 4 * unit]);
+  strokeContours(ctx, shape, LOCKED, 2 * unit);
+  ctx.setLineDash([]);
+}
+
 export function drawOverlay(ctx: CanvasRenderingContext2D, state: OverlayState) {
   const { camera, viewport, ratio } = state;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -108,8 +116,14 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, state: OverlayState) 
   }
   ctx.globalAlpha = 1;
 
+  for (const shape of state.lockedShapes) strokeLocked(ctx, shape, unit);
+
   for (const shape of state.selected) {
     if (shape.anchors.length < 2) continue;
+    if (shape.locked) {
+      strokeLocked(ctx, shape, unit);
+      continue;
+    }
     if (state.emphasizeSelection) {
       strokeContours(ctx, shape, ACCENT, 2 * unit);
     } else if (state.showSelectionOutline) {

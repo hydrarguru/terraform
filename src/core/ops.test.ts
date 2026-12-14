@@ -16,6 +16,7 @@ import {
   reorderLayer,
   setLayerFlag,
   selectionCenter,
+  setShapesLocked,
   transformShapes,
   updateShape,
 } from "./ops";
@@ -270,5 +271,20 @@ describe("transformShapes", () => {
     const scaled = findShape(transformShapes(base, ["a"], { scale: 2 }), "a")!.shape.terrain!;
     expect(scaled.size).toBe(20);
     expect(scaled.origin).toEqual({ x: -5, y: -5 });
+  });
+});
+
+describe("locked shapes", () => {
+  const lockedDoc = () => setShapesLocked(doc(), ["a"], true);
+
+  test("cannot be edited, moved or removed", () => {
+    const doc = lockedDoc();
+    expect(updateShape(doc, "a", (s) => moveShape(s, 5, 5))).toBe(doc);
+    expect(removeShape(doc, "a")).toBe(doc);
+  });
+
+  test("can be unlocked and then edited", () => {
+    const doc = setShapesLocked(lockedDoc(), ["a"], false);
+    expect(removeShape(doc, "a")).not.toBe(doc);
   });
 });

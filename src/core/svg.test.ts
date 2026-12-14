@@ -134,6 +134,28 @@ describe("terrain metadata", () => {
   });
 });
 
+describe("locked shapes", () => {
+  test("survive a round trip", () => {
+    const doc: MapDocument = {
+      layers: [
+        {
+          id: "l",
+          name: "L",
+          visible: true,
+          locked: false,
+          shapes: [
+            shape("a", [corner(0, 0), corner(5, 0)], false, { locked: true }),
+            shape("b", [corner(0, 0), corner(5, 0)], false),
+          ],
+        },
+      ],
+    };
+    const shapes = parseSvg(serializeSvg(doc)).layers[0]!.shapes;
+    expect(shapes[0]!.locked).toBe(true);
+    expect(shapes[1]!.locked).toBeUndefined();
+  });
+});
+
 describe("map name", () => {
   test("survives a round trip", () => {
     expect(parseSvg(serializeSvg({ ...emptyDocument(), name: 'Aldermere & "co"' })).name).toBe(

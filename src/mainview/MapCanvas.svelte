@@ -26,6 +26,7 @@
     selectionCenter,
     setLayerFlag,
     transformShapes,
+    setShapesLocked,
     updateShape,
   } from "../core/ops";
   import { type PenState, penDrag, penFinish, penPress, penUndo } from "../core/pen";
@@ -108,6 +109,7 @@
   let layersOpen = $state(true);
   let showLayerColors = $state(false);
   let dimOthers = $state(false);
+  let showLocked = $state(false);
   let menu = $state<(Point & { groups: MenuGroup[] }) | null>(null);
   let actionError = $state<string | null>(null);
   let loading = $state(true);
@@ -154,6 +156,14 @@
     );
   }
 
+  function lockedInView() {
+    if (!showLocked) return [];
+    const inView = new Set(renderer.query(viewBounds(camera, viewport)));
+    return doc.layers
+      .filter((layer) => layer.visible)
+      .flatMap((layer) => layer.shapes.filter((shape) => shape.locked && inView.has(shape.id)));
+  }
+
   function invalidate(scene: boolean) {
     sceneDirty ||= scene;
     overlayDirty = true;
@@ -178,6 +188,7 @@
           viewport,
           ratio,
           layerOutlines: layerOutlines(),
+          lockedShapes: lockedInView(),
           selected: selectedIds.flatMap((id) => findShape(doc, id)?.shape ?? []),
           showSelectionOutline: !showLayerColors,
           emphasizeSelection: tool === "select",
@@ -252,8 +263,17 @@
   const selectedShapes = $derived(selectedIds.flatMap((id) => findShape(doc, id)?.shape ?? []));
   const lands = $derived(selectedShapes.filter((shape) => shape.closed && !shape.role));
   const lakes = $derived(selectedShapes.filter((shape) => shape.closed && shape.role === "lake"));
-  const canMerge = $derived(lands.length + lakes.length >= 2);
-  const canRegenerate = $derived(selectedShapes.length > 0 && selectedShapes.every((shape) => shape.terrain && shape.group));
+  const hasLocked = $derived(selectedShapes.some((shape) => shape.locked));
+  const allLocked = $derived(selectedShapes.length > 0 && selectedShapes.every((shape) => shape.locked));
+  const canMerge = $derived(lands.length + lakes.length >= 2 && !hasLocked);
+  const canRegenerate = $derived(
+    selectedShapes.length > 0 && !hasLocked && selectedShapes.every((shape) => shape.terrain && shape.group),
+  );
+
+  function toggleLock() {
+    if (selectedIds.length === 0) return;
+    commit(setShapesLocked(doc, selectedIds, !allLocked));
+  }
 
   async function regenerateSelection() {
     if (!canRegenerate) return;
@@ -327,13 +347,14 @@
         { label: "Generate sea around selection", run: () => addSea(selectedShapes) },
         { label: "Regenerate terrain", disabled: !canRegenerate, run: regenerateSelection },
         { label: "Merge", hint: shortcut(["Mod", "J"]), disabled: !canMerge, run: mergeSelection },
+        { label: allLocked ? "Unlock" : "Lock", hint: shortcut(["Mod", "L"]), run: toggleLock },
       ],
       ...(moveTargets.length > 0
         ? [
             moveTargets.map(({ layer, index }) => ({
               label: `Move to ${layer.name}`,
               color: layerColor(layer, index),
-              disabled: layer.locked,
+              disabled: layer.locked || hasLocked,
               run: () => moveSelectionToLayer(layer.id),
             })),
           ]
@@ -384,7 +405,7 @@
   }
 
   $effect(() => {
-    void showLayerColors;
+    void [showLayerColors, showLocked];
     invalidate(false);
   });
 
@@ -659,6 +680,9 @@
     } else if (modifier && key === "y") {
       event.preventDefault();
       redo();
+    } else if (modifier && key === "l") {
+      event.preventDefault();
+      toggleLock();
     } else if (modifier && key === "j") {
       event.preventDefault();
       mergeSelection();
@@ -813,6 +837,8 @@
     onToggleColors={() => (showLayerColors = !showLayerColors)}
     {dimOthers}
     onToggleDim={() => (dimOthers = !dimOthers)}
+    {showLocked}
+    onToggleLocked={() => (showLocked = !showLocked)}
     onColor={(id, color) => commit(setLayerColor(doc, id, color))}
     {doc}
     {activeLayerId}
@@ -855,6 +881,7 @@
   .map-bar {
     display: grid;
     grid-template-columns: 1fr auto 1fr;
+    padding-left: calc(var(--space-sm) + var(--rule-hair) + 4px);
   }
 
   .bar-side {

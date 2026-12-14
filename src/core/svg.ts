@@ -50,7 +50,8 @@ function serializeShape(shape: Shape): string {
   const terrain = shape.terrain
     ? ` data-terrain="${escapeText(JSON.stringify(shape.terrain))}"`
     : "";
-  return `<path data-id="${escapeText(shape.id)}"${group}${role}${terrain} d="${pathData(shape)}" fill="${escapeText(fill)}" stroke="${escapeText(stroke)}" stroke-width="${round(shape.strokeWidth)}"${shape.holes?.length ? ' fill-rule="evenodd"' : ""}/>`;
+  const locked = shape.locked ? ' data-locked="true"' : "";
+  return `<path data-id="${escapeText(shape.id)}"${group}${role}${terrain}${locked} d="${pathData(shape)}" fill="${escapeText(fill)}" stroke="${escapeText(stroke)}" stroke-width="${round(shape.strokeWidth)}"${shape.holes?.length ? ' fill-rule="evenodd"' : ""}/>`;
 }
 
 function serializeLayer(layer: Layer): string {
@@ -161,6 +162,7 @@ function parseShape(attributes: Record<string, string>): Shape | null {
     ...(group && { group }),
     ...(role && { role }),
     ...(terrain && { terrain }),
+    ...(attributes["data-locked"] === "true" && { locked: true }),
   };
 }
 
