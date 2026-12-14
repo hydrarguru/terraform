@@ -1,4 +1,4 @@
-import { contourShapes } from "../core/bezier";
+import { contourShapes, shapeBounds } from "../core/bezier";
 import type { AnchorPart } from "../core/ops";
 import type { PenState } from "../core/pen";
 import type { Anchor, Shape } from "../core/vector";
@@ -88,10 +88,41 @@ function strokeContours(ctx: CanvasRenderingContext2D, shape: Shape, color: stri
   }
 }
 
-function strokeLocked(ctx: CanvasRenderingContext2D, shape: Shape, unit: number) {
+type View = { minX: number; minY: number; maxX: number; maxY: number };
+
+const visibleCenter = (low: number, high: number, viewLow: number, viewHigh: number) =>
+  (Math.max(low, viewLow) + Math.min(high, viewHigh)) / 2;
+
+function drawLockIcon(ctx: CanvasRenderingContext2D, shape: Shape, unit: number, view: View) {
+  const { minX, minY, maxX, maxY } = shapeBounds(shape);
+  const x = visibleCenter(minX, maxX, view.minX, view.maxX);
+  const y = visibleCenter(minY, maxY, view.minY, view.maxY);
+  const width = 14 * unit;
+  const height = 10 * unit;
+  const shackle = 4 * unit;
+  ctx.lineWidth = 2 * unit;
+  ctx.strokeStyle = "#fff";
+  ctx.beginPath();
+  ctx.arc(x, y - height / 2, shackle, Math.PI, 0);
+  ctx.stroke();
+  ctx.fillStyle = LOCKED;
+  ctx.beginPath();
+  ctx.roundRect(x - width / 2, y - height / 2, width, height, 2 * unit);
+  ctx.fill();
+  ctx.lineWidth = 1 * unit;
+  ctx.stroke();
+  ctx.lineWidth = 1.5 * unit;
+  ctx.strokeStyle = LOCKED;
+  ctx.beginPath();
+  ctx.arc(x, y - height / 2, shackle, Math.PI, 0);
+  ctx.stroke();
+}
+
+function strokeLocked(ctx: CanvasRenderingContext2D, shape: Shape, unit: number, view: View) {
   ctx.setLineDash([6 * unit, 4 * unit]);
   strokeContours(ctx, shape, LOCKED, 2 * unit);
   ctx.setLineDash([]);
+  drawLockIcon(ctx, shape, unit, view);
 }
 
 export function drawOverlay(ctx: CanvasRenderingContext2D, state: OverlayState) {
@@ -101,6 +132,12 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, state: OverlayState) 
   const scale = camera.zoom * ratio;
   ctx.setTransform(scale, 0, 0, scale, -camera.x * scale, -camera.y * scale);
   const unit = 1 / camera.zoom;
+  const view = {
+    minX: camera.x,
+    minY: camera.y,
+    maxX: camera.x + viewport.width / camera.zoom,
+    maxY: camera.y + viewport.height / camera.zoom,
+  };
 
   for (const { color, active, shapes } of state.layerOutlines) {
     ctx.strokeStyle = color;
@@ -116,12 +153,12 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, state: OverlayState) 
   }
   ctx.globalAlpha = 1;
 
-  for (const shape of state.lockedShapes) strokeLocked(ctx, shape, unit);
+  for (const shape of state.lockedShapes) strokeLocked(ctx, shape, unit, view);
 
   for (const shape of state.selected) {
     if (shape.anchors.length < 2) continue;
     if (shape.locked) {
-      strokeLocked(ctx, shape, unit);
+      strokeLocked(ctx, shape, unit, view);
       continue;
     }
     if (state.emphasizeSelection) {
