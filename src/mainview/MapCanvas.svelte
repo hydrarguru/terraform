@@ -43,6 +43,7 @@
   import GenerateDialog from "./GenerateDialog.svelte";
   import MergeLayerDialog, { NEW_LAYER } from "./MergeLayerDialog.svelte";
   import { type GenerateParams, generateInWorker } from "./generateWorker";
+  import { ignoresGlobalShortcuts } from "./keyboard";
   import LayersPanel from "./LayersPanel.svelte";
   import TransformBar from "./TransformBar.svelte";
   import PropertiesBar, { type StylePatch } from "./PropertiesBar.svelte";
@@ -644,8 +645,7 @@
   }
 
   function onKeyDown(event: KeyboardEvent) {
-    const target = event.target;
-    if (target instanceof HTMLElement && /INPUT|SELECT|TEXTAREA/.test(target.tagName)) return;
+    if (ignoresGlobalShortcuts(event.target as Element | null, event.key)) return;
     const modifier = event.metaKey || event.ctrlKey;
     const key = event.key.toLowerCase();
     const deleteKey = key === "delete" || key === "backspace";
@@ -683,7 +683,7 @@
   }
 
   function onKeyUp(event: KeyboardEvent) {
-    if (event.key !== " ") return;
+    if (event.key !== " " || ignoresGlobalShortcuts(event.target as Element | null, event.key)) return;
     spaceHeld = false;
     if (!spacePanned) recenter();
   }

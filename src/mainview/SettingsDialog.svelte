@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { modal } from "./keyboard";
   import { Minus, Plus } from "@lucide/svelte";
   import { ACCENTS } from "./accent";
   import { readEntryMode, saveEntryMode, type CursorFill, type CursorMode, type EntryMode, type Theme } from "./preferences";
@@ -49,8 +50,7 @@
 <svelte:window onkeydown={(event) => event.key === "Escape" && onClose()} />
 
 <div class="backdrop" role="presentation" onclick={(event) => event.target === event.currentTarget && onClose()}>
-  <!-- svelte-ignore a11y_autofocus -->
-  <div class="dialog settings" role="dialog" aria-modal="true" aria-labelledby="settings-title" tabindex="-1" autofocus>
+  <div class="dialog settings" role="dialog" aria-modal="true" aria-labelledby="settings-title" use:modal>
     <h2 id="settings-title">Settings</h2>
 
     <section aria-labelledby="appearance-title">

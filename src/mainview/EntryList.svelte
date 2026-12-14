@@ -2,6 +2,7 @@
   import { Plus } from "@lucide/svelte";
   import type { EntrySummary } from "../shared/api";
   import { TYPE_ICONS } from "./icons";
+  import { arrowNav } from "./keyboard";
 
   let {
     entries,
@@ -22,7 +23,7 @@
     <button class="primary" onclick={onNew}><Plus size={16} aria-hidden="true" />New entry</button>
   </div>
 {:else}
-  <ul class="entry-list">
+  <ul class="entry-list" use:arrowNav={{ selector: "button", orientation: "vertical" }}>
     {#each entries as entry (entry.name)}
       {@const Icon = TYPE_ICONS[entry.type]}
       <li>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { modal } from "./keyboard";
   import { ENTRY_TYPES, type EntryType } from "../core/entry";
   import Select from "./Select.svelte";
 
@@ -22,13 +23,15 @@
   }
 </script>
 
+<svelte:window onkeydown={(event) => event.key === "Escape" && onCancel()} />
+
 <div class="backdrop" role="presentation">
-  <form class="dialog" onsubmit={submit}>
-    <h2>New entry</h2>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="new-entry-title" use:modal>
+    <h2 id="new-entry-title">New entry</h2>
+    <form onsubmit={submit}>
     <label>
       Name
-      <!-- svelte-ignore a11y_autofocus -->
-      <input bind:value={name} autofocus placeholder="Aldermere" />
+      <input bind:value={name} data-autofocus placeholder="Aldermere" />
     </label>
     <label>
       Type
@@ -39,5 +42,6 @@
       <button type="button" onclick={onCancel}>Cancel</button>
       <button type="submit" class="primary" disabled={name.trim() === ""}>Create</button>
     </div>
-  </form>
+    </form>
+  </div>
 </div>

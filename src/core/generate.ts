@@ -6,7 +6,7 @@ import { type Shape, type TerrainSpec, newId } from "./vector";
 
 export const CELL_SIZE = 4;
 export const rollSeed = () => Math.floor(Math.random() * 1_000_000);
-const LAND_FILL = "#6a9a55";
+export const LAND_FILL = "#6a9a55";
 export const WATER_FILL = "#2c62a8";
 const COAST = "#2d4a28";
 const SHORE = "#1f4a80";

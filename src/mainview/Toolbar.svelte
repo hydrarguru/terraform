@@ -3,6 +3,7 @@
 </script>
 
 <script lang="ts">
+  import { arrowNav } from "./keyboard";
   import { Hand, MousePointer2, PenTool, RotateCw, Scaling, SquareDashedMousePointer } from "@lucide/svelte";
 
   let { tool, onChange }: { tool: Tool; onChange: (tool: Tool) => void } = $props();
@@ -17,7 +18,7 @@
   ] as const;
 </script>
 
-<div class="toolbar" role="toolbar" aria-label="Map tools">
+<div class="toolbar" role="toolbar" aria-label="Map tools" use:arrowNav={{ selector: "button", orientation: "vertical" }}>
   {#each tools as item (item.id)}
     {@const Icon = item.icon}
     <button

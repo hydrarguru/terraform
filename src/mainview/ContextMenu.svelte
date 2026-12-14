@@ -11,6 +11,8 @@
 </script>
 
 <script lang="ts">
+  import { stepIndex } from "./keyboard";
+
   let {
     x,
     y,
@@ -38,12 +40,20 @@
       onClose();
       return;
     }
-    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-    event.preventDefault();
+    if (event.key === "Tab") {
+      onClose();
+      return;
+    }
     const buttons = [...menu.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
-    const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
-    const step = event.key === "ArrowDown" ? 1 : -1;
-    const next = at < 0 ? (step > 0 ? 0 : buttons.length - 1) : (at + step + buttons.length) % buttons.length;
+    const next = stepIndex(
+      buttons.length,
+      buttons.indexOf(document.activeElement as HTMLButtonElement),
+      event.key,
+      "vertical",
+      true,
+    );
+    if (next === null) return;
+    event.preventDefault();
     buttons[next]?.focus();
   }
 </script>

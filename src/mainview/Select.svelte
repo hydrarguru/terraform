@@ -4,6 +4,7 @@
 
 <script lang="ts" generics="T extends string | number">
   import { Check, ChevronDown } from "@lucide/svelte";
+  import { createTypeahead, findPrefixMatch, stepIndex } from "./keyboard";
 
   let {
     options,
@@ -37,24 +38,37 @@
     trigger.focus();
   }
 
+  const typeahead = createTypeahead();
+
   function onKeydown(event: KeyboardEvent) {
-    const last = options.length - 1;
+    const typed = typeahead(event.key);
+    if (typed !== null && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      const match = findPrefixMatch(
+        options.map((option) => option.label),
+        typed,
+        open ? active : options.findIndex((option) => option.value === value),
+      );
+      if (match >= 0) {
+        if (open) active = match;
+        else value = options[match]!.value;
+      }
+      return;
+    }
     if (event.key === "Escape" && open) {
       event.stopPropagation();
       open = false;
-    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      event.preventDefault();
-      if (!open) show();
-      else active = Math.max(0, Math.min(last, active + (event.key === "ArrowDown" ? 1 : -1)));
-    } else if (event.key === "Home" && open) {
-      event.preventDefault();
-      active = 0;
-    } else if (event.key === "End" && open) {
-      event.preventDefault();
-      active = last;
+    } else if (event.key === "Tab" && open) {
+      value = options[active]!.value;
+      open = false;
     } else if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       if (open) choose(active);
+      else show();
+    } else {
+      const moved = stepIndex(options.length, open ? active : -1, event.key, "vertical", false);
+      if (moved === null) return;
+      event.preventDefault();
+      if (open) active = moved;
       else show();
     }
   }

@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { CELL_SIZE, WATER_FILL, rollSeed } from "../core/generate";
-  import { Dices, Info } from "@lucide/svelte";
+  import { CELL_SIZE, LAND_FILL, WATER_FILL, rollSeed } from "../core/generate";
+  import { Dices, Info, Waves } from "@lucide/svelte";
   import {
     DEFAULT_STYLE,
     METHODS,
@@ -12,6 +12,7 @@
   import { pathData } from "../core/svg";
   import type { Shape } from "../core/vector";
   import { type GenerateParams, generateInWorker } from "./generateWorker";
+  import { modal } from "./keyboard";
   import Select, { type SelectOption } from "./Select.svelte";
 
   let {
@@ -83,7 +84,11 @@
 
   const PREVIEW_MAX_CELLS = 512;
   let previewShapes = $state<Shape[]>([]);
+  let showWater = $state(true);
   const previewable = $derived(sizeValid && size <= PREVIEW_MAX_CELLS);
+  const previewBackground = $derived(
+    !showWater ? "var(--color-paper-2)" : preset === "lake" ? LAND_FILL : WATER_FILL,
+  );
   const previewExtent = $derived((size * CELL_SIZE) / 2);
 
   type PreviewRequest = Parameters<typeof generateInWorker>[0];
@@ -142,10 +147,10 @@
 <svelte:window onkeydown={(event) => event.key === "Escape" && onClose()} />
 
 <div class="backdrop" role="presentation" onclick={(event) => event.target === event.currentTarget && onClose()}>
-  <div class="dialog generate" role="dialog" aria-modal="true" aria-labelledby="generate-title">
+  <div class="dialog generate" role="dialog" aria-modal="true" aria-labelledby="generate-title" use:modal>
     <h2 id="generate-title">Generate terrain</h2>
     <div class="body">
-      <div class="preview" style:--preview-water={WATER_FILL}>
+      <div class="preview" class:empty={!previewable} style:--preview-background={previewBackground}>
         {#if previewable}
           <svg
             viewBox="{-previewExtent} {-previewExtent} {previewExtent * 2} {previewExtent * 2}"
@@ -155,7 +160,7 @@
             {#each previewShapes as shape (shape.id)}
               <path
                 d={pathData(shape)}
-                fill={shape.fill ?? "none"}
+                fill={shape.role === "lake" && !showWater ? "none" : (shape.fill ?? "none")}
                 stroke={shape.stroke ?? "none"}
                 stroke-width={shape.strokeWidth}
                 fill-rule="evenodd"
@@ -166,9 +171,19 @@
         {:else}
           <span class="info">No preview above {PREVIEW_MAX_CELLS} cells.</span>
         {/if}
+        <button
+          type="button"
+          class="water-toggle"
+          aria-pressed={showWater}
+          title={showWater ? "Hide water in the preview" : "Show water in the preview"}
+          onclick={() => (showWater = !showWater)}
+        >
+          <Waves size={14} aria-hidden="true" />
+          Water
+        </button>
       </div>
       <div class="fields">
-        <label class="wide">
+        <label class="wide" data-autofocus>
           Preset
           <Select bind:value={preset} label="Preset" options={presetOptions} />
           <span class="info">{PRESET_INFO[preset]}</span>
@@ -247,23 +262,43 @@
     display: grid;
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
     gap: var(--space-lg);
-    align-items: start;
+    align-items: stretch;
   }
 
   .preview {
     display: grid;
     place-items: center;
     width: 100%;
-    aspect-ratio: 1;
-    background: var(--preview-water);
+    min-height: 240px;
+    position: relative;
+    background: var(--preview-background);
     border-radius: var(--radius-sm, 4px);
     overflow: hidden;
+  }
+
+  .preview.empty {
+    background: var(--color-paper-2);
   }
 
   .preview .info {
     padding: var(--space-sm);
     text-align: center;
-    color: var(--color-paper);
+  }
+
+  .water-toggle {
+    position: absolute;
+    right: var(--space-xs);
+    bottom: var(--space-xs);
+    min-height: 28px;
+    padding: 0 var(--space-sm);
+    background: var(--color-paper);
+    font-size: var(--text-xs);
+  }
+
+  .water-toggle[aria-pressed="true"] {
+    background: var(--color-accent-soft);
+    border-color: transparent;
+    color: var(--color-accent-soft-ink);
   }
 
   .preview svg {
@@ -281,6 +316,10 @@
 
   .slider {
     position: relative;
+  }
+
+  .slider input {
+    display: block;
   }
 
   .slider-label {
@@ -374,6 +413,7 @@
   }
 
   input[type="range"] {
+    margin: 0;
     appearance: none;
     min-height: 20px;
     padding: 0;

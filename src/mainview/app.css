@@ -161,6 +161,11 @@ button.danger {
   font-weight: 600;
 }
 
+button.danger:hover {
+  background: color-mix(in oklab, var(--color-error) 82%, var(--color-ink));
+  border-color: color-mix(in oklab, var(--color-error) 82%, var(--color-ink));
+}
+
 button.quiet {
   border-color: transparent;
   color: var(--color-muted);
@@ -906,6 +911,12 @@ input:focus-visible {
 
 .dialog h2 {
   font-size: var(--text-lg);
+}
+
+.dialog > form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
 }
 
 .dialog label,

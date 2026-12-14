@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { arrowNav } from "./keyboard";
   import { Layers, Map as MapIcon, Plus, Settings, X } from "@lucide/svelte";
   import { onMount } from "svelte";
   import { ENTRY_TYPES, type EntryType } from "../core/entry";
@@ -225,7 +226,7 @@
           <button class="primary" onclick={() => (creating = true)}><Plus size={16} aria-hidden="true" />New entry</button>
         </div>
         <input type="search" placeholder="Search entries" aria-label="Search entries" bind:value={query} />
-        <div class="chips" role="group" aria-label="Filter by type">
+        <div class="chips" role="group" aria-label="Filter by type" use:arrowNav={{ selector: "button[aria-pressed]", orientation: "horizontal" }}>
           <button aria-pressed={type === ""} onclick={() => (type = "")} aria-label="All types" title="All types">
             <Layers size={14} aria-hidden="true" />
           </button>
@@ -269,7 +270,7 @@
         <MapCanvas {sidebarOpen} onToggleSidebar={toggleSidebar} {cursorMode} {cursorFill} />
       {:else}
       {#if tabs.length > 0}
-        <div class="tabs" role="tablist" aria-label="Open entries">
+        <div class="tabs" role="tablist" aria-label="Open entries" use:arrowNav={{ selector: 'button[role="tab"]', orientation: "horizontal" }}>
           {#each tabs as tab (tab)}
             {@const entryType = entries.find((e) => e.name === tab)?.type}
             {@const Icon = entryType && TYPE_ICONS[entryType]}
