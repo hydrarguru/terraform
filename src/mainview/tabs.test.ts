@@ -62,7 +62,10 @@ describe("saved tabs", () => {
   test("restores the tabs and selection saved for a world", () => {
     const storage = memory();
     saveOpenTabs(storage, "/w", { tabs: ["a", "b"], selected: "b" });
-    expect(readOpenTabs(storage, "/w", ["a", "b", "c"])).toEqual({ tabs: ["a", "b"], selected: "b" });
+    expect(readOpenTabs(storage, "/w", ["a", "b", "c"])).toEqual({
+      tabs: ["a", "b"],
+      selected: "b",
+    });
   });
 
   test("keeps each world's tabs apart", () => {

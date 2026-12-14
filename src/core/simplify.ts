@@ -5,13 +5,19 @@ const MAX_LEVEL = 23;
 const BASE_TOLERANCE = 0.5;
 
 function distanceToChord(points: Float64Array, index: number, from: number, to: number) {
-  const ax = points[from * 2]!, ay = points[from * 2 + 1]!;
-  const bx = points[to * 2]!, by = points[to * 2 + 1]!;
-  const px = points[index * 2]!, py = points[index * 2 + 1]!;
+  const ax = points[from * 2]!,
+    ay = points[from * 2 + 1]!;
+  const bx = points[to * 2]!,
+    by = points[to * 2 + 1]!;
+  const px = points[index * 2]!,
+    py = points[index * 2 + 1]!;
   const dx = bx - ax;
   const dy = by - ay;
   const lengthSquared = dx * dx + dy * dy;
-  const t = lengthSquared === 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lengthSquared));
+  const t =
+    lengthSquared === 0
+      ? 0
+      : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lengthSquared));
   return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
 }
 

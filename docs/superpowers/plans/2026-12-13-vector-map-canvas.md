@@ -34,10 +34,12 @@
 ### Task 1: Document model and SVG round trip
 
 **Files:**
+
 - Create: `src/core/vector.ts`, `src/core/svg.ts`
 - Test: `src/core/svg.test.ts`
 
 **Interfaces:**
+
 - Produces (`vector.ts`): types `Anchor`, `Shape`, `Layer`, `MapDocument` (see Global Constraints); `export const corner = (x: number, y: number): Anchor`; `export const newId = (): string`; `export const emptyDocument = (): MapDocument` (one visible, unlocked layer named "Layer 1").
 - Produces (`svg.ts`): `export function serializeSvg(doc: MapDocument): string`; `export function parseSvg(text: string): MapDocument` (never throws; returns `emptyDocument()` when nothing valid is found).
 
@@ -57,10 +59,12 @@
 ### Task 2: Bézier geometry and hit testing
 
 **Files:**
+
 - Create: `src/core/bezier.ts`
 - Test: `src/core/bezier.test.ts`
 
 **Interfaces:**
+
 - Consumes: `Shape`, `Anchor` (Task 1).
 - Produces:
   - `export type Bounds = { minX: number; minY: number; maxX: number; maxY: number }`
@@ -83,10 +87,12 @@
 ### Task 3: Simplification, spatial grid and view camera
 
 **Files:**
+
 - Create: `src/core/simplify.ts`, `src/core/spatial.ts`, `src/core/viewCamera.ts`
 - Test: `src/core/simplify.test.ts`, `src/core/spatial.test.ts`, `src/core/viewCamera.test.ts`
 
 **Interfaces:**
+
 - Consumes: `Bounds`, `flatten` (Task 2).
 - Produces:
   - `simplify.ts`: `export function simplifyPolyline(points: Float64Array, tolerance: number): Float64Array` (Douglas-Peucker, keeps first and last point); `export function lodLevel(zoom: number): number | null` (`null` when `zoom >= 1`, meaning draw exact curves; otherwise `ceil(log2(1 / zoom))` clamped to 0..24); `export function lodTolerance(level: number): number` (`0.5 * 2 ** level` world units); `export function lodPolyline(shape: Shape, level: number): Float64Array` (flatten at `lodTolerance(level) / 2` then simplify at `lodTolerance(level)`).
@@ -104,10 +110,12 @@
 ### Task 4: Editing operations, history, pen and picking
 
 **Files:**
+
 - Create: `src/core/ops.ts`, `src/core/history.ts`, `src/core/pen.ts`, `src/core/pick.ts`
 - Test: `src/core/ops.test.ts`, `src/core/history.test.ts`, `src/core/pen.test.ts`, `src/core/pick.test.ts`
 
 **Interfaces:**
+
 - Consumes: Task 1 types, `hitShape` (Task 2).
 - Produces (`ops.ts`, all pure, return a new `MapDocument` or `Shape`):
   - `addShape(doc, layerId: string, shape: Shape): MapDocument`; `removeShape(doc, shapeId: string): MapDocument`; `updateShape(doc, shapeId: string, change: (shape: Shape) => Shape): MapDocument`; `findShape(doc, shapeId: string): { layer: Layer; shape: Shape } | null`
@@ -129,10 +137,12 @@
 ### Task 5: Tracing, curve fitting and "generate island"
 
 **Files:**
+
 - Create: `src/core/trace.ts`, `src/core/fit.ts`, `src/core/generate.ts`
 - Test: `src/core/trace.test.ts`, `src/core/fit.test.ts`, `src/core/generate.test.ts`
 
 **Interfaces:**
+
 - Consumes: `generateChunk`, `Preset`, `SEA_LEVEL` (existing `terrain.ts`); `Anchor`, `Shape`, `newId` (Task 1); `flatten` (Task 2).
 - Produces:
   - `trace.ts`: `export type Point = { x: number; y: number }`; `export function traceContours(heights: Uint8Array, size: number, level: number): Point[][]` (marching squares with linear interpolation; cells outside the grid count as below `level`, so every ring is closed; each ring is returned without a repeated last point; coordinates in cell units).
@@ -150,9 +160,11 @@
 ### Task 6: Map file storage and RPC
 
 **Files:**
+
 - Modify: `src/bun/files.ts`, `src/bun/files.test.ts`, `src/bun/service.ts`, `src/bun/service.test.ts`, `src/shared/api.ts`, `src/bun/index.ts`
 
 **Interfaces:**
+
 - Produces in `World`: `readMapSvg(): Promise<string | null>` (`null` when the file does not exist); `writeMapSvg(text: string): Promise<void>` (creates `maps/` on first write; temp file then rename).
 - Produces in `Api`: `readMapSvg(params: {}): Promise<string | null>`; `writeMapSvg(params: { svg: string }): Promise<void>`.
 
@@ -166,10 +178,12 @@
 ### Task 7: Canvas renderer with pan, zoom and autosave
 
 **Files:**
+
 - Create: `src/mainview/sceneRenderer.ts`, `src/mainview/MapCanvas.svelte`, `src/mainview/debounce.ts`, `src/mainview/debounce.test.ts`
 - Modify: `src/mainview/App.svelte` (render `MapCanvas` instead of `MapView`)
 
 **Interfaces:**
+
 - Consumes: `parseSvg`, `serializeSvg` (Task 1); `shapeBounds`, `flatten` (Task 2); `lodLevel`, `lodPolyline`, `createGridIndex`, camera functions (Task 3); `createHistory` (Task 4); `api.readMapSvg`, `api.writeMapSvg` (Task 6).
 - Produces:
   - `debounce.ts`: `export function createDebouncedSaver(save: () => Promise<void>, delayMs: number): { schedule(): void; flush(): Promise<void> }` (same behaviour as the one in `strokes.ts`, which is deleted in Task 10).
@@ -183,10 +197,12 @@
 ### Task 8: Tools (select, direct select, pen) and shortcuts
 
 **Files:**
+
 - Create: `src/mainview/overlayRenderer.ts`, `src/mainview/Toolbar.svelte`
 - Modify: `src/mainview/MapCanvas.svelte`
 
 **Interfaces:**
+
 - Consumes: `pickShape`, `pickAnchorPart`, `moveShape`, `moveAnchorPart`, `deleteAnchor`, `addShape`, `removeShape`, `updateShape` (Task 4); `penPress`, `penDrag`, `penFinish` (Task 4); `createHistory` (Task 4); grid index (Task 3).
 - Produces: `overlayRenderer.ts` `export function drawOverlay(ctx: CanvasRenderingContext2D, state: { camera: Camera; viewport: Viewport; ratio: number; selected: Shape[]; showAnchors: boolean; pen: PenState; cursor: Point | null }): void` (selection outline, anchors as squares, handles as lines with circles, the pen path preview including the next segment to the cursor); tool ids `"select" | "direct" | "pen" | "hand"` with shortcuts `V`, `A`, `P`, `H`; `Delete` removes selection or the selected anchor; `Cmd/Ctrl+Z`, `Cmd/Ctrl+Shift+Z` undo and redo; `Escape` cancels the pen path or clears selection; `Enter` finishes an open pen path.
 
@@ -197,10 +213,12 @@
 ### Task 9: Properties bar, layers panel and generate dialog
 
 **Files:**
+
 - Create: `src/mainview/PropertiesBar.svelte`, `src/mainview/LayersPanel.svelte`, `src/mainview/GenerateDialog.svelte`, `src/mainview/generate.worker.ts`, `src/mainview/generateWorker.ts`
 - Modify: `src/mainview/MapCanvas.svelte`
 
 **Interfaces:**
+
 - Consumes: `generateIsland` (Task 5); layer ops (Task 4).
 - Produces: `generateWorker.ts` `export function generateInWorker(params: { preset: Preset; seed: number; size: number; origin: Point }): Promise<Shape[]>` (worker posts the shapes back; same request-id pattern as the existing `terrainWorker.ts`).
 
@@ -211,6 +229,7 @@
 ### Task 10: Performance check, cleanup of the heightmap view and docs
 
 **Files:**
+
 - Create: `scripts/make-test-map.ts`
 - Modify: `package.json` (script `"test-map": "bun scripts/make-test-map.ts"`, version `1.7.0`), `electrobun.config.ts` (version), `README.md`, `TODO.md`, `docs/map-performance.md`
 - Delete: `src/mainview/MapView.svelte`, `MapPanel.svelte`, `chunkCache.ts` (+test), `chunkRender.ts` (+test), `chunkTools.ts` (+test), `mapLoader.ts` (+test), `strokes.ts` (+test), `terrain.worker.ts`, `terrainWorker.ts`, `src/core/brush.ts` (+test), `src/core/chunk.ts` (+test), `src/core/camera.ts` (+test), `scripts/make-test-world.ts`; chunk methods and types in `src/bun/files.ts`, `service.ts`, `api.ts`, `index.ts` and their tests. Keep `src/core/terrain.ts`.

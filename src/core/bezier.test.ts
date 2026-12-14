@@ -28,7 +28,8 @@ const cubicAt = (a: Anchor, b: Anchor, t: number) => {
   const u = 1 - t;
   const p = [a.x, a.x + a.outX, b.x + b.inX, b.x];
   const q = [a.y, a.y + a.outY, b.y + b.inY, b.y];
-  const mix = (v: number[]) => u * u * u * v[0]! + 3 * u * u * t * v[1]! + 3 * u * t * t * v[2]! + t * t * t * v[3]!;
+  const mix = (v: number[]) =>
+    u * u * u * v[0]! + 3 * u * u * t * v[1]! + 3 * u * t * t * v[2]! + t * t * t * v[3]!;
   return { x: mix(p), y: mix(q) };
 };
 
@@ -38,7 +39,12 @@ describe("shapeBounds", () => {
   });
 
   test("a single anchor has point bounds and no anchors has zero bounds", () => {
-    expect(shapeBounds(shape([corner(3, 4)], false))).toEqual({ minX: 3, minY: 4, maxX: 3, maxY: 4 });
+    expect(shapeBounds(shape([corner(3, 4)], false))).toEqual({
+      minX: 3,
+      minY: 4,
+      maxX: 3,
+      maxY: 4,
+    });
     expect(shapeBounds(shape([], false))).toEqual({ minX: 0, minY: 0, maxX: 0, maxY: 0 });
   });
 });
@@ -57,7 +63,17 @@ describe("flatten", () => {
       const target = cubicAt(a, b, i / 1000);
       let nearest = Infinity;
       for (let k = 0; k + 3 < points.length; k += 2) {
-        nearest = Math.min(nearest, distanceToSegment(target.x, target.y, points[k]!, points[k + 1]!, points[k + 2]!, points[k + 3]!));
+        nearest = Math.min(
+          nearest,
+          distanceToSegment(
+            target.x,
+            target.y,
+            points[k]!,
+            points[k + 1]!,
+            points[k + 2]!,
+            points[k + 3]!,
+          ),
+        );
       }
       expect(nearest).toBeLessThanOrEqual(tolerance);
     }

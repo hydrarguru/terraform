@@ -33,11 +33,11 @@ Maps, timeline view, graph view, sync, collaboration, plugins, Rust or Go code.
 
 ## Approaches considered
 
-| | Approach | Trade-off |
-|---|---|---|
-| A | Browser-only, data in browser storage | Least work; data can be lost with site data; rejected |
-| B | Browser UI plus local Node server writing Markdown | Small, durable files; needs terminal to run |
-| C | Desktop app writing Markdown files | Same files as B, double-click launch, more packaging work |
+|     | Approach                                           | Trade-off                                                 |
+| --- | -------------------------------------------------- | --------------------------------------------------------- |
+| A   | Browser-only, data in browser storage              | Least work; data can be lost with site data; rejected     |
+| B   | Browser UI plus local Node server writing Markdown | Small, durable files; needs terminal to run               |
+| C   | Desktop app writing Markdown files                 | Same files as B, double-click launch, more packaging work |
 
 Chosen: **C**, with Electrobun in place of Electron (author's decision).
 

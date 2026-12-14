@@ -12,7 +12,10 @@ type WorkerResponse = { id: number; shapes?: Shape[]; error?: string };
 
 let worker: Worker | null = null;
 let nextId = 0;
-const pending = new Map<number, { resolve: (shapes: Shape[]) => void; reject: (error: Error) => void }>();
+const pending = new Map<
+  number,
+  { resolve: (shapes: Shape[]) => void; reject: (error: Error) => void }
+>();
 
 function getWorker() {
   if (worker) return worker;

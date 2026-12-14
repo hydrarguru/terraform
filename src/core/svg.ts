@@ -1,4 +1,12 @@
-import { type Anchor, type Layer, type MapDocument, type Shape, corner, emptyDocument, newId } from "./vector";
+import {
+  type Anchor,
+  type Layer,
+  type MapDocument,
+  type Shape,
+  corner,
+  emptyDocument,
+  newId,
+} from "./vector";
 
 const DEFAULT_STROKE_WIDTH = 1;
 const TOKEN = /[MLCZ]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g;
@@ -10,17 +18,11 @@ const round = (value: number) => Math.round(value * 1000) / 1000 || 0;
 const escapeText = (text: string) =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-const unescapeText = (text: string) => text.replace(/&(?:amp|lt|gt|quot);/g, (entity) => ENTITIES[entity]!);
+const unescapeText = (text: string) =>
+  text.replace(/&(?:amp|lt|gt|quot);/g, (entity) => ENTITIES[entity]!);
 
 function segment(from: Anchor, to: Anchor): string {
-  const values = [
-    from.x + from.outX,
-    from.y + from.outY,
-    to.x + to.inX,
-    to.y + to.inY,
-    to.x,
-    to.y,
-  ];
+  const values = [from.x + from.outX, from.y + from.outY, to.x + to.inX, to.y + to.inY, to.x, to.y];
   return `C ${values.map(round).join(" ")}`;
 }
 
@@ -41,7 +43,10 @@ function serializeShape(shape: Shape): string {
 
 function serializeLayer(layer: Layer): string {
   const attributes = `data-layer-id="${escapeText(layer.id)}" data-name="${escapeText(layer.name)}" data-visible="${layer.visible}" data-locked="${layer.locked}"`;
-  return `<g ${attributes}>${layer.shapes.filter((s) => s.anchors.length >= 2).map(serializeShape).join("")}</g>`;
+  return `<g ${attributes}>${layer.shapes
+    .filter((s) => s.anchors.length >= 2)
+    .map(serializeShape)
+    .join("")}</g>`;
 }
 
 export const serializeSvg = (doc: MapDocument): string =>
@@ -102,7 +107,8 @@ function parseShape(attributes: Record<string, string>): Shape | null {
   const path = parsePath(attributes.d ?? "");
   if (!path) return null;
   const width = Number(attributes["stroke-width"]);
-  const paint = (value: string | undefined) => (value === undefined || value === "none" ? null : value);
+  const paint = (value: string | undefined) =>
+    value === undefined || value === "none" ? null : value;
   return {
     id: attributes["data-id"] || newId(),
     ...path,

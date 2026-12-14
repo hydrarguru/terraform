@@ -2,11 +2,18 @@ import { type Layer, type MapDocument, type Shape, newId } from "./vector";
 
 export type AnchorPart = "anchor" | "in" | "out";
 
-const mapLayer = (doc: MapDocument, layerId: string, change: (layer: Layer) => Layer): MapDocument => ({
+const mapLayer = (
+  doc: MapDocument,
+  layerId: string,
+  change: (layer: Layer) => Layer,
+): MapDocument => ({
   layers: doc.layers.map((layer) => (layer.id === layerId ? change(layer) : layer)),
 });
 
-export function findShape(doc: MapDocument, shapeId: string): { layer: Layer; shape: Shape } | null {
+export function findShape(
+  doc: MapDocument,
+  shapeId: string,
+): { layer: Layer; shape: Shape } | null {
   for (const layer of doc.layers) {
     const shape = layer.shapes.find((candidate) => candidate.id === shapeId);
     if (shape) return { layer, shape };
@@ -26,7 +33,11 @@ export function removeShape(doc: MapDocument, shapeId: string): MapDocument {
   }));
 }
 
-export function updateShape(doc: MapDocument, shapeId: string, change: (shape: Shape) => Shape): MapDocument {
+export function updateShape(
+  doc: MapDocument,
+  shapeId: string,
+  change: (shape: Shape) => Shape,
+): MapDocument {
   const found = findShape(doc, shapeId);
   if (!found) return doc;
   return mapLayer(doc, found.layer.id, (layer) => ({
@@ -40,14 +51,22 @@ export const moveShape = (shape: Shape, dx: number, dy: number): Shape => ({
   anchors: shape.anchors.map((anchor) => ({ ...anchor, x: anchor.x + dx, y: anchor.y + dy })),
 });
 
-export function moveAnchorPart(shape: Shape, index: number, part: AnchorPart, x: number, y: number): Shape {
+export function moveAnchorPart(
+  shape: Shape,
+  index: number,
+  part: AnchorPart,
+  x: number,
+  y: number,
+): Shape {
   const anchors = shape.anchors.map((anchor, i) => {
     if (i !== index) return anchor;
     if (part === "anchor") return { ...anchor, x, y };
     const offsetX = x - anchor.x;
     const offsetY = y - anchor.y;
     const wasSymmetric =
-      anchor.inX === -anchor.outX && anchor.inY === -anchor.outY && (anchor.outX !== 0 || anchor.outY !== 0);
+      anchor.inX === -anchor.outX &&
+      anchor.inY === -anchor.outY &&
+      (anchor.outX !== 0 || anchor.outY !== 0);
     if (part === "out") {
       return wasSymmetric
         ? { ...anchor, outX: offsetX, outY: offsetY, inX: -offsetX, inY: -offsetY }

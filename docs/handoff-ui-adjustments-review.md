@@ -5,26 +5,26 @@ Input spec: `docs/handoff-ui-adjustments.md` (committed alongside this file).
 
 ## Status
 
-| Check | Command | Result |
-| --- | --- | --- |
-| Tests | `bun test` | 129 pass, 0 fail (baseline before work: 104) |
-| Lint | `npx oxlint --deny-warnings --format=agent` | exit 0 |
-| Types | `./node_modules/.bin/tsc --noEmit` | exit 0 (covers `.ts` only) |
-| Build | `./node_modules/.bin/vite build` | passes, Svelte components compile |
+| Check | Command                                     | Result                                       |
+| ----- | ------------------------------------------- | -------------------------------------------- |
+| Tests | `bun test`                                  | 129 pass, 0 fail (baseline before work: 104) |
+| Lint  | `npx oxlint --deny-warnings --format=agent` | exit 0                                       |
+| Types | `./node_modules/.bin/tsc --noEmit`          | exit 0 (covers `.ts` only)                   |
+| Build | `./node_modules/.bin/vite build`            | passes, Svelte components compile            |
 
 Environment note: the default npm cache dir is not writable here, so oxlint/oxfmt ran as
 `npm_config_cache=/tmp/npmcache npx --yes oxlint …`. No repo config for either tool exists.
 
 ## Commits
 
-| Commit | Task | Files |
-| --- | --- | --- |
-| `0d88b79` | 1, collapsible sidebar | `App.svelte`, `app.css`, `sidebar.ts`, `sidebar.test.ts` |
-| `0e37fc4` | 2, locked type | `service.ts`, `service.test.ts`, `EntryEditor.svelte`, `NewEntryDialog.svelte` |
-| `8b2facb` | 3, single pane | `EntryEditor.svelte`, `app.css` |
-| `312ef25` | 4, link suggestions | `wikilinks.ts`, `wikilinks.test.ts`, `LinkSuggestions.svelte`, `EntryEditor.svelte`, `app.css`, `package.json`, `README.md` |
-| `2f303dc` | follow-up | caret tracking in `EntryEditor.svelte` |
-| `750c283` | follow-up | import order in `EntryEditor.svelte` |
+| Commit    | Task                   | Files                                                                                                                       |
+| --------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `0d88b79` | 1, collapsible sidebar | `App.svelte`, `app.css`, `sidebar.ts`, `sidebar.test.ts`                                                                    |
+| `0e37fc4` | 2, locked type         | `service.ts`, `service.test.ts`, `EntryEditor.svelte`, `NewEntryDialog.svelte`                                              |
+| `8b2facb` | 3, single pane         | `EntryEditor.svelte`, `app.css`                                                                                             |
+| `312ef25` | 4, link suggestions    | `wikilinks.ts`, `wikilinks.test.ts`, `LinkSuggestions.svelte`, `EntryEditor.svelte`, `app.css`, `package.json`, `README.md` |
+| `2f303dc` | follow-up              | caret tracking in `EntryEditor.svelte`                                                                                      |
+| `750c283` | follow-up              | import order in `EntryEditor.svelte`                                                                                        |
 
 Task 2's `App.svelte` wiring (`onCreateRequested`, dialog prefill) landed in the task 1 commit
 because `App.svelte` also carries the sidebar change. One commit per task was kept otherwise.

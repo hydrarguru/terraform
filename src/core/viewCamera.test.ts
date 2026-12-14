@@ -1,5 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { MAX_ZOOM, MIN_ZOOM, panBy, screenToWorld, viewBounds, worldToScreen, zoomAt } from "./viewCamera";
+import {
+  MAX_ZOOM,
+  MIN_ZOOM,
+  panBy,
+  screenToWorld,
+  viewBounds,
+  worldToScreen,
+  zoomAt,
+} from "./viewCamera";
 
 const camera = { x: 100, y: -50, zoom: 2 };
 

@@ -1,4 +1,5 @@
 # TODO
+
 - Link map locations to entries
 - Map labels and text
 - Boolean operations on shapes

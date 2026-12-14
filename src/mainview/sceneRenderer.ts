@@ -86,7 +86,13 @@ export function createSceneRenderer() {
 
     query: (bounds: Bounds) => index.query(bounds),
 
-    draw(ctx: CanvasRenderingContext2D, camera: Camera, viewport: Viewport, ratio: number, background: string) {
+    draw(
+      ctx: CanvasRenderingContext2D,
+      camera: Camera,
+      viewport: Viewport,
+      ratio: number,
+      background: string,
+    ) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.fillStyle = background;
       ctx.fillRect(0, 0, viewport.width * ratio, viewport.height * ratio);
@@ -95,12 +101,20 @@ export function createSceneRenderer() {
         .map((id) => placements.get(id)!)
         .filter((placement) => placement.layerVisible)
         .sort((a, b) => a.order - b.order);
-      ctx.setTransform(camera.zoom * ratio, 0, 0, camera.zoom * ratio, -camera.x * camera.zoom * ratio, -camera.y * camera.zoom * ratio);
+      ctx.setTransform(
+        camera.zoom * ratio,
+        0,
+        0,
+        camera.zoom * ratio,
+        -camera.x * camera.zoom * ratio,
+        -camera.y * camera.zoom * ratio,
+      );
       ctx.lineJoin = "round";
       ctx.lineCap = "round";
       const level = lodLevel(camera.zoom);
       for (const { shape, bounds } of visible) {
-        const onScreen = Math.max(bounds.maxX - bounds.minX, bounds.maxY - bounds.minY) * camera.zoom;
+        const onScreen =
+          Math.max(bounds.maxX - bounds.minX, bounds.maxY - bounds.minY) * camera.zoom;
         if (onScreen < MIN_SCREEN_PIXELS) continue;
         const path = pathFor(shape, level);
         if (shape.fill !== null) {

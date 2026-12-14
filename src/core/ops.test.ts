@@ -74,8 +74,14 @@ describe("moveAnchorPart", () => {
   test("moving a handle mirrors the other only when it was symmetric", () => {
     const moved = moveAnchorPart(symmetric(), 0, "out", 0, 4);
     expect(moved.anchors[0]).toMatchObject({ outX: 0, outY: 4, inX: -0, inY: -4 });
-    const asymmetric = { ...symmetric(), anchors: [{ x: 0, y: 0, inX: -1, inY: 0, outX: 2, outY: 0 }, corner(10, 0)] };
-    expect(moveAnchorPart(asymmetric, 0, "out", 0, 4).anchors[0]).toMatchObject({ inX: -1, inY: 0 });
+    const asymmetric = {
+      ...symmetric(),
+      anchors: [{ x: 0, y: 0, inX: -1, inY: 0, outX: 2, outY: 0 }, corner(10, 0)],
+    };
+    expect(moveAnchorPart(asymmetric, 0, "out", 0, 4).anchors[0]).toMatchObject({
+      inX: -1,
+      inY: 0,
+    });
   });
 
   test("dragging a handle out of a corner does not create a mirrored handle", () => {
@@ -100,7 +106,12 @@ describe("deleteAnchor", () => {
 describe("layer ops", () => {
   test("addLayer appends a visible unlocked layer", () => {
     const next = addLayer(doc(), "Rivers");
-    expect(next.layers.at(-1)).toMatchObject({ name: "Rivers", visible: true, locked: false, shapes: [] });
+    expect(next.layers.at(-1)).toMatchObject({
+      name: "Rivers",
+      visible: true,
+      locked: false,
+      shapes: [],
+    });
   });
 
   test("renameLayer and setLayerFlag change one layer", () => {

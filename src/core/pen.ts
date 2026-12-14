@@ -11,7 +11,11 @@ export function penPress(
 ): { state: PenState; closed?: Anchor[] } {
   const anchors = state?.anchors ?? [];
   const first = anchors[0];
-  if (first && anchors.length >= MIN_ANCHORS_TO_CLOSE && Math.hypot(point.x - first.x, point.y - first.y) <= closeRadius) {
+  if (
+    first &&
+    anchors.length >= MIN_ANCHORS_TO_CLOSE &&
+    Math.hypot(point.x - first.x, point.y - first.y) <= closeRadius
+  ) {
     return { state: null, closed: anchors };
   }
   return { state: { anchors: [...anchors, corner(point.x, point.y)] } };

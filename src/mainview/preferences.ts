@@ -12,14 +12,20 @@ const THEME_KEY = "terra.theme";
 const ENTRY_MODE_KEY = "terra.entry.mode";
 const ZOOM_KEY = "terra.zoom";
 
-const readChoice = <T extends string>(storage: KeyValueStorage, key: string, choices: readonly T[]): T => {
+const readChoice = <T extends string>(
+  storage: KeyValueStorage,
+  key: string,
+  choices: readonly T[],
+): T => {
   const stored = storage.getItem(key);
   return choices.find((choice) => choice === stored) ?? choices[0];
 };
 
-export const readTheme = (storage: KeyValueStorage): Theme => readChoice(storage, THEME_KEY, THEMES);
+export const readTheme = (storage: KeyValueStorage): Theme =>
+  readChoice(storage, THEME_KEY, THEMES);
 
-export const saveTheme = (storage: KeyValueStorage, theme: Theme): void => storage.setItem(THEME_KEY, theme);
+export const saveTheme = (storage: KeyValueStorage, theme: Theme): void =>
+  storage.setItem(THEME_KEY, theme);
 
 export const resolveTheme = (theme: Theme, systemPrefersDark: boolean): "light" | "dark" =>
   theme === "system" ? (systemPrefersDark ? "dark" : "light") : theme;

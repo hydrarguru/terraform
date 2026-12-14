@@ -1,25 +1,25 @@
 {
-	"name": "terraform",
-	"version": "1.7.0",
-	"type": "module",
-	"scripts": {
-		"test": "bun test",
-		"lint": "oxlint --deny-warnings --format=agent",
-		"test-map": "bun scripts/make-test-map.ts"
-	},
-	"description": "Electrobun app with Svelte and Vite HMR",
-	"devDependencies": {
-		"@sveltejs/vite-plugin-svelte": "^6.2.4",
-		"@types/bun": "latest",
-		"concurrently": "^9.2.5",
-		"svelte": "^5.57.2",
-		"typescript": "~5.9.3",
-		"vite": "^7.3.7"
-	},
-	"dependencies": {
-		"@fontsource-variable/epilogue": "^5.3.1",
-		"@lucide/svelte": "^1.90.0",
-		"marked": "^18.4.1",
-		"yaml": "^2.9.1"
-	}
+  "name": "terraform",
+  "version": "1.7.0",
+  "description": "Electrobun app with Svelte and Vite HMR",
+  "type": "module",
+  "scripts": {
+    "test": "bun test",
+    "lint": "oxlint --deny-warnings --format=agent",
+    "test-map": "bun scripts/make-test-map.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/epilogue": "^5.3.1",
+    "@lucide/svelte": "^1.90.0",
+    "marked": "^18.4.1",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^6.2.4",
+    "@types/bun": "latest",
+    "concurrently": "^9.2.5",
+    "svelte": "^5.57.2",
+    "typescript": "~5.9.3",
+    "vite": "^7.3.7"
+  }
 }

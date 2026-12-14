@@ -17,7 +17,14 @@ export function generateIsland(params: {
   fitErrorCells?: number;
   origin: Point;
 }): Shape[] {
-  const { preset, seed, size = 128, cellSize = 4, fitErrorCells = DEFAULT_FIT_ERROR_CELLS, origin } = params;
+  const {
+    preset,
+    seed,
+    size = 128,
+    cellSize = 4,
+    fitErrorCells = DEFAULT_FIT_ERROR_CELLS,
+    origin,
+  } = params;
   const heights = generateChunk({ x: 0, y: 0, seed, preset, chunkSize: size });
   const centre = (size - 1) / 2;
   const rings = traceContours(heights, size, SEA_LEVEL).filter(
@@ -26,7 +33,10 @@ export function generateIsland(params: {
   const toShape = (ring: Point[], fill: string): Shape => ({
     id: newId(),
     anchors: fitClosedCurve(
-      ring.map((p) => ({ x: origin.x + (p.x - centre) * cellSize, y: origin.y + (p.y - centre) * cellSize })),
+      ring.map((p) => ({
+        x: origin.x + (p.x - centre) * cellSize,
+        y: origin.y + (p.y - centre) * cellSize,
+      })),
       fitErrorCells * cellSize,
     ),
     closed: true,

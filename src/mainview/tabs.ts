@@ -34,7 +34,11 @@ const parse = (raw: string | null): { tabs?: unknown; selected?: unknown } => {
   }
 };
 
-export function readOpenTabs(storage: KeyValueStorage, world: string, existing: string[]): OpenTabs {
+export function readOpenTabs(
+  storage: KeyValueStorage,
+  world: string,
+  existing: string[],
+): OpenTabs {
   const saved = parse(storage.getItem(keyFor(world)));
   const tabs = Array.isArray(saved.tabs) ? saved.tabs.filter((tab) => existing.includes(tab)) : [];
   const selected = tabs.find((tab) => tab === saved.selected) ?? tabs[0] ?? null;

@@ -48,13 +48,27 @@ function chordParameters(points: Point[], first: number, last: number): number[]
   return parameters.map((u, i) => (total === 0 ? i / (parameters.length - 1) : u / total));
 }
 
-function generateBezier(points: Point[], first: number, last: number, u: number[], t1: Point, t2: Point): Curve {
+function generateBezier(
+  points: Point[],
+  first: number,
+  last: number,
+  u: number[],
+  t1: Point,
+  t2: Point,
+): Curve {
   const p0 = points[first]!;
   const p3 = points[last]!;
-  let c00 = 0, c01 = 0, c11 = 0, x0 = 0, x1 = 0;
+  let c00 = 0,
+    c01 = 0,
+    c11 = 0,
+    x0 = 0,
+    x1 = 0;
   u.forEach((t, i) => {
     const s = 1 - t;
-    const b0 = s * s * s, b1 = 3 * t * s * s, b2 = 3 * t * t * s, b3 = t * t * t;
+    const b0 = s * s * s,
+      b1 = 3 * t * s * s,
+      b2 = 3 * t * t * s,
+      b3 = t * t * t;
     const a1 = scale(t1, b1);
     const a2 = scale(t2, b2);
     c00 += dot(a1, a1);
@@ -98,7 +112,15 @@ function worstError(curve: Curve, points: Point[], first: number, last: number, 
   return { worst, split };
 }
 
-function fitCubic(points: Point[], first: number, last: number, t1: Point, t2: Point, maxError: number, out: Curve[]) {
+function fitCubic(
+  points: Point[],
+  first: number,
+  last: number,
+  t1: Point,
+  t2: Point,
+  maxError: number,
+  out: Curve[],
+) {
   const p0 = points[first]!;
   const p3 = points[last]!;
   if (last - first === 1) {
@@ -123,7 +145,8 @@ function fitCubic(points: Point[], first: number, last: number, t1: Point, t2: P
   fitCubic(points, split, last, scale(center, -1), t2, maxError, out);
 }
 
-const isFiniteCurve = (curve: Curve) => curve.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y));
+const isFiniteCurve = (curve: Curve) =>
+  curve.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y));
 
 export function fitClosedCurve(ring: Point[], maxError: number): Anchor[] {
   const corners = () => ring.map((p) => corner(p.x, p.y));

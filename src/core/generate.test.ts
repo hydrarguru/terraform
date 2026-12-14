@@ -5,7 +5,8 @@ import { generateIsland } from "./generate";
 const LAND = "#6a9a55";
 const WATER = "#2c62a8";
 const origin = { x: 1000, y: 2000 };
-const strip = (shapes: ReturnType<typeof generateIsland>) => shapes.map(({ id: _id, ...rest }) => rest);
+const strip = (shapes: ReturnType<typeof generateIsland>) =>
+  shapes.map(({ id: _id, ...rest }) => rest);
 
 describe("generateIsland", () => {
   test("island preset returns at least one land shape", () => {
@@ -40,7 +41,8 @@ describe("generateIsland", () => {
   test("every anchor coordinate is finite", () => {
     for (const preset of ["island", "archipelago", "continent", "lake"] as const) {
       for (const shape of generateIsland({ preset, seed: 5, origin })) {
-        for (const anchor of shape.anchors) expect(Object.values(anchor).every(Number.isFinite)).toBe(true);
+        for (const anchor of shape.anchors)
+          expect(Object.values(anchor).every(Number.isFinite)).toBe(true);
       }
     }
   });

@@ -11,7 +11,12 @@ const smooth = (x: number, y: number, dx: number, dy: number): Anchor => ({
   outY: dy,
 });
 
-const shape = (id: string, anchors: Anchor[], closed: boolean, extra: Partial<Shape> = {}): Shape => ({
+const shape = (
+  id: string,
+  anchors: Anchor[],
+  closed: boolean,
+  extra: Partial<Shape> = {},
+): Shape => ({
   id,
   anchors,
   closed,
@@ -29,7 +34,11 @@ const sample = (): MapDocument => ({
       visible: true,
       locked: false,
       shapes: [
-        shape("s1", [smooth(0, 0, 5.456, 1.25), smooth(10.123, 4, 2, -3), smooth(3, 9, -1, 2)], true),
+        shape(
+          "s1",
+          [smooth(0, 0, 5.456, 1.25), smooth(10.123, 4, 2, -3), smooth(3, 9, -1, 2)],
+          true,
+        ),
         shape("s2", [corner(1, 1), corner(5, 5.5)], false, { fill: null }),
       ],
     },
@@ -77,7 +86,9 @@ describe("parseSvg robustness", () => {
   });
 
   test("skips coordinates that are not finite", () => {
-    const doc = parseSvg(group(`<path data-id="x" d="M 0 0 L 1e999 4"/><path data-id="y" d="M 0 0 L 3 4"/>`));
+    const doc = parseSvg(
+      group(`<path data-id="x" d="M 0 0 L 1e999 4"/><path data-id="y" d="M 0 0 L 3 4"/>`),
+    );
     expect(doc.layers[0]!.shapes.map((s) => s.id)).toEqual(["y"]);
   });
 

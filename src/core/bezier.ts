@@ -37,18 +37,26 @@ function pushCubic(curve: Cubic, tolerance: number, out: number[]) {
     const [c, depth] = stack.pop()!;
     const [x0, y0, x1, y1, x2, y2, x3, y3] = c;
     const flat =
-      Math.max(distanceFromChord(x1, y1, x0, y0, x3, y3), distanceFromChord(x2, y2, x0, y0, x3, y3)) <=
-      tolerance;
+      Math.max(
+        distanceFromChord(x1, y1, x0, y0, x3, y3),
+        distanceFromChord(x2, y2, x0, y0, x3, y3),
+      ) <= tolerance;
     if (flat || depth >= MAX_SUBDIVISION_DEPTH) {
       out.push(x3, y3);
       continue;
     }
-    const x01 = (x0 + x1) / 2, y01 = (y0 + y1) / 2;
-    const x12 = (x1 + x2) / 2, y12 = (y1 + y2) / 2;
-    const x23 = (x2 + x3) / 2, y23 = (y2 + y3) / 2;
-    const xa = (x01 + x12) / 2, ya = (y01 + y12) / 2;
-    const xb = (x12 + x23) / 2, yb = (y12 + y23) / 2;
-    const xm = (xa + xb) / 2, ym = (ya + yb) / 2;
+    const x01 = (x0 + x1) / 2,
+      y01 = (y0 + y1) / 2;
+    const x12 = (x1 + x2) / 2,
+      y12 = (y1 + y2) / 2;
+    const x23 = (x2 + x3) / 2,
+      y23 = (y2 + y3) / 2;
+    const xa = (x01 + x12) / 2,
+      ya = (y01 + y12) / 2;
+    const xb = (x12 + x23) / 2,
+      yb = (y12 + y23) / 2;
+    const xm = (xa + xb) / 2,
+      ym = (ya + yb) / 2;
     stack.push([[xm, ym, xb, yb, x23, y23, x3, y3], depth + 1]);
     stack.push([[x0, y0, x01, y01, xa, ya, xm, ym], depth + 1]);
   }
@@ -83,16 +91,32 @@ function distanceToSegment(px: number, py: number, ax: number, ay: number, bx: n
   const dx = bx - ax;
   const dy = by - ay;
   const lengthSquared = dx * dx + dy * dy;
-  const t = lengthSquared === 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lengthSquared));
+  const t =
+    lengthSquared === 0
+      ? 0
+      : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lengthSquared));
   return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
 }
 
-function nearPolyline(points: Float64Array, closed: boolean, x: number, y: number, distance: number) {
+function nearPolyline(
+  points: Float64Array,
+  closed: boolean,
+  x: number,
+  y: number,
+  distance: number,
+) {
   const count = points.length / 2;
   const segments = closed ? count : count - 1;
   for (let i = 0; i < segments; i++) {
     const next = (i + 1) % count;
-    const d = distanceToSegment(x, y, points[i * 2]!, points[i * 2 + 1]!, points[next * 2]!, points[next * 2 + 1]!);
+    const d = distanceToSegment(
+      x,
+      y,
+      points[i * 2]!,
+      points[i * 2 + 1]!,
+      points[next * 2]!,
+      points[next * 2 + 1]!,
+    );
     if (d <= distance) return true;
   }
   return false;
@@ -102,8 +126,10 @@ function insidePolygon(points: Float64Array, x: number, y: number) {
   const count = points.length / 2;
   let inside = false;
   for (let i = 0, j = count - 1; i < count; j = i++) {
-    const xi = points[i * 2]!, yi = points[i * 2 + 1]!;
-    const xj = points[j * 2]!, yj = points[j * 2 + 1]!;
+    const xi = points[i * 2]!,
+      yi = points[i * 2 + 1]!;
+    const xj = points[j * 2]!,
+      yj = points[j * 2 + 1]!;
     if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
   }
   return inside;

@@ -39,11 +39,13 @@
 ### Task 1: Scaffold project and tooling
 
 **Files:**
+
 - Create: project root files from the Electrobun starter (`package.json`, `electrobun.config.ts`, `src/`), `.gitignore`
 - Create: `src/core/`, `src/main/`, `src/ui/` directories
 - Test: `src/core/smoke.test.ts` (deleted at end of task)
 
 **Interfaces:**
+
 - Produces: layout `src/core` (pure logic), `src/main` (Bun process, disk, RPC), `src/ui` (webview); scripts `dev`, `test`, `lint`.
 
 - [ ] **Step 1:** `git init`; create the project from Electrobun's starter in the repo root (check Electrobun's current docs for the init command and starter layout; adapt the starter's folders to the three above).
@@ -55,10 +57,12 @@
 ### Task 2: Entry parsing and serialization
 
 **Files:**
+
 - Create: `src/core/entry.ts`
 - Test: `src/core/entry.test.ts`
 
 **Interfaces:**
+
 - Produces:
   - `type EntryType = "place" | "character" | "faction" | "event" | "idea"`
   - `type Entry = { name: string; type: EntryType; tags: string[]; body: string; extra: Record<string, unknown> }`
@@ -83,10 +87,12 @@
 ### Task 3: World file module
 
 **Files:**
+
 - Create: `src/main/files.ts`
 - Test: `src/main/files.test.ts` (uses a temp directory per test)
 
 **Interfaces:**
+
 - Consumes: `Entry`, `parseEntry`, `serializeEntry` from Task 2.
 - Produces:
   - `openWorld(root: string): Promise<World>` (creates `entries/` and `images/` if missing)
@@ -107,10 +113,12 @@
 ### Task 4: Index, backlinks, tags, search, rename
 
 **Files:**
+
 - Create: `src/core/index.ts`
 - Test: `src/core/index.test.ts`
 
 **Interfaces:**
+
 - Consumes: `Entry`, `extractLinks` from Task 2.
 - Produces:
   - `buildIndex(entries: Entry[]): WorldIndex`
@@ -131,11 +139,13 @@
 ### Task 5: Main-process service and RPC bridge
 
 **Files:**
+
 - Create: `src/main/service.ts`, `src/main/rpc.ts`, `src/shared/api.ts`
 - Modify: the starter's main entry to open a window, pick a folder, and register the RPC handlers
 - Test: `src/main/service.test.ts`
 
 **Interfaces:**
+
 - Consumes: `World` (Task 3), `buildIndex`, `planRename` (Task 4).
 - Produces: `Api` type in `src/shared/api.ts` with: `pickWorld(): Promise<string | null>`, `list(): Promise<EntrySummary[]>` (`{ name, type, tags }`), `read(name): Promise<Entry>`, `save(entry: Entry): Promise<void>`, `create(name: string, type: EntryType): Promise<Entry>`, `rename(oldName: string, newName: string): Promise<{ ok: true } | { error: string }>`, `remove(name): Promise<void>`, `backlinks(name): Promise<string[]>`, `unresolved(): Promise<{ from: string; target: string }[]>`, `tags(): Promise<{ tag: string; count: number }[]>`, `search(query, filter?): Promise<string[]>`, `addImage(fileName: string, data: Uint8Array): Promise<string>`. The last opened folder is remembered in the app's config.
 
@@ -148,10 +158,12 @@
 ### Task 6: Entry list, search and filters
 
 **Files:**
+
 - Create: `src/ui/App.svelte`, `src/ui/EntryList.svelte`, `src/ui/api.ts` (typed client for `Api`)
 - Test: `src/ui/EntryList.test.ts`
 
 **Interfaces:**
+
 - Consumes: `Api` (Task 5).
 - Produces: `EntryList` props `{ entries: EntrySummary[]; selected: string | null; onSelect(name: string): void }`; app state `{ query: string; type?: EntryType; tag?: string }` driving `Api.search`.
 
@@ -164,10 +176,12 @@
 ### Task 7: Editor, preview, new entry and prompts
 
 **Files:**
+
 - Create: `src/ui/EntryEditor.svelte`, `src/ui/Preview.svelte`, `src/ui/prompts.ts`, `src/ui/NewEntryDialog.svelte`
 - Test: `src/ui/prompts.test.ts`, `src/ui/EntryEditor.test.ts`
 
 **Interfaces:**
+
 - Consumes: `Api`, `Entry`, `ENTRY_TYPES`.
 - Produces: `promptsFor(type: EntryType): string[]` (3 to 5 questions per type; e.g. place: "Who lives here?", "What is its history?", "What does it smell like?"); `renderMarkdown(body: string, resolve: (target: string) => ResolveResult): string` (HTML with `[[links]]` as links, unresolved ones marked).
 
@@ -180,11 +194,13 @@
 ### Task 8: Links, backlinks panel, rename and delete
 
 **Files:**
+
 - Create: `src/ui/Backlinks.svelte`
 - Modify: `src/ui/Preview.svelte`, `src/ui/EntryEditor.svelte`
 - Test: `src/ui/Backlinks.test.ts`
 
 **Interfaces:**
+
 - Consumes: `Api.backlinks`, `Api.unresolved`, `Api.rename`, `Api.create`, `Api.remove`.
 
 - [ ] **Step 1: Write failing tests:** the panel lists backlinks and clicking one navigates; clicking an unresolved link calls `Api.create(target, "idea")` then opens it; rename with an `error` shows the message and leaves the name unchanged; delete asks for confirmation before calling `Api.remove`.
@@ -196,11 +212,13 @@
 ### Task 9: Images
 
 **Files:**
+
 - Create: `src/ui/images.ts`
 - Modify: `src/ui/EntryEditor.svelte`, `src/ui/Preview.svelte`
 - Test: `src/ui/images.test.ts`
 
 **Interfaces:**
+
 - Consumes: `Api.addImage`.
 - Produces: `insertImageMarkdown(body: string, caret: number, storedName: string, alt: string): { body: string; caret: number }`; the preview rewrites `../images/<file>` to a URL the webview can load (check Electrobun's docs for serving local files, for example a custom protocol or reading bytes via RPC into a blob URL).
 
@@ -213,6 +231,7 @@
 ### Task 10: Finish
 
 **Files:**
+
 - Create: `README.md`
 - Modify: whatever lint reports
 

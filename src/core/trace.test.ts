@@ -6,18 +6,32 @@ const grid = (size: number, fill: (x: number, y: number) => number) =>
 
 describe("traceContours", () => {
   test("a single above-level cell traces one closed positive ring around it", () => {
-    const rings = traceContours(grid(3, (x, y) => (x === 1 && y === 1 ? 200 : 0)), 3, 128);
+    const rings = traceContours(
+      grid(3, (x, y) => (x === 1 && y === 1 ? 200 : 0)),
+      3,
+      128,
+    );
     expect(rings.length).toBe(1);
     expect(ringArea(rings[0]!)).toBeGreaterThan(0);
     for (const point of rings[0]!) expect(Math.hypot(point.x - 1, point.y - 1)).toBeLessThan(1);
   });
 
   test("an all-below grid returns no rings", () => {
-    expect(traceContours(grid(4, () => 10), 4, 128)).toEqual([]);
+    expect(
+      traceContours(
+        grid(4, () => 10),
+        4,
+        128,
+      ),
+    ).toEqual([]);
   });
 
   test("an all-above grid returns one ring along the grid border", () => {
-    const rings = traceContours(grid(4, () => 200), 4, 128);
+    const rings = traceContours(
+      grid(4, () => 200),
+      4,
+      128,
+    );
     expect(rings.length).toBe(1);
     for (const { x, y } of rings[0]!) {
       expect(x).toBeGreaterThanOrEqual(-1);
@@ -28,7 +42,11 @@ describe("traceContours", () => {
   });
 
   test("land around a hole yields a positive and a negative ring", () => {
-    const rings = traceContours(grid(5, (x, y) => (x === 2 && y === 2 ? 0 : 200)), 5, 128);
+    const rings = traceContours(
+      grid(5, (x, y) => (x === 2 && y === 2 ? 0 : 200)),
+      5,
+      128,
+    );
     expect(rings.length).toBe(2);
     const areas = rings.map(ringArea).sort((a, b) => a - b);
     expect(areas[0]!).toBeLessThan(0);
@@ -36,7 +54,11 @@ describe("traceContours", () => {
   });
 
   test("rings have no repeated last point and at least 3 points", () => {
-    const rings = traceContours(grid(5, (x, y) => (x >= 1 && x <= 3 && y >= 1 && y <= 3 ? 200 : 0)), 5, 128);
+    const rings = traceContours(
+      grid(5, (x, y) => (x >= 1 && x <= 3 && y >= 1 && y <= 3 ? 200 : 0)),
+      5,
+      128,
+    );
     for (const ring of rings) {
       expect(ring.length).toBeGreaterThanOrEqual(3);
       const first = ring[0]!;
@@ -46,7 +68,11 @@ describe("traceContours", () => {
   });
 
   test("a checkerboard saddle still produces closed rings", () => {
-    const rings = traceContours(grid(4, (x, y) => ((x + y) % 2 === 0 ? 200 : 0)), 4, 128);
+    const rings = traceContours(
+      grid(4, (x, y) => ((x + y) % 2 === 0 ? 200 : 0)),
+      4,
+      128,
+    );
     expect(rings.length).toBeGreaterThan(0);
     for (const ring of rings) expect(ring.length).toBeGreaterThanOrEqual(3);
   });

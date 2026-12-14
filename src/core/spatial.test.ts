@@ -1,7 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { createGridIndex } from "./spatial";
 
-const box = (minX: number, minY: number, maxX: number, maxY: number) => ({ minX, minY, maxX, maxY });
+const box = (minX: number, minY: number, maxX: number, maxY: number) => ({
+  minX,
+  minY,
+  maxX,
+  maxY,
+});
 
 describe("createGridIndex", () => {
   test("query returns only shapes whose bounds overlap", () => {

@@ -18,8 +18,12 @@ function distanceToPolygon(points: Float64Array, x: number, y: number) {
   let best = Infinity;
   for (let i = 0; i < count; i++) {
     const j = (i + 1) % count;
-    const ax = points[i * 2]!, ay = points[i * 2 + 1]!, bx = points[j * 2]!, by = points[j * 2 + 1]!;
-    const dx = bx - ax, dy = by - ay;
+    const ax = points[i * 2]!,
+      ay = points[i * 2 + 1]!,
+      bx = points[j * 2]!,
+      by = points[j * 2 + 1]!;
+    const dx = bx - ax,
+      dy = by - ay;
     const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
     best = Math.min(best, Math.hypot(x - (ax + t * dx), y - (ay + t * dy)));
   }
@@ -53,12 +57,25 @@ describe("fitClosedCurve", () => {
   });
 
   test("fewer than 3 points returns corner anchors unchanged", () => {
-    expect(fitClosedCurve([{ x: 1, y: 2 }, { x: 3, y: 4 }], 0.5)).toEqual([corner(1, 2), corner(3, 4)]);
+    expect(
+      fitClosedCurve(
+        [
+          { x: 1, y: 2 },
+          { x: 3, y: 4 },
+        ],
+        0.5,
+      ),
+    ).toEqual([corner(1, 2), corner(3, 4)]);
     expect(fitClosedCurve([], 0.5)).toEqual([]);
   });
 
   test("all anchor values are finite for repeated points", () => {
-    const repeated = [{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 5, y: 0 }, { x: 5, y: 5 }];
+    const repeated = [
+      { x: 0, y: 0 },
+      { x: 0, y: 0 },
+      { x: 5, y: 0 },
+      { x: 5, y: 5 },
+    ];
     for (const a of fitClosedCurve(repeated, 0.5)) {
       expect(Object.values(a).every(Number.isFinite)).toBe(true);
     }

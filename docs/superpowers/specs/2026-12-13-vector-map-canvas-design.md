@@ -41,6 +41,7 @@ Replace the heightmap map view with an Illustrator-style vector canvas for sketc
 ## Design
 
 **Document model (`src/core/vector.ts`).**
+
 - `Anchor = { x, y, inX, inY, outX, outY }` where handle values are offsets from the anchor; zero offsets mean a corner.
 - `Shape = { id, anchors: Anchor[], closed, fill: string | null, stroke: string | null, strokeWidth }`.
 - `Layer = { id, name, visible, locked, shapes: Shape[] }`. `MapDocument = { layers: Layer[] }` (first layer is bottom).
@@ -48,12 +49,14 @@ Replace the heightmap map view with an Illustrator-style vector canvas for sketc
 **File.** `maps/map.svg`: one `<g data-layer-id data-name data-visible data-locked>` per layer, one `<path data-id d fill stroke stroke-width>` per shape, using absolute `M`, `C`, `L`, `Z`. Written atomically, debounced (1 s after the last edit, and on leaving the view). Known limit: the whole file is rewritten on each save; if saves exceed about 200 ms on large maps, split into one file per layer.
 
 **Rendering (`MapCanvas.svelte`).** Two stacked canvases: the scene (layers) and an overlay (selection, anchors, handles, pen preview).
+
 - Spatial index: uniform grid of shape bounding boxes (`src/core/spatial.ts`), queried by the viewport and by the pointer.
 - Per frame: query visible shapes, skip shapes smaller than 0.5 px on screen, draw each from a cached `Path2D`.
 - Level of detail: each shape keeps simplified anchor lists at tolerances of 1, 2, 4, 8 and 16 screen pixels (Douglas-Peucker, computed lazily and invalidated when the shape is edited); the level is chosen from the current zoom.
 - Redraw only when the camera, document or selection changes (dirty flag plus `requestAnimationFrame`).
 
 **Interaction.**
+
 - Select tool: click picks the topmost shape under the pointer (grid candidates, then `isPointInPath` / `isPointInStroke`); drag moves selected shapes.
 - Direct select: click an anchor or handle, drag to move; Delete removes the selected anchor.
 - Pen: click adds a corner anchor, click-drag adds a smooth anchor with symmetric handles, clicking the first anchor closes the path, Enter or double-click finishes an open path, Escape cancels.
