@@ -97,7 +97,7 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 - The write caret is tracked, so toggling preview does not reset it.
 - The stored type is kept when saving an entry whose read fails.
 
-[Unreleased]: https://github.com/hydrarguru/terra-editor/compare/v1.8.0...HEAD
-[1.8.0]: https://github.com/hydrarguru/terra-editor/compare/v1.5.0...v1.8.0
-[1.5.0]: https://github.com/hydrarguru/terra-editor/compare/v1.4.0...v1.5.0
-[1.4.0]: https://github.com/hydrarguru/terra-editor/compare/v1.2.0...v1.4.0
+[Unreleased]: https://github.com/hydrarguru/terraform/compare/v1.8.0...HEAD
+[1.8.0]: https://github.com/hydrarguru/terraform/compare/v1.5.0...v1.8.0
+[1.5.0]: https://github.com/hydrarguru/terraform/compare/v1.4.0...v1.5.0
+[1.4.0]: https://github.com/hydrarguru/terraform/compare/v1.2.0...v1.4.0
