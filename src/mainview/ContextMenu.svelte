@@ -7,11 +7,17 @@
     color?: string;
     run: () => void;
   };
+  export type MenuGroup = MenuItem[];
 </script>
 
 <script lang="ts">
-  let { x, y, items, onClose }: { x: number; y: number; items: MenuItem[]; onClose: () => void } =
-    $props();
+  let {
+    x,
+    y,
+    groups,
+    cursor,
+    onClose,
+  }: { x: number; y: number; groups: MenuGroup[]; cursor?: string; onClose: () => void } = $props();
 
   let menu: HTMLUListElement;
 
@@ -49,21 +55,24 @@
   onkeydowncapture={onKeydown}
 />
 
-<ul class="context-menu" role="menu" bind:this={menu} style:left="{x}px" style:top="{y}px">
-  {#each items as item, index (index)}
-    <li role="none">
-      <button
-        role="menuitem"
-        class:destructive={item.danger}
-        disabled={item.disabled}
-        onclick={() => choose(item)}
-      >
-        <span class="label">
-          {#if item.color}<i class="dot" style:background={item.color}></i>{/if}{item.label}
-        </span>
-        {#if item.hint}<kbd>{item.hint}</kbd>{/if}
-      </button>
-    </li>
+<ul class="context-menu" role="menu" bind:this={menu} style:left="{x}px" style:top="{y}px" style:cursor>
+  {#each groups as group, groupIndex (groupIndex)}
+    {#if groupIndex > 0}<li class="separator" role="separator"></li>{/if}
+    {#each group as item, index (index)}
+      <li role="none">
+        <button
+          role="menuitem"
+          class:destructive={item.danger}
+          disabled={item.disabled}
+          onclick={() => choose(item)}
+        >
+          <span class="label">
+            {#if item.color}<i class="dot" style:background={item.color}></i>{/if}{item.label}
+          </span>
+          {#if item.hint}<kbd>{item.hint}</kbd>{/if}
+        </button>
+      </li>
+    {/each}
   {/each}
 </ul>
 
@@ -81,7 +90,14 @@
     box-shadow: var(--shadow-card);
   }
 
+  .separator {
+    height: 0;
+    margin: var(--space-2xs) 0;
+    border-top: var(--rule-hair) solid var(--color-rule);
+  }
+
   button {
+    cursor: inherit;
     width: 100%;
     justify-content: space-between;
     min-height: 32px;

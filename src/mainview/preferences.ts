@@ -11,6 +11,10 @@ export type EntryMode = (typeof ENTRY_MODES)[number];
 export const CURSOR_MODES = ["custom", "native"] as const;
 export type CursorMode = (typeof CURSOR_MODES)[number];
 
+export const CURSOR_FILLS = ["outline", "filled"] as const;
+export type CursorFill = (typeof CURSOR_FILLS)[number];
+
+const CURSOR_FILL_KEY = "terra.cursor.fill";
 const CURSOR_KEY = "terra.cursor";
 const THEME_KEY = "terra.theme";
 const ENTRY_MODE_KEY = "terra.entry.mode";
@@ -39,6 +43,12 @@ export const readCursorMode = (storage: KeyValueStorage): CursorMode =>
 
 export const saveCursorMode = (storage: KeyValueStorage, mode: CursorMode): void =>
   storage.setItem(CURSOR_KEY, mode);
+
+export const readCursorFill = (storage: KeyValueStorage): CursorFill =>
+  readChoice(storage, CURSOR_FILL_KEY, CURSOR_FILLS);
+
+export const saveCursorFill = (storage: KeyValueStorage, fill: CursorFill): void =>
+  storage.setItem(CURSOR_FILL_KEY, fill);
 
 export const readEntryMode = (storage: KeyValueStorage): EntryMode =>
   readChoice(storage, ENTRY_MODE_KEY, ENTRY_MODES);

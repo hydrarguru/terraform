@@ -31,15 +31,15 @@
   import { type PenState, penDrag, penFinish, penPress, penUndo } from "../core/pen";
   import { nearestShapeCenter, pickAnchorPart, pickShape, selectableIds } from "../core/pick";
   import { parseSvg, serializeSvg } from "../core/svg";
-  import { type Camera, type Viewport, centerOn, panBy, screenToWorld, viewBounds, zoomAt } from "../core/viewCamera";
+  import { type Camera, type Viewport, MAX_ZOOM, centerOn, panBy, screenToWorld, viewBounds, zoomAt } from "../core/viewCamera";
   import type { Preset } from "../core/terrain";
   import { Dices, Merge, Trash2 } from "@lucide/svelte";
-  import ContextMenu, { type MenuItem } from "./ContextMenu.svelte";
+  import ContextMenu, { type MenuGroup, type MenuItem } from "./ContextMenu.svelte";
   import { api } from "./api";
   import { createDebouncedSaver } from "./debounce";
   import { drawOverlay } from "./overlayRenderer";
   import { createSceneRenderer } from "./sceneRenderer";
-  import { type CursorMode } from "./preferences";
+  import { type CursorFill, type CursorMode } from "./preferences";
   import { cursorStyle } from "./cursors";
   import GenerateDialog from "./GenerateDialog.svelte";
   import MergeLayerDialog, { NEW_LAYER } from "./MergeLayerDialog.svelte";
@@ -65,7 +65,13 @@
     sidebarOpen,
     onToggleSidebar,
     cursorMode,
-  }: { sidebarOpen: boolean; onToggleSidebar: () => void; cursorMode: CursorMode } = $props();
+    cursorFill,
+  }: {
+    sidebarOpen: boolean;
+    onToggleSidebar: () => void;
+    cursorMode: CursorMode;
+    cursorFill: CursorFill;
+  } = $props();
 
   const DEFAULT_NAME = "Map";
   const SAVE_DELAY_MS = 1000;
@@ -80,6 +86,8 @@
     s: "scale",
     h: "hand",
   };
+  const DEFAULT_TOOL: Tool = "hand";
+  const RECENTER_ZOOM = 1.25;
   const SNAP_RADIANS = Math.PI / 12;
   const MIN_SCALE = 0.01;
 
@@ -99,7 +107,7 @@
   let layersOpen = $state(true);
   let showLayerColors = $state(true);
   let dimOthers = $state(false);
-  let menu = $state<(Point & { onShape: boolean }) | null>(null);
+  let menu = $state<(Point & { groups: MenuGroup[] }) | null>(null);
   let actionError = $state<string | null>(null);
   let loading = $state(true);
   let saveError = $state<string | null>(null);
@@ -278,7 +286,7 @@
       invalidate(false);
     }
     menuWorld = worldPoint(event);
-    menu = { x: event.clientX, y: event.clientY, onShape: id !== null };
+    menu = { x: event.clientX, y: event.clientY, groups: menuGroups(id !== null) };
   }
 
   const moveTargets = $derived(
@@ -293,20 +301,32 @@
 
   const generateHere: MenuItem = { label: "Generate terrain…", run: () => (generating = menuWorld) };
 
-  const shapeMenuItems = $derived<MenuItem[]>([
-    generateHere,
-    { label: "Regenerate terrain", disabled: !canRegenerate, run: regenerateSelection },
-    { label: "Merge", hint: shortcut(["Mod", "J"]), disabled: !canMerge, run: mergeSelection },
-    ...moveTargets.map(({ layer, index }) => ({
-      label: `Move to ${layer.name}`,
-      color: layerColor(layer, index),
-      disabled: layer.locked,
-      run: () => moveSelectionToLayer(layer.id),
-    })),
-    { label: "Delete", hint: "Del", danger: true, run: deleteSelection },
-  ]);
-
-  const canvasMenuItems: MenuItem[] = [generateHere, { label: "Generate sea", run: addSea }];
+  function menuGroups(onShape: boolean): MenuGroup[] {
+    const edit: MenuGroup = [
+      { label: "Undo", hint: shortcut(["Mod", "Z"]), disabled: !history.canUndo && !pen, run: undo },
+      { label: "Redo", hint: shortcut(["Mod", "Shift", "Z"]), disabled: !history.canRedo || !!pen, run: redo },
+    ];
+    if (!onShape) return [edit, [generateHere, { label: "Generate sea", run: addSea }]];
+    return [
+      edit,
+      [
+        generateHere,
+        { label: "Regenerate terrain", disabled: !canRegenerate, run: regenerateSelection },
+        { label: "Merge", hint: shortcut(["Mod", "J"]), disabled: !canMerge, run: mergeSelection },
+      ],
+      ...(moveTargets.length > 0
+        ? [
+            moveTargets.map(({ layer, index }) => ({
+              label: `Move to ${layer.name}`,
+              color: layerColor(layer, index),
+              disabled: layer.locked,
+              run: () => moveSelectionToLayer(layer.id),
+            })),
+          ]
+        : []),
+      [{ label: "Delete", hint: "Del", danger: true, run: deleteSelection }],
+    ];
+  }
 
   const mergeSources = $derived([...lands, ...lakes]);
   const mergeSourceLayers = $derived(
@@ -642,7 +662,7 @@
     } else if (key === "l") {
       layersOpen = !layersOpen;
     } else if (TOOL_KEYS[key]) {
-      setTool(TOOL_KEYS[key]);
+      setTool(TOOL_KEYS[key] === tool ? DEFAULT_TOOL : TOOL_KEYS[key]);
     }
   }
 
@@ -654,7 +674,8 @@
 
   function recenter() {
     const target = nearestShapeCenter(doc, screenToWorld(camera, viewport.width / 2, viewport.height / 2));
-    camera = centerOn(camera, viewport, target ?? { x: 0, y: 0 });
+    const zoom = Math.min(MAX_ZOOM, camera.zoom * RECENTER_ZOOM);
+    camera = centerOn({ ...camera, zoom }, viewport, target ?? { x: 0, y: 0 });
     invalidate(true);
   }
 
@@ -744,7 +765,7 @@
   <canvas class="scene" bind:this={sceneCanvas}></canvas>
   <canvas
     class="overlay tool-{tool}"
-    style:cursor={cursorMode === "custom" ? cursorStyle(tool, activeColor) : undefined}
+    style:cursor={cursorMode === "custom" ? cursorStyle(tool, activeColor, cursorFill === "filled") : undefined}
     bind:this={overlayCanvas}
     onwheel={onWheel}
     oncontextmenu={openMenu}
@@ -789,7 +810,15 @@
   />
   {#if loading}<p class="hint map-loading">Loading map</p>{/if}
 </div>
-{#if menu}<ContextMenu x={menu.x} y={menu.y} items={menu.onShape ? shapeMenuItems : canvasMenuItems} onClose={() => (menu = null)} />{/if}
+{#if menu}
+  <ContextMenu
+    x={menu.x}
+    y={menu.y}
+    groups={menu.groups}
+    cursor={cursorMode === "custom" ? cursorStyle("select", activeColor, cursorFill === "filled") : undefined}
+    onClose={() => (menu = null)}
+  />
+{/if}
 {#if generating}<GenerateDialog onGenerate={generate} onClose={() => (generating = null)} />{/if}
 {#if mergeChoice}
   <MergeLayerDialog

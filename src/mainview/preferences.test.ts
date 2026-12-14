@@ -1,10 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import {
+  readCursorFill,
   readCursorMode,
   readEntryMode,
   readTheme,
   readZoom,
   resolveTheme,
+  saveCursorFill,
   saveCursorMode,
   saveEntryMode,
   saveTheme,
@@ -25,6 +27,15 @@ describe("cursor mode", () => {
     expect(readCursorMode(storage)).toBe("custom");
     saveCursorMode(storage, "native");
     expect(readCursorMode(storage)).toBe("native");
+  });
+});
+
+describe("cursor fill", () => {
+  test("defaults to outline and returns a saved choice", () => {
+    const storage = memory();
+    expect(readCursorFill(storage)).toBe("outline");
+    saveCursorFill(storage, "filled");
+    expect(readCursorFill(storage)).toBe("filled");
   });
 });
 

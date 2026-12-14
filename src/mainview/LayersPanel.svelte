@@ -268,7 +268,6 @@
   }
 
   .layer {
-    border-left: 3px solid var(--layer-color);
     border-radius: var(--radius-card);
   }
 
@@ -318,6 +317,10 @@
   .rename {
     flex: 1;
     min-width: 0;
+  }
+
+  .name:hover {
+    background: transparent;
   }
 
   .name {

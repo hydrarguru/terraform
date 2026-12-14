@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Minus, Plus } from "@lucide/svelte";
   import { ACCENTS } from "./accent";
-  import { readEntryMode, saveEntryMode, type CursorMode, type EntryMode, type Theme } from "./preferences";
+  import { readEntryMode, saveEntryMode, type CursorFill, type CursorMode, type EntryMode, type Theme } from "./preferences";
   import { shortcut } from "./shortcuts";
   import { nextZoom } from "./zoom";
 
@@ -10,6 +10,7 @@
     theme = $bindable(),
     zoomLevel = $bindable(),
     cursorMode = $bindable(),
+    cursorFill = $bindable(),
     worldPath,
     onChangeWorld,
     onClose,
@@ -18,6 +19,7 @@
     theme: Theme;
     zoomLevel: number;
     cursorMode: CursorMode;
+    cursorFill: CursorFill;
     worldPath: string | null;
     onChangeWorld: () => void;
     onClose: () => void;
@@ -28,6 +30,7 @@
 
   const THEME_LABELS: Record<Theme, string> = { system: "System", light: "Light", dark: "Dark" };
   const CURSOR_LABELS: Record<CursorMode, string> = { custom: "Custom", native: "Native" };
+  const FILL_LABELS: Record<CursorFill, string> = { outline: "Outline", filled: "Filled" };
   const MODE_LABELS: Record<EntryMode, string> = { preview: "Read", write: "Write" };
   const SHORTCUTS: [string, string[]][] = [
     ["Open settings", ["Mod", ","]],
@@ -116,6 +119,14 @@
         <div class="segmented" role="group" aria-labelledby="cursor-label">
           {#each Object.entries(CURSOR_LABELS) as [value, label] (value)}
             <button aria-pressed={cursorMode === value} onclick={() => (cursorMode = value as CursorMode)}>{label}</button>
+          {/each}
+        </div>
+      </div>
+      <div class="setting">
+        <span id="cursor-fill-label">Cursor style</span>
+        <div class="segmented" role="group" aria-labelledby="cursor-fill-label">
+          {#each Object.entries(FILL_LABELS) as [value, label] (value)}
+            <button aria-pressed={cursorFill === value} disabled={cursorMode === "native"} onclick={() => (cursorFill = value as CursorFill)}>{label}</button>
           {/each}
         </div>
       </div>

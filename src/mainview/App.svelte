@@ -19,10 +19,12 @@
   import { isSidebarOpen, setSidebarOpen } from "./sidebar";
   import { closeTab, cycleTab, openTab, readOpenTabs, renameTab, saveOpenTabs } from "./tabs";
   import {
+    readCursorFill,
     readCursorMode,
     readTheme,
     readZoom,
     resolveTheme,
+    saveCursorFill,
     saveCursorMode,
     saveTheme,
     saveZoom,
@@ -54,6 +56,7 @@
   let theme = $state(readTheme(localStorage));
   let zoomLevel = $state(readZoom(localStorage));
   let cursorMode = $state(readCursorMode(localStorage));
+  let cursorFill = $state(readCursorFill(localStorage));
   const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
   let systemPrefersDark = $state(systemDark.matches);
   systemDark.addEventListener("change", (event) => (systemPrefersDark = event.matches));
@@ -64,6 +67,7 @@
   });
 
   $effect(() => saveCursorMode(localStorage, cursorMode));
+  $effect(() => saveCursorFill(localStorage, cursorFill));
 
   $effect(() => {
     void api.setZoom({ level: zoomLevel });
@@ -262,7 +266,7 @@
     {/if}
     <section class="content">
       {#if mapOpen}
-        <MapCanvas {sidebarOpen} onToggleSidebar={toggleSidebar} {cursorMode} />
+        <MapCanvas {sidebarOpen} onToggleSidebar={toggleSidebar} {cursorMode} {cursorFill} />
       {:else}
       {#if tabs.length > 0}
         <div class="tabs" role="tablist" aria-label="Open entries">
@@ -337,6 +341,7 @@
     bind:theme
     bind:zoomLevel
     bind:cursorMode
+    bind:cursorFill
     {worldPath}
     onChangeWorld={chooseWorld}
     onClose={() => (settingsOpen = false)}
