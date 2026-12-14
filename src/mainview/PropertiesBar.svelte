@@ -3,7 +3,27 @@
 
   export type StylePatch = Partial<Pick<Shape, "fill" | "stroke" | "strokeWidth">>;
 
-  let { shape, onChange }: { shape: Shape; onChange: (patch: StylePatch) => void } = $props();
+  let {
+    shape,
+    onChange,
+    onRotate,
+    onScale,
+  }: {
+    shape: Shape;
+    onChange: (patch: StylePatch) => void;
+    onRotate: (degrees: number) => void;
+    onScale: (factor: number) => void;
+  } = $props();
+
+  const ROTATE_STEPS = [-90, -45, 45, 90];
+  const SCALE_STEPS = [0.5, 2];
+
+  function applyFree(event: Event, apply: (value: number) => void, neutral: number) {
+    const input = event.currentTarget as HTMLInputElement;
+    const value = Number(input.value);
+    input.value = String(neutral);
+    if (Number.isFinite(value) && value !== neutral) apply(value);
+  }
 
   const readColor = (event: Event) => (event.currentTarget as HTMLInputElement).value;
   const readNumber = (event: Event) => Math.max(0, Number((event.currentTarget as HTMLInputElement).value) || 0);
@@ -30,6 +50,36 @@
     Width
     <input type="number" min="0" step="0.5" value={shape.strokeWidth} onchange={(e) => onChange({ strokeWidth: readNumber(e) })} />
   </label>
+  <span class="divider" aria-hidden="true"></span>
+  <span class="transform" role="group" aria-label="Rotate">
+    Rotate
+    {#each ROTATE_STEPS as step (step)}
+      <button title="Rotate {step}°" onclick={() => onRotate(step)}>{step > 0 ? "+" : "−"}{Math.abs(step)}°</button>
+    {/each}
+    <input
+      type="number"
+      step="1"
+      value="0"
+      aria-label="Rotate by degrees"
+      title="Rotate by any angle in degrees (clockwise is positive)"
+      onchange={(e) => applyFree(e, onRotate, 0)}
+    />
+  </span>
+  <span class="transform" role="group" aria-label="Scale">
+    Scale
+    {#each SCALE_STEPS as step (step)}
+      <button title="Scale ×{step}" onclick={() => onScale(step)}>×{step}</button>
+    {/each}
+    <input
+      type="number"
+      min="0.01"
+      step="0.1"
+      value="1"
+      aria-label="Scale by factor"
+      title="Scale by any factor"
+      onchange={(e) => applyFree(e, onScale, 1)}
+    />
+  </span>
 </div>
 
 <style>
@@ -54,6 +104,21 @@
     display: flex;
     align-items: center;
     gap: var(--space-2xs);
+  }
+
+  .transform {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2xs);
+  }
+
+  .divider {
+    align-self: stretch;
+    border-left: var(--rule-hair) solid var(--color-rule);
+  }
+
+  .transform button {
+    padding: 2px 6px;
   }
 
   input[type="number"] {

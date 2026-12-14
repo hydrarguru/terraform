@@ -24,6 +24,7 @@
     renameLayer,
     reorderLayer,
     setLayerFlag,
+    transformShapes,
     updateShape,
   } from "../core/ops";
   import { type PenState, penDrag, penFinish, penPress, penUndo } from "../core/pen";
@@ -668,7 +669,14 @@
     ondblclick={() => tool === "pen" && finishPen()}
   ></canvas>
   <Toolbar {tool} onChange={setTool} />
-  {#if firstSelected}<PropertiesBar shape={firstSelected} onChange={restyle} />{/if}
+  {#if firstSelected}
+    <PropertiesBar
+      shape={firstSelected}
+      onChange={restyle}
+      onRotate={(degrees) => commit(transformShapes(doc, selectedIds, { angle: (degrees * Math.PI) / 180 }))}
+      onScale={(factor) => commit(transformShapes(doc, selectedIds, { scale: factor }))}
+    />
+  {/if}
   <LayersPanel
     open={layersOpen}
     onToggleOpen={() => (layersOpen = !layersOpen)}

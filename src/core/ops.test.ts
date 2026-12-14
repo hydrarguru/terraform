@@ -15,6 +15,7 @@ import {
   setLayerColor,
   reorderLayer,
   setLayerFlag,
+  transformShapes,
   updateShape,
 } from "./ops";
 import { type Shape, corner } from "./vector";
@@ -220,5 +221,46 @@ describe("moveShapesToLayer", () => {
     const result = moveShapesToLayer(d, ["a"], "L2");
     expect(result.layers[0]!.shapes.map((s) => s.id)).toEqual(["b"]);
     expect(result.layers[1]!.shapes.map((s) => s.id)).toEqual(["c", "a"]);
+  });
+});
+
+describe("transformShapes", () => {
+  const point = (d: MapDocument, id: string, i: number) => {
+    const { x, y } = findShape(d, id)!.shape.anchors[i]!;
+    return [Math.round(x * 1e6) / 1e6, Math.round(y * 1e6) / 1e6];
+  };
+
+  test("rotates 90 degrees around the selection centre", () => {
+    const rotated = transformShapes(doc(), ["a"], { angle: Math.PI / 2 });
+    expect(point(rotated, "a", 0)).toEqual([10, 0]);
+    expect(point(rotated, "a", 1)).toEqual([10, 10]);
+  });
+
+  test("scales around the selection centre and scales handles", () => {
+    const original = doc();
+    const curved = updateShape(original, "a", (s) => ({
+      ...s,
+      anchors: s.anchors.map((a) => ({ ...a, outX: 2 })),
+    }));
+    const scaled = transformShapes(curved, ["a"], { scale: 2 });
+    expect(point(scaled, "a", 0)).toEqual([-6, -5]);
+    expect(findShape(scaled, "a")!.shape.anchors[0]!.outX).toBe(4);
+  });
+
+  test("ignores a non-positive scale and unknown ids", () => {
+    const original = doc();
+    expect(transformShapes(original, ["a"], { scale: 0 })).toBe(original);
+    expect(transformShapes(original, ["nope"], { angle: 1 })).toBe(original);
+  });
+
+  test("rotation drops the terrain spec, scaling resizes it", () => {
+    const terrain = { preset: "island" as const, seed: 1, size: 10, origin: { x: 0, y: 0 } };
+    const base = updateShape(doc(), "a", (s) => ({ ...s, terrain }));
+    expect(
+      findShape(transformShapes(base, ["a"], { angle: 1 }), "a")!.shape.terrain,
+    ).toBeUndefined();
+    const scaled = findShape(transformShapes(base, ["a"], { scale: 2 }), "a")!.shape.terrain!;
+    expect(scaled.size).toBe(20);
+    expect(scaled.origin).toEqual({ x: -5, y: -5 });
   });
 });

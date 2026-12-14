@@ -1,3 +1,4 @@
+import { shapeBounds } from "./bezier";
 import {
   LAYER_COLORS,
   type Layer,
@@ -67,6 +68,66 @@ export const moveShape = (shape: Shape, dx: number, dy: number): Shape => ({
       origin: { x: shape.terrain.origin.x + dx, y: shape.terrain.origin.y + dy },
     },
   }),
+});
+
+type Point = { x: number; y: number };
+type Turn = (x: number, y: number) => Point;
+
+function transformAnchors(anchors: Shape["anchors"], pivot: Point, turn: Turn) {
+  return anchors.map((anchor) => {
+    const at = turn(anchor.x - pivot.x, anchor.y - pivot.y);
+    const handleIn = turn(anchor.inX, anchor.inY);
+    const handleOut = turn(anchor.outX, anchor.outY);
+    return {
+      x: pivot.x + at.x,
+      y: pivot.y + at.y,
+      inX: handleIn.x,
+      inY: handleIn.y,
+      outX: handleOut.x,
+      outY: handleOut.y,
+    };
+  });
+}
+
+export function transformShapes(
+  doc: MapDocument,
+  ids: string[],
+  { angle = 0, scale = 1 }: { angle?: number; scale?: number },
+): MapDocument {
+  const shapes = ids.flatMap((id) => findShape(doc, id)?.shape ?? []);
+  if (shapes.length === 0 || !(scale > 0)) return doc;
+  const bounds = shapes.map(shapeBounds);
+  const pivot = {
+    x: (Math.min(...bounds.map((b) => b.minX)) + Math.max(...bounds.map((b) => b.maxX))) / 2,
+    y: (Math.min(...bounds.map((b) => b.minY)) + Math.max(...bounds.map((b) => b.maxY))) / 2,
+  };
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const turn: Turn = (x, y) => ({ x: (x * cos - y * sin) * scale, y: (x * sin + y * cos) * scale });
+  return ids.reduce(
+    (next, id) =>
+      updateShape(next, id, ({ terrain, holes, ...shape }) => {
+        return {
+          ...shape,
+          anchors: transformAnchors(shape.anchors, pivot, turn),
+          ...(holes && { holes: holes.map((hole) => transformAnchors(hole, pivot, turn)) }),
+          ...(terrain &&
+            angle === 0 && {
+              terrain: {
+                ...terrain,
+                size: terrain.size * scale,
+                origin: scalePoint(terrain.origin, pivot, scale),
+              },
+            }),
+        };
+      }),
+    doc,
+  );
+}
+
+const scalePoint = (point: Point, pivot: Point, scale: number): Point => ({
+  x: pivot.x + (point.x - pivot.x) * scale,
+  y: pivot.y + (point.y - pivot.y) * scale,
 });
 
 export function expandToGroups(doc: MapDocument, ids: string[]): string[] {
