@@ -12,6 +12,8 @@ export const PRESETS = [
 export type Preset = (typeof PRESETS)[number];
 
 const OCTAVES = 4;
+export const DEFAULT_ROUGHNESS = 0.5;
+export const DEFAULT_WARP = 0;
 
 function hash(x: number, y: number, seed: number): number {
   let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(seed, 2147483647);
@@ -19,27 +21,53 @@ function hash(x: number, y: number, seed: number): number {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
 }
 
-const smooth = (t: number) => t * t * (3 - 2 * t);
+const smooth = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
 
-function valueNoise(x: number, y: number, seed: number): number {
+const GRADIENTS = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+  [Math.SQRT1_2, Math.SQRT1_2],
+  [-Math.SQRT1_2, Math.SQRT1_2],
+  [Math.SQRT1_2, -Math.SQRT1_2],
+  [-Math.SQRT1_2, -Math.SQRT1_2],
+] as const;
+
+function corner(ix: number, iy: number, x: number, y: number, seed: number): number {
+  const [gx, gy] = GRADIENTS[Math.floor(hash(ix, iy, seed) * GRADIENTS.length) % GRADIENTS.length]!;
+  return gx * (x - ix) + gy * (y - iy);
+}
+
+function gradientNoise(x: number, y: number, seed: number): number {
   const x0 = Math.floor(x);
   const y0 = Math.floor(y);
   const tx = smooth(x - x0);
   const ty = smooth(y - y0);
-  const top = hash(x0, y0, seed) * (1 - tx) + hash(x0 + 1, y0, seed) * tx;
-  const bottom = hash(x0, y0 + 1, seed) * (1 - tx) + hash(x0 + 1, y0 + 1, seed) * tx;
-  return top * (1 - ty) + bottom * ty;
+  const top = corner(x0, y0, x, y, seed) * (1 - tx) + corner(x0 + 1, y0, x, y, seed) * tx;
+  const bottom =
+    corner(x0, y0 + 1, x, y, seed) * (1 - tx) + corner(x0 + 1, y0 + 1, x, y, seed) * tx;
+  return Math.max(0, Math.min(1, 0.5 + (top * (1 - ty) + bottom * ty) * 1.5));
 }
 
-function fractalNoise(x: number, y: number, seed: number, scale: number): number {
+function fractalNoise(
+  x: number,
+  y: number,
+  seed: number,
+  scale: number,
+  roughness: number,
+  warp: number,
+): number {
+  const warpedX = x + (gradientNoise(x / scale, y / scale, seed + 7919) - 0.5) * 2 * warp * scale;
+  const warpedY = y + (gradientNoise(x / scale, y / scale, seed + 6007) - 0.5) * 2 * warp * scale;
   let sum = 0;
   let amplitudeSum = 0;
   let amplitude = 1;
   let frequency = 1 / scale;
   for (let octave = 0; octave < OCTAVES; octave++) {
-    sum += amplitude * valueNoise(x * frequency, y * frequency, seed + octave * 101);
+    sum += amplitude * gradientNoise(warpedX * frequency, warpedY * frequency, seed + octave * 101);
     amplitudeSum += amplitude;
-    amplitude /= 2;
+    amplitude *= roughness;
     frequency *= 2;
   }
   return sum / amplitudeSum;
@@ -70,14 +98,31 @@ export function generateChunk(params: {
   seed: number;
   preset: Preset;
   chunkSize?: number;
+  roughness?: number;
+  warp?: number;
 }): Uint8Array {
-  const { x, y, seed, preset, chunkSize = CHUNK_SIZE } = params;
+  const {
+    x,
+    y,
+    seed,
+    preset,
+    chunkSize = CHUNK_SIZE,
+    roughness = DEFAULT_ROUGHNESS,
+    warp = DEFAULT_WARP,
+  } = params;
   const { scale, shape } = SHAPES[preset];
   const heights = new Uint8Array(chunkSize * chunkSize);
   const half = chunkSize / 2;
   for (let cy = 0; cy < chunkSize; cy++) {
     for (let cx = 0; cx < chunkSize; cx++) {
-      const noise = fractalNoise(x * chunkSize + cx, y * chunkSize + cy, seed, scale);
+      const noise = fractalNoise(
+        x * chunkSize + cx,
+        y * chunkSize + cy,
+        seed,
+        scale,
+        roughness,
+        warp,
+      );
       const dx = (cx - (chunkSize - 1) / 2) / half;
       const dy = (cy - (chunkSize - 1) / 2) / half;
       const value = shape(noise, Math.hypot(dx, dy), dx, dy);

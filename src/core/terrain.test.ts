@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { CHUNK_SIZE, PRESETS, SEA_LEVEL, generateChunk } from "./terrain";
+import {
+  CHUNK_SIZE,
+  DEFAULT_ROUGHNESS,
+  DEFAULT_WARP,
+  PRESETS,
+  SEA_LEVEL,
+  generateChunk,
+} from "./terrain";
 
 const chunk = (preset: (typeof PRESETS)[number], seed = 1, x = 0, y = 0) =>
   generateChunk({ x, y, seed, preset });
@@ -63,5 +70,23 @@ describe("generateChunk", () => {
     const heights = chunk("archipelago");
     expect(heights.some((v) => v > SEA_LEVEL)).toBe(true);
     expect(heights.some((v) => v < SEA_LEVEL)).toBe(true);
+  });
+});
+
+describe("generateChunk style", () => {
+  const styled = (roughness?: number, warp?: number) =>
+    generateChunk({ x: 0, y: 0, seed: 4, preset: "continent", roughness, warp });
+  const differs = (a: Uint8Array, b: Uint8Array) => a.some((value, i) => value !== b[i]);
+
+  test("higher roughness changes heights", () => {
+    expect(differs(styled(0.3), styled(0.7))).toBe(true);
+  });
+
+  test("warp changes heights", () => {
+    expect(differs(styled(undefined, 0), styled(undefined, 0.6))).toBe(true);
+  });
+
+  test("omitted style equals the defaults", () => {
+    expect(styled()).toEqual(styled(DEFAULT_ROUGHNESS, DEFAULT_WARP));
   });
 });

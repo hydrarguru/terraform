@@ -6,6 +6,8 @@ export type GenerateParams = {
   seed: number;
   size: number;
   origin: { x: number; y: number };
+  roughness?: number;
+  warp?: number;
 };
 export type WorkerRequest = GenerateParams & { id: number };
 type WorkerResponse = { id: number; shapes?: Shape[]; error?: string };
@@ -34,13 +36,15 @@ export function generateInWorker(params: GenerateParams): Promise<Shape[]> {
   const id = nextId++;
   return new Promise((resolve, reject) => {
     pending.set(id, { resolve, reject });
-    const { preset, seed, size, origin } = params;
+    const { preset, seed, size, origin, roughness, warp } = params;
     getWorker().postMessage({
       id,
       preset,
       seed,
       size,
       origin: { x: origin.x, y: origin.y },
+      roughness,
+      warp,
     } satisfies WorkerRequest);
   });
 }

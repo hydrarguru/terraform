@@ -14,6 +14,8 @@ export type TerrainSpec = {
   seed: number;
   size: number;
   origin: { x: number; y: number };
+  roughness?: number;
+  warp?: number;
 };
 
 export type Shape = {

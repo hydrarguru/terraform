@@ -240,7 +240,13 @@
     selectedIds = [sea.id];
   }
 
-  async function generate(params: { preset: Preset; seed: number; size: number }) {
+  async function generate(params: {
+    preset: Preset;
+    seed: number;
+    size: number;
+    roughness: number;
+    warp: number;
+  }) {
     const layer = activeLayer();
     if (!layer || layer.locked) throw new Error("Select an unlocked layer first.");
     const origin = generating ?? screenToWorld(camera, viewport.width / 2, viewport.height / 2);
@@ -265,8 +271,15 @@
         const members = doc.layers.flatMap((layer) =>
           layer.shapes.filter((shape) => shape.group === group).map((shape) => ({ layer, shape })),
         );
-        const { preset, size, origin } = members[0]!.shape.terrain!;
-        const fresh = await generateInWorker({ preset, size, origin, seed: rollSeed() });
+        const { preset, size, origin, roughness, warp } = members[0]!.shape.terrain!;
+        const fresh = await generateInWorker({
+          preset,
+          size,
+          origin,
+          roughness,
+          warp,
+          seed: rollSeed(),
+        });
         const withoutOld = members.reduce((next, { shape }) => removeShape(next, shape.id), doc);
         commit(fresh.reduce((next, shape) => addShape(next, members[0]!.layer.id, shape), withoutOld));
         created.push(...fresh.map((shape) => shape.id));

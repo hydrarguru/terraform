@@ -36,7 +36,7 @@ function contourData(anchors: Anchor[], closed: boolean): string {
   return parts.join(" ");
 }
 
-const pathData = (shape: Shape): string =>
+export const pathData = (shape: Shape): string =>
   [
     contourData(shape.anchors, shape.closed),
     ...(shape.holes ?? []).map((hole) => contourData(hole, true)),

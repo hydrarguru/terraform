@@ -20,6 +20,8 @@ export function generateIsland(params: {
   cellSize?: number;
   fitErrorCells?: number;
   origin: Point;
+  roughness?: number;
+  warp?: number;
 }): Shape[] {
   const {
     preset,
@@ -28,11 +30,20 @@ export function generateIsland(params: {
     cellSize = CELL_SIZE,
     fitErrorCells = DEFAULT_FIT_ERROR_CELLS,
     origin,
+    roughness,
+    warp,
   } = params;
   const group = newId();
   const isLake = preset === "lake";
-  const terrain: TerrainSpec = { preset, seed, size, origin };
-  const heights = generateChunk({ x: 0, y: 0, seed, preset, chunkSize: size });
+  const terrain: TerrainSpec = {
+    preset,
+    seed,
+    size,
+    origin,
+    ...(roughness !== undefined && { roughness }),
+    ...(warp !== undefined && { warp }),
+  };
+  const heights = generateChunk({ x: 0, y: 0, seed, preset, chunkSize: size, roughness, warp });
   const centre = (size - 1) / 2;
   const rings = traceContours(heights, size, SEA_LEVEL).filter(
     (ring) => Math.abs(ringArea(ring)) >= MIN_RING_AREA_CELLS,
