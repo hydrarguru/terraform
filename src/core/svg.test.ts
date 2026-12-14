@@ -103,3 +103,83 @@ describe("parseSvg robustness", () => {
     expect(only!.anchors).toEqual([corner(0, 0), corner(4, 0), corner(4, 4)]);
   });
 });
+
+describe("terrain metadata", () => {
+  test("survives a round trip and invalid metadata is dropped", () => {
+    const terrain = {
+      preset: "bay" as const,
+      seed: 3,
+      size: 64,
+      origin: { x: 1.5, y: -2 },
+    };
+    const doc: MapDocument = {
+      layers: [
+        {
+          id: "l",
+          name: "L",
+          visible: true,
+          locked: false,
+          shapes: [
+            shape("a", [corner(0, 0), corner(5, 0), corner(5, 5)], true, { group: "g1", terrain }),
+          ],
+        },
+      ],
+    };
+    const svg = serializeSvg(doc);
+    const parsed = parseSvg(svg).layers[0]!.shapes[0]!;
+    expect(parsed.terrain).toEqual(terrain);
+    expect(parsed.group).toBe("g1");
+    const broken = svg.replace("&quot;bay&quot;", "&quot;nope&quot;");
+    expect(parseSvg(broken).layers[0]!.shapes[0]!.terrain).toBeUndefined();
+  });
+});
+
+describe("map name", () => {
+  test("survives a round trip", () => {
+    expect(parseSvg(serializeSvg({ ...emptyDocument(), name: 'Aldermere & "co"' })).name).toBe(
+      'Aldermere & "co"',
+    );
+    expect(parseSvg(serializeSvg(emptyDocument())).name).toBeUndefined();
+  });
+});
+
+describe("roles and layer colours", () => {
+  test("survive a round trip", () => {
+    const doc: MapDocument = {
+      layers: [
+        {
+          id: "l",
+          name: "L",
+          visible: true,
+          locked: false,
+          color: "#abcdef",
+          shapes: [shape("a", [corner(0, 0), corner(5, 0), corner(5, 5)], true, { role: "sea" })],
+        },
+      ],
+    };
+    const parsed = parseSvg(serializeSvg(doc));
+    expect(parsed.layers[0]!.color).toBe("#abcdef");
+    expect(parsed.layers[0]!.shapes[0]!.role).toBe("sea");
+  });
+});
+
+describe("holes", () => {
+  test("round-trip through the path data", () => {
+    const outer = [corner(0, 0), corner(100, 0), corner(100, 100), corner(0, 100)];
+    const hole = [corner(30, 30), corner(70, 30), corner(70, 70), corner(30, 70)];
+    const doc: MapDocument = {
+      layers: [
+        {
+          id: "l",
+          name: "L",
+          visible: true,
+          locked: false,
+          shapes: [shape("a", outer, true, { holes: [hole] })],
+        },
+      ],
+    };
+    const svg = serializeSvg(doc);
+    expect(svg).toContain('fill-rule="evenodd"');
+    expect(parseSvg(svg).layers[0]!.shapes[0]!.holes).toEqual([hole]);
+  });
+});

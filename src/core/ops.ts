@@ -1,4 +1,4 @@
-import { type Layer, type MapDocument, type Shape, newId } from "./vector";
+import { LAYER_COLORS, type Layer, type MapDocument, type Shape, newId } from "./vector";
 
 export type AnchorPart = "anchor" | "in" | "out";
 
@@ -7,6 +7,7 @@ const mapLayer = (
   layerId: string,
   change: (layer: Layer) => Layer,
 ): MapDocument => ({
+  ...doc,
   layers: doc.layers.map((layer) => (layer.id === layerId ? change(layer) : layer)),
 });
 
@@ -46,10 +47,28 @@ export function updateShape(
   }));
 }
 
+const shiftAnchors = (anchors: Shape["anchors"], dx: number, dy: number) =>
+  anchors.map((anchor) => ({ ...anchor, x: anchor.x + dx, y: anchor.y + dy }));
+
 export const moveShape = (shape: Shape, dx: number, dy: number): Shape => ({
   ...shape,
-  anchors: shape.anchors.map((anchor) => ({ ...anchor, x: anchor.x + dx, y: anchor.y + dy })),
+  anchors: shiftAnchors(shape.anchors, dx, dy),
+  ...(shape.holes && { holes: shape.holes.map((hole) => shiftAnchors(hole, dx, dy)) }),
+  ...(shape.terrain && {
+    terrain: {
+      ...shape.terrain,
+      origin: { x: shape.terrain.origin.x + dx, y: shape.terrain.origin.y + dy },
+    },
+  }),
 });
+
+export function expandToGroups(doc: MapDocument, ids: string[]): string[] {
+  const groups = new Set(ids.flatMap((id) => findShape(doc, id)?.shape.group ?? []));
+  const members = doc.layers.flatMap((layer) =>
+    layer.shapes.filter((shape) => shape.group && groups.has(shape.group)),
+  );
+  return [...new Set([...ids, ...members.map((shape) => shape.id)])];
+}
 
 export function moveAnchorPart(
   shape: Shape,
@@ -85,8 +104,43 @@ export function deleteAnchor(shape: Shape, index: number): Shape | null {
   return { ...shape, anchors, closed: shape.closed && anchors.length >= 3 };
 }
 
+export function replaceShapes(doc: MapDocument, removeIds: string[], added: Shape[]): MapDocument {
+  const gone = new Set(removeIds);
+  const topmost = doc.layers.findLast((layer) => layer.shapes.some((shape) => gone.has(shape.id)));
+  if (!topmost) return doc;
+  const at = topmost.shapes.findLastIndex((shape) => gone.has(shape.id));
+  const insertAt = topmost.shapes.slice(0, at).filter((shape) => !gone.has(shape.id)).length;
+  const without = removeIds.reduce(removeShape, doc);
+  return mapLayer(without, topmost.id, (layer) => ({
+    ...layer,
+    shapes: [...layer.shapes.slice(0, insertAt), ...added, ...layer.shapes.slice(insertAt)],
+  }));
+}
+
+export function moveShapesToLayer(doc: MapDocument, ids: string[], layerId: string): MapDocument {
+  const moving = ids.flatMap((id) => findShape(doc, id)?.shape ?? []);
+  const without = ids.reduce(removeShape, doc);
+  return moving.reduce((next, shape) => addShape(next, layerId, shape), without);
+}
+
+export const setLayerColor = (doc: MapDocument, layerId: string, color: string): MapDocument =>
+  mapLayer(doc, layerId, (layer) => ({ ...layer, color }));
+
+export const renameMap = (doc: MapDocument, name: string): MapDocument => ({ ...doc, name });
+
 export const addLayer = (doc: MapDocument, name: string): MapDocument => ({
-  layers: [...doc.layers, { id: newId(), name, visible: true, locked: false, shapes: [] }],
+  ...doc,
+  layers: [
+    ...doc.layers,
+    {
+      id: newId(),
+      name,
+      visible: true,
+      locked: false,
+      color: LAYER_COLORS[doc.layers.length % LAYER_COLORS.length],
+      shapes: [],
+    },
+  ],
 });
 
 export const renameLayer = (doc: MapDocument, layerId: string, name: string): MapDocument =>
@@ -105,10 +159,10 @@ export function reorderLayer(doc: MapDocument, layerId: string, toIndex: number)
   const layers = doc.layers.slice();
   const [moved] = layers.splice(from, 1);
   layers.splice(Math.max(0, Math.min(layers.length, toIndex)), 0, moved!);
-  return { layers };
+  return { ...doc, layers };
 }
 
 export function removeLayer(doc: MapDocument, layerId: string): MapDocument {
   if (doc.layers.length <= 1 || !doc.layers.some((layer) => layer.id === layerId)) return doc;
-  return { layers: doc.layers.filter((layer) => layer.id !== layerId) };
+  return { ...doc, layers: doc.layers.filter((layer) => layer.id !== layerId) };
 }

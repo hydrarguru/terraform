@@ -72,3 +72,12 @@ describe("selectableIds", () => {
     expect(selectableIds(d, ["low", "high", "ghost"])).toEqual(["low"]);
   });
 });
+
+describe("the sea sits behind everything", () => {
+  test("land on a lower layer wins over a sea on a higher layer", () => {
+    const d = doc();
+    d.layers[1]!.shapes = [{ ...square("sea"), role: "sea" }];
+    expect(pickShape(d, ["low", "sea"], 5, 5, 1)).toBe("low");
+    expect(pickShape(d, ["sea"], 5, 5, 1)).toBe("sea");
+  });
+});

@@ -107,14 +107,12 @@ p {
 
 button,
 input,
-select,
 textarea {
   font: inherit;
   color: inherit;
 }
 
-button,
-select {
+button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -135,8 +133,7 @@ select {
     border-color var(--dur-micro) var(--ease-out);
 }
 
-button:hover,
-select:hover {
+button:hover {
   background: var(--color-paper-3);
 }
 
@@ -287,7 +284,7 @@ input:focus-visible {
 }
 
 .chips button,
-.chips select {
+.chips .select-trigger {
   min-height: 28px;
   padding: 0 var(--space-sm);
   color: var(--color-muted);
@@ -300,14 +297,14 @@ input:focus-visible {
 }
 
 .chips button:hover,
-.chips select:hover {
+.chips .select-trigger:hover {
   background: transparent;
   color: var(--color-ink);
   border-color: var(--color-muted);
 }
 
 .chips button[aria-pressed="true"],
-.chips select.chosen {
+.chips .select.chosen .select-trigger {
   background: var(--color-ink);
   border-color: var(--color-ink);
   color: var(--color-paper);
@@ -920,7 +917,7 @@ input:focus-visible {
   color: var(--color-muted);
 }
 
-.dialog select {
+.dialog .select-trigger {
   justify-content: flex-start;
   border-color: var(--color-muted);
 }

@@ -53,9 +53,9 @@ describe("generateChunk", () => {
     }
   });
 
-  test("lake center is below sea level", () => {
+  test("lake center is above sea level, so the water body is traced from it", () => {
     for (let seed = 1; seed <= 5; seed++) {
-      expect(at(chunk("lake", seed), CHUNK_SIZE / 2, CHUNK_SIZE / 2)).toBeLessThan(SEA_LEVEL);
+      expect(at(chunk("lake", seed), CHUNK_SIZE / 2, CHUNK_SIZE / 2)).toBeGreaterThan(SEA_LEVEL);
     }
   });
 

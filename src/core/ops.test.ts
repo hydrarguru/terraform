@@ -3,12 +3,16 @@ import {
   addLayer,
   addShape,
   deleteAnchor,
+  expandToGroups,
   findShape,
   moveAnchorPart,
   moveShape,
   removeLayer,
   removeShape,
   renameLayer,
+  moveShapesToLayer,
+  replaceShapes,
+  setLayerColor,
   reorderLayer,
   setLayerFlag,
   updateShape,
@@ -130,5 +134,87 @@ describe("layer ops", () => {
     const single = { layers: [doc().layers[0]!] };
     expect(removeLayer(single, "L1")).toBe(single);
     expect(removeLayer(doc(), "L1").layers.map((l) => l.id)).toEqual(["L2"]);
+  });
+});
+
+describe("terrain groups", () => {
+  const spec = {
+    preset: "island" as const,
+    seed: 1,
+    size: 64,
+    origin: { x: 0, y: 0 },
+  };
+  const sq = (id: string, group?: string): Shape => ({
+    id,
+    anchors: [corner(0, 0), corner(1, 0), corner(1, 1)],
+    closed: true,
+    fill: "#fff",
+    stroke: null,
+    strokeWidth: 1,
+    ...(group && { group, terrain: spec }),
+  });
+  const grouped: MapDocument = {
+    layers: [
+      {
+        id: "l",
+        name: "l",
+        visible: true,
+        locked: false,
+        shapes: [sq("a", "g"), sq("b", "g"), sq("c")],
+      },
+    ],
+  };
+
+  test("expandToGroups adds every member of a group and leaves loose shapes alone", () => {
+    expect(expandToGroups(grouped, ["a"]).sort()).toEqual(["a", "b"]);
+    expect(expandToGroups(grouped, ["c"])).toEqual(["c"]);
+  });
+
+  test("moving a terrain shape moves its origin too", () => {
+    expect(moveShape(sq("a", "g"), 3, 4).terrain!.origin).toEqual({ x: 3, y: 4 });
+  });
+});
+
+describe("replaceShapes", () => {
+  test("puts the new shapes where the last removed one was", () => {
+    const d = doc();
+    const result = replaceShapes(d, ["a"], [shape("n1"), shape("n2")]);
+    expect(result.layers[0]!.shapes.map((s) => s.id)).toEqual(["n1", "n2", "b"]);
+  });
+
+  test("keeps untouched shapes in order and inserts above the topmost removed one", () => {
+    const d = doc();
+    d.layers[0]!.shapes = [shape("x"), shape("a"), shape("y"), shape("b"), shape("z")];
+    const result = replaceShapes(d, ["a", "b"], [shape("n")]);
+    expect(result.layers[0]!.shapes.map((s) => s.id)).toEqual(["x", "y", "n", "z"]);
+  });
+});
+
+describe("replaceShapes across layers", () => {
+  test("lands in the topmost layer that held a removed shape", () => {
+    const d = doc();
+    d.layers.push({ id: "L2", name: "Two", visible: true, locked: false, shapes: [shape("c")] });
+    const result = replaceShapes(d, ["a", "c"], [shape("n")]);
+    expect(result.layers[0]!.shapes.map((s) => s.id)).toEqual(["b"]);
+    expect(result.layers[1]!.shapes.map((s) => s.id)).toEqual(["n"]);
+  });
+});
+
+describe("layer colours", () => {
+  test("new layers get a colour and can be recoloured", () => {
+    const added = addLayer(doc(), "Hills");
+    const layer = added.layers.at(-1)!;
+    expect(layer.color).toBeDefined();
+    expect(setLayerColor(added, layer.id, "#123456").layers.at(-1)!.color).toBe("#123456");
+  });
+});
+
+describe("moveShapesToLayer", () => {
+  test("moves shapes onto the top of another layer", () => {
+    const d = doc();
+    d.layers.push({ id: "L2", name: "Two", visible: true, locked: false, shapes: [shape("c")] });
+    const result = moveShapesToLayer(d, ["a"], "L2");
+    expect(result.layers[0]!.shapes.map((s) => s.id)).toEqual(["b"]);
+    expect(result.layers[1]!.shapes.map((s) => s.id)).toEqual(["c", "a"]);
   });
 });

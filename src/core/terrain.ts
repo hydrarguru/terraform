@@ -1,6 +1,14 @@
 export const CHUNK_SIZE = 64;
 export const SEA_LEVEL = 128;
-export const PRESETS = ["island", "archipelago", "continent", "lake"] as const;
+export const PRESETS = [
+  "island",
+  "archipelago",
+  "continent",
+  "lake",
+  "atoll",
+  "peninsula",
+  "bay",
+] as const;
 export type Preset = (typeof PRESETS)[number];
 
 const OCTAVES = 4;
@@ -37,13 +45,23 @@ function fractalNoise(x: number, y: number, seed: number, scale: number): number
   return sum / amplitudeSum;
 }
 
-type Shape = (noise: number, distance: number) => number;
+type Shape = (noise: number, distance: number, dx: number, dy: number) => number;
 
 const SHAPES: Record<Preset, { scale: number; shape: Shape }> = {
   island: { scale: 40, shape: (n, d) => (0.5 + 0.5 * n) * Math.max(0, 1 - d * d) },
   archipelago: { scale: 18, shape: (n, d) => n * (1.2 - 0.6 * d * d) },
   continent: { scale: 100, shape: (n) => n },
-  lake: { scale: 40, shape: (n, d) => 0.45 * n + 0.55 * d ** 1.5 },
+  lake: { scale: 25, shape: (n, d) => (0.45 + 0.55 * n) * Math.max(0, 1 - d * d) },
+  atoll: { scale: 30, shape: (n, d) => 0.35 * n + 0.75 * Math.max(0, 1 - Math.abs(d - 0.6) * 3) },
+  peninsula: {
+    scale: 40,
+    shape: (n, _d, dx, dy) => 0.45 * n + 0.6 * ((1 - dy) / 2) * (1.2 - Math.abs(dx)),
+  },
+  bay: {
+    scale: 40,
+    shape: (n, d, dx, dy) =>
+      0.45 * n + 0.55 * (1 - 0.3 * d) - 0.6 * Math.max(0, dy) * Math.max(0, 1 - Math.abs(dx) * 2),
+  },
 };
 
 export function generateChunk(params: {
@@ -62,7 +80,7 @@ export function generateChunk(params: {
       const noise = fractalNoise(x * chunkSize + cx, y * chunkSize + cy, seed, scale);
       const dx = (cx - (chunkSize - 1) / 2) / half;
       const dy = (cy - (chunkSize - 1) / 2) / half;
-      const value = shape(noise, Math.hypot(dx, dy));
+      const value = shape(noise, Math.hypot(dx, dy), dx, dy);
       heights[cy * chunkSize + cx] = Math.max(0, Math.min(255, Math.round(value * 255)));
     }
   }

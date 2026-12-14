@@ -110,3 +110,20 @@ describe("hitShape", () => {
     expect(hitShape(shape([], true), 0, 0, 5)).toBe(false);
   });
 });
+
+describe("hitShape with holes", () => {
+  const holed: Shape = {
+    id: "h",
+    anchors: [corner(0, 0), corner(100, 0), corner(100, 100), corner(0, 100)],
+    holes: [[corner(30, 30), corner(70, 30), corner(70, 70), corner(30, 70)]],
+    closed: true,
+    fill: "#fff",
+    stroke: null,
+    strokeWidth: 1,
+  };
+
+  test("land is hit but the hole is not", () => {
+    expect(hitShape(holed, 10, 10, 1)).toBe(true);
+    expect(hitShape(holed, 50, 50, 1)).toBe(false);
+  });
+});

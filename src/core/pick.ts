@@ -10,15 +10,21 @@ export function pickShape(
   tolerance: number,
 ): string | null {
   const candidates = new Set(candidateIds);
-  for (let l = doc.layers.length - 1; l >= 0; l--) {
-    const layer = doc.layers[l]!;
-    if (!layer.visible || layer.locked) continue;
-    for (let s = layer.shapes.length - 1; s >= 0; s--) {
-      const shape = layer.shapes[s]!;
-      if (candidates.has(shape.id) && hitShape(shape, x, y, tolerance)) return shape.id;
+  const topmost = (sea: boolean) => {
+    for (let l = doc.layers.length - 1; l >= 0; l--) {
+      const layer = doc.layers[l]!;
+      if (!layer.visible || layer.locked) continue;
+      for (let s = layer.shapes.length - 1; s >= 0; s--) {
+        const shape = layer.shapes[s]!;
+        const isSea = shape.role === "sea";
+        if (isSea === sea && candidates.has(shape.id) && hitShape(shape, x, y, tolerance)) {
+          return shape.id;
+        }
+      }
     }
-  }
-  return null;
+    return null;
+  };
+  return topmost(false) ?? topmost(true);
 }
 
 type Target = { index: number; part: AnchorPart; x: number; y: number };

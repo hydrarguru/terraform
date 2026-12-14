@@ -3,10 +3,12 @@ import {
   type Layer,
   type MapDocument,
   type Shape,
+  type TerrainSpec,
   corner,
   emptyDocument,
   newId,
 } from "./vector";
+import { PRESETS } from "./terrain";
 
 const DEFAULT_STROKE_WIDTH = 1;
 const TOKEN = /[MLCZ]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g;
@@ -26,8 +28,7 @@ function segment(from: Anchor, to: Anchor): string {
   return `C ${values.map(round).join(" ")}`;
 }
 
-function pathData(shape: Shape): string {
-  const { anchors, closed } = shape;
+function contourData(anchors: Anchor[], closed: boolean): string {
   const first = anchors[0]!;
   const parts = [`M ${round(first.x)} ${round(first.y)}`];
   for (let i = 1; i < anchors.length; i++) parts.push(segment(anchors[i - 1]!, anchors[i]!));
@@ -35,14 +36,25 @@ function pathData(shape: Shape): string {
   return parts.join(" ");
 }
 
+const pathData = (shape: Shape): string =>
+  [
+    contourData(shape.anchors, shape.closed),
+    ...(shape.holes ?? []).map((hole) => contourData(hole, true)),
+  ].join(" ");
+
 function serializeShape(shape: Shape): string {
   const fill = shape.fill ?? "none";
   const stroke = shape.stroke ?? "none";
-  return `<path data-id="${escapeText(shape.id)}" d="${pathData(shape)}" fill="${escapeText(fill)}" stroke="${escapeText(stroke)}" stroke-width="${round(shape.strokeWidth)}"/>`;
+  const role = shape.role ? ` data-role="${shape.role}"` : "";
+  const group = shape.group ? ` data-group="${escapeText(shape.group)}"` : "";
+  const terrain = shape.terrain
+    ? ` data-terrain="${escapeText(JSON.stringify(shape.terrain))}"`
+    : "";
+  return `<path data-id="${escapeText(shape.id)}"${group}${role}${terrain} d="${pathData(shape)}" fill="${escapeText(fill)}" stroke="${escapeText(stroke)}" stroke-width="${round(shape.strokeWidth)}"${shape.holes?.length ? ' fill-rule="evenodd"' : ""}/>`;
 }
 
 function serializeLayer(layer: Layer): string {
-  const attributes = `data-layer-id="${escapeText(layer.id)}" data-name="${escapeText(layer.name)}" data-visible="${layer.visible}" data-locked="${layer.locked}"`;
+  const attributes = `data-layer-id="${escapeText(layer.id)}" data-name="${escapeText(layer.name)}" data-visible="${layer.visible}" data-locked="${layer.locked}"${layer.color ? ` data-color="${escapeText(layer.color)}"` : ""}`;
   return `<g ${attributes}>${layer.shapes
     .filter((s) => s.anchors.length >= 2)
     .map(serializeShape)
@@ -50,7 +62,7 @@ function serializeLayer(layer: Layer): string {
 }
 
 export const serializeSvg = (doc: MapDocument): string =>
-  `<svg xmlns="http://www.w3.org/2000/svg">${doc.layers.map(serializeLayer).join("\n")}</svg>`;
+  `<svg xmlns="http://www.w3.org/2000/svg"${doc.name ? ` data-name="${escapeText(doc.name)}"` : ""}>${doc.layers.map(serializeLayer).join("\n")}</svg>`;
 
 function readAttributes(text: string): Record<string, string> {
   const attributes: Record<string, string> = {};
@@ -66,7 +78,7 @@ function takeNumbers(tokens: string[], at: number, count: number): number[] | nu
   return complete ? values : null;
 }
 
-function parsePath(data: string): { anchors: Anchor[]; closed: boolean } | null {
+function parseContour(data: string): { anchors: Anchor[]; closed: boolean } | null {
   if (FOREIGN_CHARACTER.test(data)) return null;
   const tokens = data.match(TOKEN) ?? [];
   const anchors: Anchor[] = [];
@@ -103,10 +115,41 @@ function parsePath(data: string): { anchors: Anchor[]; closed: boolean } | null 
   return anchors.length >= 2 ? { anchors, closed } : null;
 }
 
+function parsePath(
+  data: string,
+): { anchors: Anchor[]; closed: boolean; holes?: Anchor[][] } | null {
+  const [outerData, ...holeData] = data.split(/(?=M)/);
+  const outer = parseContour(outerData ?? "");
+  const holes = holeData.map(parseContour);
+  if (!outer || holes.some((hole) => !hole?.closed)) return null;
+  return holes.length > 0 ? { ...outer, holes: holes.map((hole) => hole!.anchors) } : outer;
+}
+
+function parseTerrain(text: string | undefined): TerrainSpec | undefined {
+  if (!text) return undefined;
+  try {
+    const value = JSON.parse(text) as TerrainSpec;
+    const valid =
+      PRESETS.includes(value.preset) &&
+      Number.isFinite(value.seed) &&
+      Number.isFinite(value.size) &&
+      Number.isFinite(value.origin?.x) &&
+      Number.isFinite(value.origin?.y);
+    return valid ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function parseShape(attributes: Record<string, string>): Shape | null {
   const path = parsePath(attributes.d ?? "");
   if (!path) return null;
   const width = Number(attributes["stroke-width"]);
+  const terrain = parseTerrain(attributes["data-terrain"]);
+  const group = attributes["data-group"] || undefined;
+  const role = ["sea", "lake"].includes(attributes["data-role"] ?? "")
+    ? (attributes["data-role"] as Shape["role"])
+    : undefined;
   const paint = (value: string | undefined) =>
     value === undefined || value === "none" ? null : value;
   return {
@@ -115,6 +158,9 @@ function parseShape(attributes: Record<string, string>): Shape | null {
     fill: paint(attributes.fill),
     stroke: paint(attributes.stroke),
     strokeWidth: Number.isFinite(width) ? width : DEFAULT_STROKE_WIDTH,
+    ...(group && { group }),
+    ...(role && { role }),
+    ...(terrain && { terrain }),
   };
 }
 
@@ -130,8 +176,11 @@ export function parseSvg(text: string): MapDocument {
       name: attributes["data-name"] ?? "Layer",
       visible: attributes["data-visible"] !== "false",
       locked: attributes["data-locked"] === "true",
+      ...(attributes["data-color"] && { color: attributes["data-color"] }),
       shapes,
     });
   }
-  return layers.length > 0 ? { layers } : emptyDocument();
+  const name = readAttributes(text.match(/<svg\b([^>]*)>/)?.[1] ?? "")["data-name"];
+  const base = layers.length > 0 ? { layers } : emptyDocument();
+  return name ? { ...base, name } : base;
 }

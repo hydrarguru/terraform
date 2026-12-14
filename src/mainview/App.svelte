@@ -9,6 +9,7 @@
   import EntryEditor from "./EntryEditor.svelte";
   import EntryList from "./EntryList.svelte";
   import { TYPE_ICONS } from "./icons";
+  import Select from "./Select.svelte";
   import SidebarToggle from "./SidebarToggle.svelte";
   import MapCanvas from "./MapCanvas.svelte";
   import NewEntryDialog from "./NewEntryDialog.svelte";
@@ -20,9 +21,12 @@
   import { readTheme, readZoom, resolveTheme, saveTheme, saveZoom } from "./preferences";
   import { nextZoom, ZOOM_KEYS } from "./zoom";
 
+  type LoadReport = (progress: number, message: string) => void;
+
   let worldPath = $state<string | null>(null);
   let loaded = $state(false);
   let splashing = $state(true);
+  let loadStatus = $state({ progress: 0, message: "Starting up" });
   let entries = $state<EntrySummary[]>([]);
   let tags = $state<{ tag: string; count: number }[]>([]);
   let visibleNames = $state<string[]>([]);
@@ -78,9 +82,12 @@
     visibleNames = await api.search({ query, filter });
   }
 
-  async function reload() {
+  async function reload(report: LoadReport = () => {}) {
+    report(0.35, "Reading entries");
     entries = await api.list({});
+    report(0.6, "Collecting tags");
     tags = await api.tags({});
+    report(0.8, "Building the search index");
     await runSearch();
   }
 
@@ -88,13 +95,14 @@
     if (tabsWorld) saveOpenTabs(localStorage, tabsWorld, { tabs, selected });
   });
 
-  async function openWorld(path: string | null) {
+  async function openWorld(path: string | null, report: LoadReport = () => {}) {
     worldPath = path;
     tabsWorld = null;
     selected = null;
     tabs = [];
     if (!path) return;
-    await reload();
+    await reload(report);
+    report(0.95, "Restoring open tabs");
     ({ tabs, selected } = readOpenTabs(localStorage, path, entries.map((e) => e.name)));
     tabsWorld = path;
   }
@@ -164,8 +172,14 @@
     };
     window.addEventListener("keydown", onKeydown);
     void (async () => {
-      await openWorld(await api.currentWorld({}));
-      loaded = true;
+      try {
+        const report: LoadReport = (progress, message) => (loadStatus = { progress, message });
+        report(0.1, "Finding your world");
+        await openWorld(await api.currentWorld({}), report);
+        report(1, "Ready");
+      } finally {
+        loaded = true;
+      }
     })();
     return () => window.removeEventListener("keydown", onKeydown);
   });
@@ -176,7 +190,7 @@
 </script>
 
 {#if splashing}
-  <Splash onDone={() => (splashing = false)} />
+  <Splash ready={loaded} {...loadStatus} onDone={() => (splashing = false)} />
 {/if}
 {#if !loaded}
   <main class="center"></main>
@@ -207,12 +221,15 @@
             </button>
           {/each}
           {#if tags.length > 0}
-            <select class:chosen={tag !== ""} bind:value={tag} aria-label="Tag filter">
-              <option value="">any tag</option>
-              {#each tags as t (t.tag)}
-                <option value={t.tag}>{t.tag} ({t.count})</option>
-              {/each}
-            </select>
+            <Select
+              class={tag !== "" ? "chosen" : ""}
+              bind:value={tag}
+              label="Tag filter"
+              options={[
+                { value: "", label: "any tag" },
+                ...tags.map((t) => ({ value: t.tag, label: `${t.tag} (${t.count})` })),
+              ]}
+            />
           {/if}
         </div>
         <EntryList

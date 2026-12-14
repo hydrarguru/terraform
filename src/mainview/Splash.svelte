@@ -1,9 +1,14 @@
 <script lang="ts">
   import { onMount } from "svelte";
 
-  let { onDone }: { onDone: () => void } = $props();
+  let {
+    progress,
+    message,
+    ready,
+    onDone,
+  }: { progress: number; message: string; ready: boolean; onDone: () => void } = $props();
 
-  const DURATION_MS = 1800;
+  const MIN_DURATION_MS = 1800;
   const FADE_MS = 400;
   const SIZE = 220;
   const TILT = 0.4;
@@ -70,21 +75,38 @@
     const ink = getComputedStyle(canvas).getPropertyValue("--color-accent").trim() || "#6a9a55";
     const start = performance.now();
     let frame = 0;
+    let leaving: ReturnType<typeof setTimeout> | undefined;
     const tick = (now: number) => {
       const elapsed = now - start;
       draw(ctx, elapsed * SPIN_PER_MS, ink);
-      if (elapsed >= DURATION_MS - FADE_MS) fading = true;
-      if (elapsed < DURATION_MS) frame = requestAnimationFrame(tick);
-      else onDone();
+      if (!leaving && ready && elapsed >= MIN_DURATION_MS) {
+        fading = true;
+        leaving = setTimeout(onDone, FADE_MS);
+      }
+      frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(leaving);
+    };
   });
 </script>
 
 <div class="splash" class:fading style:--fade="{FADE_MS}ms" role="presentation">
   <canvas bind:this={canvas} style:width="{SIZE}px" style:height="{SIZE}px"></canvas>
   <h1>Terraform</h1>
+  <div
+    class="bar"
+    role="progressbar"
+    aria-label="Loading"
+    aria-valuemin="0"
+    aria-valuemax="100"
+    aria-valuenow={Math.round(progress * 100)}
+  >
+    <div class="fill" style:width="{progress * 100}%"></div>
+  </div>
+  <p class="status" aria-live="polite">{message}</p>
 </div>
 
 <style>
@@ -102,6 +124,26 @@
 
   .splash.fading {
     opacity: 0;
+  }
+
+  .bar {
+    width: 220px;
+    height: 4px;
+    overflow: hidden;
+    border-radius: var(--radius-pill);
+    background: var(--color-paper-3);
+  }
+
+  .fill {
+    height: 100%;
+    background: var(--color-accent);
+    transition: width 400ms var(--ease-out);
+  }
+
+  .status {
+    margin: 0;
+    font-size: var(--text-xs);
+    color: var(--color-muted);
   }
 
   h1 {

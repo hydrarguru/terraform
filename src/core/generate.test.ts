@@ -1,12 +1,17 @@
 import { describe, expect, test } from "bun:test";
 import { shapeBounds } from "./bezier";
 import { generateIsland } from "./generate";
+import { PRESETS } from "./terrain";
 
 const LAND = "#6a9a55";
 const WATER = "#2c62a8";
 const origin = { x: 1000, y: 2000 };
 const strip = (shapes: ReturnType<typeof generateIsland>) =>
-  shapes.map(({ id: _id, ...rest }) => rest);
+  shapes.map(({ id: _id, group, terrain, ...rest }) => ({
+    ...rest,
+    group: group && "",
+    terrain,
+  }));
 
 describe("generateIsland", () => {
   test("island preset returns at least one land shape", () => {
@@ -30,12 +35,10 @@ describe("generateIsland", () => {
     expect(Math.abs((bounds.minY + bounds.maxY) / 2 - origin.y)).toBeLessThan(extent * 0.25);
   });
 
-  test("the lake preset returns land followed by a water-coloured hole shape", () => {
+  test("the lake preset makes water shapes to place on land, not land", () => {
     const shapes = generateIsland({ preset: "lake", seed: 3, origin });
-    const water = shapes.findIndex((s) => s.fill === WATER);
-    expect(water).toBeGreaterThan(0);
-    expect(shapes[water - 1]!.fill).toBe(LAND);
-    expect(shapes.slice(water).every((s) => s.fill === WATER)).toBe(true);
+    expect(shapes.length).toBeGreaterThan(0);
+    expect(shapes.every((s) => s.role === "lake" && s.fill === WATER)).toBe(true);
   });
 
   test("every anchor coordinate is finite", () => {
@@ -45,5 +48,21 @@ describe("generateIsland", () => {
           expect(Object.values(anchor).every(Number.isFinite)).toBe(true);
       }
     }
+  });
+});
+
+describe("presets", () => {
+  test.each(PRESETS)("%s preset produces land", (preset) => {
+    const shapes = generateIsland({ preset, seed: 7, origin });
+    expect(shapes.some((shape) => shape.fill === (preset === "lake" ? WATER : LAND))).toBe(true);
+  });
+});
+
+describe("terrain grouping", () => {
+  test("every generated shape shares one group and remembers its parameters", () => {
+    const shapes = generateIsland({ preset: "bay", seed: 9, origin });
+    const groups = new Set(shapes.map((shape) => shape.group));
+    expect(groups.size).toBe(1);
+    expect(shapes[0]!.terrain).toMatchObject({ preset: "bay", seed: 9, origin });
   });
 });

@@ -1,6 +1,9 @@
+import { contourShapes } from "../core/bezier";
 import type { AnchorPart } from "../core/ops";
 import type { PenState } from "../core/pen";
 import type { Anchor, Shape } from "../core/vector";
+
+export type LayerOutline = { color: string; active: boolean; shapes: Shape[] };
 import type { Camera, Viewport } from "../core/viewCamera";
 
 const ACCENT = "#2f7cf6";
@@ -11,6 +14,7 @@ export type OverlayState = {
   camera: Camera;
   viewport: Viewport;
   ratio: number;
+  layerOutlines: LayerOutline[];
   selected: Shape[];
   showAnchors: boolean;
   selectedAnchor: { shapeId: string; index: number; part: AnchorPart } | null;
@@ -78,12 +82,28 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, state: OverlayState) 
   ctx.setTransform(scale, 0, 0, scale, -camera.x * scale, -camera.y * scale);
   const unit = 1 / camera.zoom;
 
+  for (const { color, active, shapes } of state.layerOutlines) {
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = active ? 1 : 0.7;
+    ctx.lineWidth = (active ? 3.5 : 3) * unit;
+    for (const shape of shapes) {
+      if (shape.anchors.length < 2) continue;
+      for (const contour of contourShapes(shape)) {
+        tracePath(ctx, contour.anchors, contour.closed);
+        ctx.stroke();
+      }
+    }
+  }
+  ctx.globalAlpha = 1;
+
   for (const shape of state.selected) {
     if (shape.anchors.length < 2) continue;
-    tracePath(ctx, shape.anchors, shape.closed);
     ctx.lineWidth = 1.5 * unit;
     ctx.strokeStyle = ACCENT;
-    ctx.stroke();
+    for (const contour of contourShapes(shape)) {
+      tracePath(ctx, contour.anchors, contour.closed);
+      ctx.stroke();
+    }
     if (state.showAnchors) {
       const selected =
         state.selectedAnchor?.shapeId === shape.id ? state.selectedAnchor.index : null;

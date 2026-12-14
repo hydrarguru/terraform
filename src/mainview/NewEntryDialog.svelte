@@ -1,5 +1,6 @@
 <script lang="ts">
   import { ENTRY_TYPES, type EntryType } from "../core/entry";
+  import Select from "./Select.svelte";
 
   let {
     onCreate,
@@ -11,7 +12,7 @@
     initialName?: string;
   } = $props();
 
-  let name = $state(initialName);
+  let name = $derived(initialName);
   let type = $state<EntryType>("place");
   let error = $state<string | null>(null);
 
@@ -31,11 +32,7 @@
     </label>
     <label>
       Type
-      <select bind:value={type}>
-        {#each ENTRY_TYPES as option (option)}
-          <option value={option}>{option}</option>
-        {/each}
-      </select>
+      <Select bind:value={type} label="Type" options={ENTRY_TYPES.map((value) => ({ value, label: value }))} />
     </label>
     {#if error}<p class="error">{error}</p>{/if}
     <div class="row">

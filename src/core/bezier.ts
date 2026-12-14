@@ -122,7 +122,7 @@ function nearPolyline(
   return false;
 }
 
-function insidePolygon(points: Float64Array, x: number, y: number) {
+export function insidePolygon(points: Float64Array, x: number, y: number) {
   const count = points.length / 2;
   let inside = false;
   for (let i = 0, j = count - 1; i < count; j = i++) {
@@ -135,10 +135,22 @@ function insidePolygon(points: Float64Array, x: number, y: number) {
   return inside;
 }
 
+export const contourShapes = (shape: Shape): Shape[] => [
+  { ...shape, holes: undefined },
+  ...(shape.holes ?? []).map((anchors) => ({ ...shape, anchors, closed: true, holes: undefined })),
+];
+
 export function hitShape(shape: Shape, x: number, y: number, tolerance: number): boolean {
   if (shape.anchors.length < 2) return false;
-  const points = flatten(shape, Math.max(tolerance / 4, 1e-6));
+  const flatTolerance = Math.max(tolerance / 4, 1e-6);
   const reach = tolerance + (shape.stroke === null ? 0 : shape.strokeWidth / 2);
-  if (nearPolyline(points, shape.closed, x, y, reach)) return true;
-  return shape.closed && shape.fill !== null && insidePolygon(points, x, y);
+  const [outer, ...holes] = contourShapes(shape).map((contour) => flatten(contour, flatTolerance));
+  if (nearPolyline(outer!, shape.closed, x, y, reach)) return true;
+  if (holes.some((hole) => nearPolyline(hole, true, x, y, reach))) return true;
+  return (
+    shape.closed &&
+    shape.fill !== null &&
+    insidePolygon(outer!, x, y) &&
+    !holes.some((hole) => insidePolygon(hole, x, y))
+  );
 }

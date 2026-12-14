@@ -1,3 +1,5 @@
+import type { Preset } from "./terrain";
+
 export type Anchor = {
   x: number;
   y: number;
@@ -7,24 +9,38 @@ export type Anchor = {
   outY: number;
 };
 
+export type TerrainSpec = {
+  preset: Preset;
+  seed: number;
+  size: number;
+  origin: { x: number; y: number };
+};
+
 export type Shape = {
   id: string;
   anchors: Anchor[];
+  holes?: Anchor[][];
   closed: boolean;
   fill: string | null;
   stroke: string | null;
   strokeWidth: number;
+  group?: string;
+  role?: "sea" | "lake";
+  terrain?: TerrainSpec;
 };
+
+export const LAYER_COLORS = ["#e4572e", "#17bebb", "#a05cd6", "#f2a900", "#e0407b", "#7cb518"];
 
 export type Layer = {
   id: string;
   name: string;
   visible: boolean;
   locked: boolean;
+  color?: string;
   shapes: Shape[];
 };
 
-export type MapDocument = { layers: Layer[] };
+export type MapDocument = { name?: string; layers: Layer[] };
 
 export const corner = (x: number, y: number): Anchor => ({
   x,
@@ -40,3 +56,6 @@ export const newId = (): string => crypto.randomUUID();
 export const emptyDocument = (): MapDocument => ({
   layers: [{ id: newId(), name: "Layer 1", visible: true, locked: false, shapes: [] }],
 });
+
+export const layerColor = (layer: Layer, index: number): string =>
+  layer.color ?? LAYER_COLORS[index % LAYER_COLORS.length]!;

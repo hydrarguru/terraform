@@ -1,4 +1,4 @@
-import { type Bounds, shapeBounds } from "../core/bezier";
+import { type Bounds, contourShapes, shapeBounds } from "../core/bezier";
 import { lodLevel, lodPolyline } from "../core/simplify";
 import { createGridIndex } from "../core/spatial";
 import type { MapDocument, Shape } from "../core/vector";
@@ -7,9 +7,17 @@ import { type Camera, type Viewport, viewBounds } from "../core/viewCamera";
 const GRID_CELL = 256;
 const MIN_SCREEN_PIXELS = 0.5;
 const LAYER_STRIDE = 1_000_000_000;
+const SEA_DEPTH = 1_000 * LAYER_STRIDE;
 const EXACT_LEVEL = -1;
+const DIMMED_ALPHA = 0.3;
 
-type Placement = { shape: Shape; bounds: Bounds; layerVisible: boolean; order: number };
+type Placement = {
+  shape: Shape;
+  bounds: Bounds;
+  layerVisible: boolean;
+  layer: number;
+  order: number;
+};
 
 export function createSceneRenderer() {
   const index = createGridIndex(GRID_CELL);
@@ -18,7 +26,11 @@ export function createSceneRenderer() {
 
   function exactPath(shape: Shape): Path2D {
     const path = new Path2D();
-    const { anchors, closed } = shape;
+    for (const contour of contourShapes(shape)) addExactContour(path, contour);
+    return path;
+  }
+
+  function addExactContour(path: Path2D, { anchors, closed }: Shape) {
     path.moveTo(anchors[0]!.x, anchors[0]!.y);
     const curveTo = (from: (typeof anchors)[number], to: (typeof anchors)[number]) =>
       path.bezierCurveTo(
@@ -34,15 +46,16 @@ export function createSceneRenderer() {
       curveTo(anchors[anchors.length - 1]!, anchors[0]!);
       path.closePath();
     }
-    return path;
   }
 
   function simplifiedPath(shape: Shape, level: number): Path2D {
-    const points = lodPolyline(shape, level);
     const path = new Path2D();
-    path.moveTo(points[0]!, points[1]!);
-    for (let i = 2; i < points.length; i += 2) path.lineTo(points[i]!, points[i + 1]!);
-    if (shape.closed) path.closePath();
+    for (const contour of contourShapes(shape)) {
+      const points = lodPolyline(contour, level);
+      path.moveTo(points[0]!, points[1]!);
+      for (let i = 2; i < points.length; i += 2) path.lineTo(points[i]!, points[i + 1]!);
+      if (contour.closed) path.closePath();
+    }
     return path;
   }
 
@@ -64,17 +77,25 @@ export function createSceneRenderer() {
       doc.layers.forEach((layer, layerIndex) => {
         layer.shapes.forEach((shape, shapeIndex) => {
           seen.add(shape.id);
-          const order = layerIndex * LAYER_STRIDE + shapeIndex;
+          const order =
+            layerIndex * LAYER_STRIDE + shapeIndex - (shape.role === "sea" ? SEA_DEPTH : 0);
           const previous = placements.get(shape.id);
           if (previous?.shape === shape) {
             previous.order = order;
+            previous.layer = layerIndex;
             previous.layerVisible = layer.visible;
             return;
           }
           const bounds = shapeBounds(shape);
           if (shape.anchors.length >= 2) index.insert(shape.id, bounds);
           else index.remove(shape.id);
-          placements.set(shape.id, { shape, bounds, layerVisible: layer.visible, order });
+          placements.set(shape.id, {
+            shape,
+            bounds,
+            layerVisible: layer.visible,
+            layer: layerIndex,
+            order,
+          });
         });
       });
       for (const id of placements.keys()) {
@@ -92,6 +113,7 @@ export function createSceneRenderer() {
       viewport: Viewport,
       ratio: number,
       background: string,
+      focusLayer: number | null = null,
     ) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.fillStyle = background;
@@ -112,14 +134,15 @@ export function createSceneRenderer() {
       ctx.lineJoin = "round";
       ctx.lineCap = "round";
       const level = lodLevel(camera.zoom);
-      for (const { shape, bounds } of visible) {
+      for (const { shape, bounds, layer } of visible) {
         const onScreen =
           Math.max(bounds.maxX - bounds.minX, bounds.maxY - bounds.minY) * camera.zoom;
         if (onScreen < MIN_SCREEN_PIXELS) continue;
+        ctx.globalAlpha = focusLayer !== null && layer !== focusLayer ? DIMMED_ALPHA : 1;
         const path = pathFor(shape, level);
         if (shape.fill !== null) {
           ctx.fillStyle = shape.fill;
-          ctx.fill(path);
+          ctx.fill(path, "evenodd");
         }
         if (shape.stroke !== null) {
           ctx.strokeStyle = shape.stroke;
@@ -127,6 +150,7 @@ export function createSceneRenderer() {
           ctx.stroke(path);
         }
       }
+      ctx.globalAlpha = 1;
     },
   };
 }

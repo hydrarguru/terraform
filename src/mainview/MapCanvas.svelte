@@ -1,18 +1,26 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import type { Anchor, MapDocument, Shape } from "../core/vector";
-  import { emptyDocument, newId } from "../core/vector";
+  import { emptyDocument, layerColor, newId } from "../core/vector";
   import { createHistory } from "../core/history";
+  import { rollSeed } from "../core/generate";
+  import { unionShapes } from "../core/merge";
+  import { createSea } from "../core/sea";
   import {
     type AnchorPart,
     addLayer,
     addShape,
     deleteAnchor,
+    expandToGroups,
     findShape,
     moveAnchorPart,
     moveShape,
     removeLayer,
     removeShape,
+    moveShapesToLayer,
+    renameMap,
+    replaceShapes,
+    setLayerColor,
     renameLayer,
     reorderLayer,
     setLayerFlag,
@@ -21,8 +29,10 @@
   import { type PenState, penDrag, penFinish, penPress, penUndo } from "../core/pen";
   import { pickAnchorPart, pickShape, selectableIds } from "../core/pick";
   import { parseSvg, serializeSvg } from "../core/svg";
-  import { type Camera, type Viewport, panBy, screenToWorld, zoomAt } from "../core/viewCamera";
+  import { type Camera, type Viewport, panBy, screenToWorld, viewBounds, zoomAt } from "../core/viewCamera";
   import type { Preset } from "../core/terrain";
+  import { Dices, Merge, Trash2, Waves } from "@lucide/svelte";
+  import ContextMenu, { type MenuItem } from "./ContextMenu.svelte";
   import { api } from "./api";
   import { createDebouncedSaver } from "./debounce";
   import { drawOverlay } from "./overlayRenderer";
@@ -31,6 +41,7 @@
   import { generateInWorker } from "./generateWorker";
   import LayersPanel from "./LayersPanel.svelte";
   import PropertiesBar, { type StylePatch } from "./PropertiesBar.svelte";
+  import { shortcut } from "./shortcuts";
   import SidebarToggle from "./SidebarToggle.svelte";
   import Toolbar, { type Tool } from "./Toolbar.svelte";
 
@@ -46,6 +57,7 @@
   let { sidebarOpen, onToggleSidebar }: { sidebarOpen: boolean; onToggleSidebar: () => void } =
     $props();
 
+  const DEFAULT_NAME = "Map";
   const SAVE_DELAY_MS = 1000;
   const WHEEL_SENSITIVITY = 0.0015;
   const PICK_PIXELS = 6;
@@ -64,6 +76,11 @@
   let activeLayerId = $state(initial.layers[0]!.id);
   let style = $state({ fill: "#6a9a55", stroke: "#2d4a28", strokeWidth: 2 });
   let generating = $state(false);
+  let layersOpen = $state(true);
+  let showLayerColors = $state(true);
+  let dimOthers = $state(false);
+  let menu = $state<Point | null>(null);
+  let actionError = $state<string | null>(null);
   let loading = $state(true);
   let saveError = $state<string | null>(null);
 
@@ -88,6 +105,22 @@
     }
   }, SAVE_DELAY_MS);
 
+  function layerOutlines() {
+    if (!showLayerColors) return [];
+    const inView = new Set(renderer.query(viewBounds(camera, viewport)));
+    return doc.layers.flatMap((layer, index) =>
+      layer.visible
+        ? [
+            {
+              color: layerColor(layer, index),
+              active: layer.id === activeLayerId,
+              shapes: layer.shapes.filter((shape) => inView.has(shape.id)),
+            },
+          ]
+        : [],
+    );
+  }
+
   function invalidate(scene: boolean) {
     sceneDirty ||= scene;
     overlayDirty = true;
@@ -96,13 +129,22 @@
       const ratio = window.devicePixelRatio || 1;
       if (sceneDirty) {
         const background = getComputedStyle(stage).getPropertyValue("--color-paper-2").trim() || "#222";
-        renderer.draw(sceneCanvas.getContext("2d")!, camera, viewport, ratio, background);
+        const focus = dimOthers ? doc.layers.findIndex((layer) => layer.id === activeLayerId) : -1;
+        renderer.draw(
+          sceneCanvas.getContext("2d")!,
+          camera,
+          viewport,
+          ratio,
+          background,
+          focus >= 0 ? focus : null,
+        );
       }
       if (overlayDirty) {
         drawOverlay(overlayCanvas.getContext("2d")!, {
           camera,
           viewport,
           ratio,
+          layerOutlines: layerOutlines(),
           selected: selectedIds.flatMap((id) => findShape(doc, id)?.shape ?? []),
           showAnchors: tool === "direct",
           selectedAnchor,
@@ -150,6 +192,18 @@
     commit(reorderLayer(doc, layerId, index + delta));
   }
 
+  function addSea() {
+    const layer = activeLayer();
+    if (!layer || layer.locked) {
+      actionError = "Select an unlocked layer first.";
+      return;
+    }
+    actionError = null;
+    const sea = createSea(doc, viewBounds(camera, viewport));
+    commit(addShape(doc, layer.id, sea));
+    selectedIds = [sea.id];
+  }
+
   async function generate(params: { preset: Preset; seed: number; size: number }) {
     const layer = activeLayer();
     if (!layer || layer.locked) throw new Error("Select an unlocked layer first.");
@@ -157,6 +211,78 @@
     const shapes = await generateInWorker({ ...params, origin });
     commit(shapes.reduce((next, shape) => addShape(next, layer.id, shape), doc));
     selectedIds = shapes.map((shape) => shape.id);
+  }
+
+  const selectedShapes = $derived(selectedIds.flatMap((id) => findShape(doc, id)?.shape ?? []));
+  const lands = $derived(selectedShapes.filter((shape) => shape.closed && !shape.role));
+  const lakes = $derived(selectedShapes.filter((shape) => shape.closed && shape.role === "lake"));
+  const canMerge = $derived(lands.length + lakes.length >= 2);
+  const canRegenerate = $derived(selectedShapes.length > 0 && selectedShapes.every((shape) => shape.terrain && shape.group));
+
+  async function regenerateSelection() {
+    if (!canRegenerate) return;
+    const groups = new Set(selectedShapes.map((shape) => shape.group!));
+    const created: string[] = [];
+    actionError = null;
+    try {
+      for (const group of groups) {
+        const members = doc.layers.flatMap((layer) =>
+          layer.shapes.filter((shape) => shape.group === group).map((shape) => ({ layer, shape })),
+        );
+        const { preset, size, origin } = members[0]!.shape.terrain!;
+        const fresh = await generateInWorker({ preset, size, origin, seed: rollSeed() });
+        const withoutOld = members.reduce((next, { shape }) => removeShape(next, shape.id), doc);
+        commit(fresh.reduce((next, shape) => addShape(next, members[0]!.layer.id, shape), withoutOld));
+        created.push(...fresh.map((shape) => shape.id));
+      }
+      selectedIds = created;
+    } catch (error) {
+      actionError = error instanceof Error ? error.message : String(error);
+    }
+  }
+
+  function openMenu(event: MouseEvent) {
+    event.preventDefault();
+    const id = pen ? null : pickAt(worldPoint(event));
+    if (!id) {
+      menu = null;
+      return;
+    }
+    if (!selectedIds.includes(id)) {
+      selectedIds = expandToGroups(doc, [id]);
+      selectedAnchor = null;
+      invalidate(false);
+    }
+    menu = { x: event.clientX, y: event.clientY };
+  }
+
+  const moveTargets = $derived(
+    doc.layers
+      .map((layer, index) => ({ layer, index }))
+      .filter(({ layer }) => !selectedShapes.every((shape) => layer.shapes.includes(shape))),
+  );
+
+  function moveSelectionToLayer(layerId: string) {
+    commit(moveShapesToLayer(doc, selectedIds, layerId));
+  }
+
+  const menuItems = $derived<MenuItem[]>([
+    { label: "Regenerate terrain", disabled: !canRegenerate, run: regenerateSelection },
+    { label: "Merge", hint: shortcut(["Mod", "J"]), disabled: !canMerge, run: mergeSelection },
+    ...moveTargets.map(({ layer, index }) => ({
+      label: `Move to ${layer.name}`,
+      color: layerColor(layer, index),
+      disabled: layer.locked,
+      run: () => moveSelectionToLayer(layer.id),
+    })),
+    { label: "Delete", hint: "Del", danger: true, run: deleteSelection },
+  ]);
+
+  function mergeSelection() {
+    if (!canMerge) return;
+    const merged = lands.length > 0 ? unionShapes(lands, lakes) : unionShapes(lakes);
+    commit(replaceShapes(doc, [...lands, ...lakes].map((shape) => shape.id), merged));
+    selectedIds = merged.map((shape) => shape.id);
   }
 
   function undo() {
@@ -174,6 +300,16 @@
     const next = history.redo();
     if (next) apply(next);
   }
+
+  $effect(() => {
+    void showLayerColors;
+    invalidate(false);
+  });
+
+  $effect(() => {
+    void [dimOthers, activeLayerId];
+    invalidate(true);
+  });
 
   function resize() {
     const rect = stage.getBoundingClientRect();
@@ -248,10 +384,13 @@
       invalidate(false);
       return;
     }
+    const group = expandToGroups(doc, [id]);
     if (additive) {
-      selectedIds = selectedIds.includes(id) ? selectedIds.filter((s) => s !== id) : [...selectedIds, id];
+      selectedIds = selectedIds.includes(id)
+        ? selectedIds.filter((s) => !group.includes(s))
+        : [...new Set([...selectedIds, ...group])];
     } else if (!selectedIds.includes(id)) {
-      selectedIds = [id];
+      selectedIds = group;
     }
     selectedAnchor = null;
     drag = { kind: "move", start: point, base: doc, ids: selectedIds };
@@ -317,7 +456,8 @@
         maxY: Math.max(start.y, end.y),
       }),
     );
-    return additive ? [...new Set([...base, ...hits])] : hits;
+    const found = expandToGroups(doc, hits);
+    return additive ? [...new Set([...base, ...found])] : found;
   }
 
   function onPointerMove(event: PointerEvent) {
@@ -395,6 +535,9 @@
     } else if (modifier && key === "y") {
       event.preventDefault();
       redo();
+    } else if (modifier && key === "j") {
+      event.preventDefault();
+      mergeSelection();
     } else if (modifier) {
       return;
     } else if (key === " ") {
@@ -410,6 +553,8 @@
       invalidate(false);
     } else if (key === "enter" && pen) {
       finishPen();
+    } else if (key === "l") {
+      layersOpen = !layersOpen;
     } else if (TOOL_KEYS[key]) {
       setTool(TOOL_KEYS[key]);
     }
@@ -457,11 +602,47 @@
   });
 </script>
 
-<div class="entry-bar">
-  <SidebarToggle open={sidebarOpen} onToggle={onToggleSidebar} />
-  <h2 class="map-title">Map</h2>
-  <button onclick={() => (generating = true)}>Generate island</button>
-  {#if saveError}<span class="error" role="alert">Could not save the map: {saveError}</span>{/if}
+<div class="entry-bar map-bar">
+  <div class="bar-side">
+    <SidebarToggle open={sidebarOpen} onToggle={onToggleSidebar} />
+    <button onclick={() => (generating = true)}>Generate terrain</button>
+    <button onclick={addSea} title="Add a sea behind all the terrain, sized to fit the map">
+      <Waves size={16} aria-hidden="true" />Add sea
+    </button>
+  </div>
+  <input
+    class="map-title"
+    aria-label="Map name"
+    title="Rename the map"
+    value={doc.name ?? DEFAULT_NAME}
+    onchange={(event) => commit(renameMap(doc, event.currentTarget.value.trim() || DEFAULT_NAME))}
+    onkeydown={(event) => event.key === "Enter" && event.currentTarget.blur()}
+  />
+  <div class="bar-side end">
+    {#if actionError}<span class="error" role="alert">{actionError}</span>{/if}
+    {#if saveError}<span class="error" role="alert">Could not save the map: {saveError}</span>{/if}
+    <button
+      disabled={!canRegenerate}
+      onclick={regenerateSelection}
+      title={canRegenerate
+        ? "Regenerate the selected terrain with a new seed"
+        : "Select generated terrain (merged terrain can't be regenerated)"}
+    >
+      <Dices size={16} aria-hidden="true" />Regenerate
+    </button>
+    <button
+      disabled={!canMerge}
+      onclick={mergeSelection}
+      title={canMerge
+        ? `Merge selected shapes (${shortcut(["Mod", "J"])})`
+        : "Select two or more land or lake shapes to merge"}
+    >
+      <Merge size={16} aria-hidden="true" />Merge
+    </button>
+    <button disabled={selectedIds.length === 0} onclick={deleteSelection} title="Delete selection (Del)">
+      <Trash2 size={16} aria-hidden="true" />Delete
+    </button>
+  </div>
 </div>
 <div class="map-stage" bind:this={stage}>
   <canvas class="scene" bind:this={sceneCanvas}></canvas>
@@ -469,6 +650,7 @@
     class="overlay tool-{tool}"
     bind:this={overlayCanvas}
     onwheel={onWheel}
+    oncontextmenu={openMenu}
     onpointerdown={onPointerDown}
     onpointermove={onPointerMove}
     onpointerup={onPointerUp}
@@ -478,6 +660,13 @@
   <Toolbar {tool} onChange={setTool} />
   {#if firstSelected}<PropertiesBar shape={firstSelected} onChange={restyle} />{/if}
   <LayersPanel
+    open={layersOpen}
+    onToggleOpen={() => (layersOpen = !layersOpen)}
+    showColors={showLayerColors}
+    onToggleColors={() => (showLayerColors = !showLayerColors)}
+    {dimOthers}
+    onToggleDim={() => (dimOthers = !dimOthers)}
+    onColor={(id, color) => commit(setLayerColor(doc, id, color))}
     {doc}
     {activeLayerId}
     onSelect={(id) => (activeLayerId = id)}
@@ -489,12 +678,40 @@
   />
   {#if loading}<p class="hint map-loading">Loading map</p>{/if}
 </div>
+{#if menu}<ContextMenu x={menu.x} y={menu.y} items={menuItems} onClose={() => (menu = null)} />{/if}
 {#if generating}<GenerateDialog onGenerate={generate} onClose={() => (generating = false)} />{/if}
 
 <style>
+  .map-bar {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+  }
+
+  .bar-side {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    min-width: 0;
+  }
+
+  .bar-side.end {
+    justify-content: flex-end;
+  }
+
   .map-title {
+    width: 22ch;
+    max-width: 100%;
     margin: 0;
+    border-color: transparent;
+    background: transparent;
     font-size: var(--text-md);
+    font-weight: 600;
+    text-align: center;
+  }
+
+  .map-title:hover,
+  .map-title:focus {
+    border-color: var(--color-rule);
   }
 
   .map-stage {
