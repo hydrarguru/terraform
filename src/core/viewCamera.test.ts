@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   MAX_ZOOM,
+  centerOn,
   MIN_ZOOM,
   panBy,
   screenToWorld,
@@ -41,5 +42,13 @@ describe("viewCamera", () => {
 
   test("panBy moves by pixels divided by zoom", () => {
     expect(panBy(camera, 20, -10)).toEqual({ x: 90, y: -45, zoom: 2 });
+  });
+});
+
+describe("centerOn", () => {
+  test("puts the world point in the middle of the viewport", () => {
+    const centred = centerOn(camera, { width: 800, height: 600 }, { x: 10, y: 20 });
+    expect(screenToWorld(centred, 400, 300)).toEqual({ x: 10, y: 20 });
+    expect(centred.zoom).toBe(camera.zoom);
   });
 });

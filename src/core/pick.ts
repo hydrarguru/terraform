@@ -1,4 +1,4 @@
-import { hitShape } from "./bezier";
+import { hitShape, shapeBounds } from "./bezier";
 import type { AnchorPart } from "./ops";
 import type { MapDocument, Shape } from "./vector";
 
@@ -72,4 +72,27 @@ export function selectableIds(doc: MapDocument, candidateIds: string[]): string[
     .flatMap((layer) =>
       layer.shapes.filter((shape) => candidates.has(shape.id)).map((shape) => shape.id),
     );
+}
+
+export function nearestShapeCenter(doc: MapDocument, from: { x: number; y: number }) {
+  let best: { x: number; y: number } | null = null;
+  let bestDistance = Infinity;
+  for (const layer of doc.layers) {
+    if (!layer.visible) continue;
+    for (const shape of layer.shapes) {
+      if (shape.role === "sea") continue;
+      const { minX, minY, maxX, maxY } = shapeBounds(shape);
+      const center = { x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
+      const gap = Math.hypot(
+        Math.max(minX - from.x, 0, from.x - maxX),
+        Math.max(minY - from.y, 0, from.y - maxY),
+      );
+      const distance = gap * 1e6 + Math.hypot(center.x - from.x, center.y - from.y);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        best = center;
+      }
+    }
+  }
+  return best;
 }

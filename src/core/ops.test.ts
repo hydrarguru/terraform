@@ -130,9 +130,13 @@ describe("layer ops", () => {
     expect(reorderLayer(doc(), "L2", -5).layers.map((l) => l.id)).toEqual(["L2", "L1"]);
   });
 
-  test("removeLayer on the last layer is a no-op", () => {
+  test("removing the last layer leaves one fresh empty layer", () => {
     const single = { layers: [doc().layers[0]!] };
-    expect(removeLayer(single, "L1")).toBe(single);
+    const result = removeLayer(single, "L1");
+    expect(result.layers).toHaveLength(1);
+    expect(result.layers[0]!.id).not.toBe("L1");
+    expect(result.layers[0]!.shapes).toEqual([]);
+    expect(removeLayer(single, "missing")).toBe(single);
     expect(removeLayer(doc(), "L1").layers.map((l) => l.id)).toEqual(["L2"]);
   });
 });

@@ -2,6 +2,8 @@
   import {
     ArrowDown,
     ArrowUp,
+    ChevronDown,
+    ChevronRight,
     Eye,
     EyeOff,
     Layers,
@@ -13,7 +15,7 @@
     Plus,
     Trash2,
   } from "@lucide/svelte";
-  import { type MapDocument, layerColor } from "../core/vector";
+  import { type MapDocument, type Shape, layerColor } from "../core/vector";
 
   let {
     open,
@@ -31,6 +33,8 @@
     onToggle,
     onMove,
     onRemove,
+    onPickShape,
+    selectedIds,
   }: {
     open: boolean;
     onToggleOpen: () => void;
@@ -47,7 +51,26 @@
     onToggle: (id: string, flag: "visible" | "locked", value: boolean) => void;
     onMove: (id: string, delta: 1 | -1) => void;
     onRemove: (id: string) => void;
+    onPickShape: (id: string) => void;
+    selectedIds: string[];
   } = $props();
+
+  let expanded = $state<Record<string, boolean>>({});
+
+  function objectsOf(shapes: Shape[]) {
+    const seen = new Set<string>();
+    return shapes.flatMap((shape) => {
+      if (shape.group && seen.has(shape.group)) return [];
+      if (shape.group) seen.add(shape.group);
+      const members = shape.group ? shapes.filter((other) => other.group === shape.group) : [shape];
+      return [{ shape, members }];
+    });
+  }
+
+  function shapeLabel(shape: Shape, position: number) {
+    const kind = shape.role === "sea" ? "Sea" : shape.role === "lake" ? "Lake" : shape.closed ? "Land" : "Path";
+    return `${kind} ${position + 1}`;
+  }
 
   const topFirst = $derived(doc.layers.map((layer, index) => ({ layer, index })).reverse());
 </script>
@@ -88,6 +111,13 @@
   <ul>
     {#each topFirst as { layer, index } (layer.id)}
       <li class:active={layer.id === activeLayerId} style:--layer-color={layerColor(layer, index)}>
+        <button
+          aria-label={expanded[layer.id] ? "Hide layer objects" : "Show layer objects"}
+          aria-expanded={!!expanded[layer.id]}
+          onclick={() => (expanded[layer.id] = !expanded[layer.id])}
+        >
+          {#if expanded[layer.id]}<ChevronDown size={14} aria-hidden="true" />{:else}<ChevronRight size={14} aria-hidden="true" />{/if}
+        </button>
         <input
           type="color"
           class="swatch"
@@ -122,13 +152,26 @@
         <button aria-label="Move layer down" disabled={index === 0} onclick={() => onMove(layer.id, -1)}>
           <ArrowDown size={14} aria-hidden="true" />
         </button>
-        <button aria-label="Delete layer" disabled={doc.layers.length === 1} onclick={() => onRemove(layer.id)}>
+        <button aria-label="Delete layer" onclick={() => onRemove(layer.id)}>
           <Trash2 size={14} aria-hidden="true" />
         </button>
         <button class="select" aria-label="Make active layer" aria-pressed={layer.id === activeLayerId} onclick={() => onSelect(layer.id)}>
           Use
         </button>
       </li>
+      {#if expanded[layer.id]}
+        <li class="objects">
+          <ul>
+            {#each objectsOf(layer.shapes) as { shape, members }, position (shape.id)}
+              <li class:picked={members.some((member) => selectedIds.includes(member.id))}>
+                <button class="object" onclick={() => onPickShape(shape.id)}>{shapeLabel(shape, position)}</button>
+              </li>
+            {:else}
+              <li class="empty">No objects</li>
+            {/each}
+          </ul>
+        </li>
+      {/if}
     {/each}
   </ul>
 </aside>
@@ -230,6 +273,31 @@
   button {
     padding: 2px 4px;
     border-color: transparent;
+  }
+
+  .objects {
+    padding: 0 0 0 var(--space-lg, 24px);
+  }
+
+  .objects ul {
+    flex: 1;
+    max-height: 160px;
+    overflow-y: auto;
+  }
+
+  .object {
+    flex: 1;
+    text-align: left;
+    font-size: var(--text-sm);
+  }
+
+  .picked {
+    background: var(--color-accent-soft);
+  }
+
+  .empty {
+    color: var(--color-muted);
+    font-size: var(--text-sm);
   }
 
   .select {

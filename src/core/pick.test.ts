@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { pickAnchorPart, pickShape, selectableIds } from "./pick";
+import { nearestShapeCenter, pickAnchorPart, pickShape, selectableIds } from "./pick";
 import { type MapDocument, type Shape, corner } from "./vector";
 
 const square = (id: string): Shape => ({
@@ -79,5 +79,26 @@ describe("the sea sits behind everything", () => {
     d.layers[1]!.shapes = [{ ...square("sea"), role: "sea" }];
     expect(pickShape(d, ["low", "sea"], 5, 5, 1)).toBe("low");
     expect(pickShape(d, ["sea"], 5, 5, 1)).toBe("sea");
+  });
+});
+
+describe("nearestShapeCenter", () => {
+  const far = (id: string): Shape => ({
+    ...square(id),
+    anchors: [corner(100, 0), corner(110, 0), corner(110, 10), corner(100, 10)],
+  });
+
+  test("returns the centre of the closest shape", () => {
+    const d = doc();
+    d.layers[1]!.shapes = [far("far")];
+    expect(nearestShapeCenter(d, { x: 90, y: 5 })).toEqual({ x: 105, y: 5 });
+    expect(nearestShapeCenter(d, { x: -20, y: 5 })).toEqual({ x: 5, y: 5 });
+  });
+
+  test("ignores the sea and hidden layers", () => {
+    const d = doc();
+    d.layers[1]!.shapes = [{ ...far("sea"), role: "sea" }];
+    d.layers[0]!.visible = false;
+    expect(nearestShapeCenter(d, { x: 0, y: 0 })).toBeNull();
   });
 });

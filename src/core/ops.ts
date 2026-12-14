@@ -1,4 +1,11 @@
-import { LAYER_COLORS, type Layer, type MapDocument, type Shape, newId } from "./vector";
+import {
+  LAYER_COLORS,
+  type Layer,
+  type MapDocument,
+  type Shape,
+  emptyDocument,
+  newId,
+} from "./vector";
 
 export type AnchorPart = "anchor" | "in" | "out";
 
@@ -163,6 +170,7 @@ export function reorderLayer(doc: MapDocument, layerId: string, toIndex: number)
 }
 
 export function removeLayer(doc: MapDocument, layerId: string): MapDocument {
-  if (doc.layers.length <= 1 || !doc.layers.some((layer) => layer.id === layerId)) return doc;
-  return { ...doc, layers: doc.layers.filter((layer) => layer.id !== layerId) };
+  if (!doc.layers.some((layer) => layer.id === layerId)) return doc;
+  const layers = doc.layers.filter((layer) => layer.id !== layerId);
+  return { ...doc, layers: layers.length > 0 ? layers : emptyDocument().layers };
 }

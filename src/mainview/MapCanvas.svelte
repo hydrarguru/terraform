@@ -27,11 +27,11 @@
     updateShape,
   } from "../core/ops";
   import { type PenState, penDrag, penFinish, penPress, penUndo } from "../core/pen";
-  import { pickAnchorPart, pickShape, selectableIds } from "../core/pick";
+  import { nearestShapeCenter, pickAnchorPart, pickShape, selectableIds } from "../core/pick";
   import { parseSvg, serializeSvg } from "../core/svg";
-  import { type Camera, type Viewport, panBy, screenToWorld, viewBounds, zoomAt } from "../core/viewCamera";
+  import { type Camera, type Viewport, centerOn, panBy, screenToWorld, viewBounds, zoomAt } from "../core/viewCamera";
   import type { Preset } from "../core/terrain";
-  import { Dices, Merge, Trash2, Waves } from "@lucide/svelte";
+  import { Dices, Merge, Trash2 } from "@lucide/svelte";
   import ContextMenu, { type MenuItem } from "./ContextMenu.svelte";
   import { api } from "./api";
   import { createDebouncedSaver } from "./debounce";
@@ -79,7 +79,7 @@
   let layersOpen = $state(true);
   let showLayerColors = $state(true);
   let dimOthers = $state(false);
-  let menu = $state<Point | null>(null);
+  let menu = $state<(Point & { onShape: boolean }) | null>(null);
   let actionError = $state<string | null>(null);
   let loading = $state(true);
   let saveError = $state<string | null>(null);
@@ -90,6 +90,7 @@
   let history = createHistory(initial);
   let drag: Drag | null = null;
   let spaceHeld = false;
+  let spacePanned = false;
   let frame = 0;
   let sceneDirty = false;
   let overlayDirty = false;
@@ -243,17 +244,17 @@
 
   function openMenu(event: MouseEvent) {
     event.preventDefault();
-    const id = pen ? null : pickAt(worldPoint(event));
-    if (!id) {
+    if (pen) {
       menu = null;
       return;
     }
-    if (!selectedIds.includes(id)) {
+    const id = pickAt(worldPoint(event));
+    if (id && !selectedIds.includes(id)) {
       selectedIds = expandToGroups(doc, [id]);
       selectedAnchor = null;
       invalidate(false);
     }
-    menu = { x: event.clientX, y: event.clientY };
+    menu = { x: event.clientX, y: event.clientY, onShape: id !== null };
   }
 
   const moveTargets = $derived(
@@ -266,7 +267,7 @@
     commit(moveShapesToLayer(doc, selectedIds, layerId));
   }
 
-  const menuItems = $derived<MenuItem[]>([
+  const shapeMenuItems = $derived<MenuItem[]>([
     { label: "Regenerate terrain", disabled: !canRegenerate, run: regenerateSelection },
     { label: "Merge", hint: shortcut(["Mod", "J"]), disabled: !canMerge, run: mergeSelection },
     ...moveTargets.map(({ layer, index }) => ({
@@ -277,6 +278,8 @@
     })),
     { label: "Delete", hint: "Del", danger: true, run: deleteSelection },
   ]);
+
+  const canvasMenuItems: MenuItem[] = [{ label: "Generate sea", run: addSea }];
 
   function mergeSelection() {
     if (!canMerge) return;
@@ -437,6 +440,7 @@
     if (event.button === 2) return;
     overlayCanvas.setPointerCapture(event.pointerId);
     if (tool === "hand" || spaceHeld || event.button === 1) {
+      spacePanned = spaceHeld;
       drag = { kind: "pan", x: event.clientX, y: event.clientY };
       return;
     }
@@ -542,6 +546,7 @@
       return;
     } else if (key === " ") {
       event.preventDefault();
+      if (!event.repeat) spacePanned = false;
       spaceHeld = true;
     } else if (key === "delete" || key === "backspace") {
       event.preventDefault();
@@ -561,7 +566,15 @@
   }
 
   function onKeyUp(event: KeyboardEvent) {
-    if (event.key === " ") spaceHeld = false;
+    if (event.key !== " ") return;
+    spaceHeld = false;
+    if (!spacePanned) recenter();
+  }
+
+  function recenter() {
+    const target = nearestShapeCenter(doc, screenToWorld(camera, viewport.width / 2, viewport.height / 2));
+    camera = centerOn(camera, viewport, target ?? { x: 0, y: 0 });
+    invalidate(true);
   }
 
   function setTool(next: Tool) {
@@ -606,9 +619,6 @@
   <div class="bar-side">
     <SidebarToggle open={sidebarOpen} onToggle={onToggleSidebar} />
     <button onclick={() => (generating = true)}>Generate terrain</button>
-    <button onclick={addSea} title="Add a sea behind all the terrain, sized to fit the map">
-      <Waves size={16} aria-hidden="true" />Add sea
-    </button>
   </div>
   <input
     class="map-title"
@@ -675,10 +685,16 @@
     onToggle={(id, flag, value) => commit(setLayerFlag(doc, id, flag, value))}
     onMove={moveLayer}
     onRemove={removeLayerAndActivateNeighbour}
+    onPickShape={(id) => {
+      selectedIds = expandToGroups(doc, [id]);
+      selectedAnchor = null;
+      invalidate(false);
+    }}
+    {selectedIds}
   />
   {#if loading}<p class="hint map-loading">Loading map</p>{/if}
 </div>
-{#if menu}<ContextMenu x={menu.x} y={menu.y} items={menuItems} onClose={() => (menu = null)} />{/if}
+{#if menu}<ContextMenu x={menu.x} y={menu.y} items={menu.onShape ? shapeMenuItems : canvasMenuItems} onClose={() => (menu = null)} />{/if}
 {#if generating}<GenerateDialog onGenerate={generate} onClose={() => (generating = false)} />{/if}
 
 <style>

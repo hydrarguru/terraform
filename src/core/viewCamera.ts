@@ -34,3 +34,13 @@ export const viewBounds = (camera: Camera, viewport: Viewport): Bounds => ({
   maxX: camera.x + viewport.width / camera.zoom,
   maxY: camera.y + viewport.height / camera.zoom,
 });
+
+export const centerOn = (
+  camera: Camera,
+  viewport: Viewport,
+  point: { x: number; y: number },
+): Camera => ({
+  ...camera,
+  x: point.x - viewport.width / 2 / camera.zoom,
+  y: point.y - viewport.height / 2 / camera.zoom,
+});
