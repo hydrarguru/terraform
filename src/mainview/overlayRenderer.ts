@@ -16,13 +16,21 @@ export type OverlayState = {
   selectedAnchor: { shapeId: string; index: number; part: AnchorPart } | null;
   pen: PenState;
   cursor: { x: number; y: number } | null;
+  marquee: { start: { x: number; y: number }; end: { x: number; y: number } } | null;
 };
 
 function tracePath(ctx: CanvasRenderingContext2D, anchors: Anchor[], closed: boolean) {
   ctx.beginPath();
   ctx.moveTo(anchors[0]!.x, anchors[0]!.y);
   const curveTo = (from: Anchor, to: Anchor) =>
-    ctx.bezierCurveTo(from.x + from.outX, from.y + from.outY, to.x + to.inX, to.y + to.inY, to.x, to.y);
+    ctx.bezierCurveTo(
+      from.x + from.outX,
+      from.y + from.outY,
+      to.x + to.inX,
+      to.y + to.inY,
+      to.x,
+      to.y,
+    );
   for (let i = 1; i < anchors.length; i++) curveTo(anchors[i - 1]!, anchors[i]!);
   if (closed) {
     curveTo(anchors[anchors.length - 1]!, anchors[0]!);
@@ -30,12 +38,20 @@ function tracePath(ctx: CanvasRenderingContext2D, anchors: Anchor[], closed: boo
   }
 }
 
-function drawAnchors(ctx: CanvasRenderingContext2D, zoom: number, anchors: Anchor[], selectedIndex: number | null) {
+function drawAnchors(
+  ctx: CanvasRenderingContext2D,
+  zoom: number,
+  anchors: Anchor[],
+  selectedIndex: number | null,
+) {
   const unit = 1 / zoom;
   ctx.lineWidth = unit;
   ctx.strokeStyle = ACCENT;
   anchors.forEach((anchor, index) => {
-    for (const [dx, dy] of [[anchor.inX, anchor.inY], [anchor.outX, anchor.outY]] as const) {
+    for (const [dx, dy] of [
+      [anchor.inX, anchor.inY],
+      [anchor.outX, anchor.outY],
+    ] as const) {
       if (dx === 0 && dy === 0) continue;
       ctx.beginPath();
       ctx.moveTo(anchor.x, anchor.y);
@@ -69,7 +85,8 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, state: OverlayState) 
     ctx.strokeStyle = ACCENT;
     ctx.stroke();
     if (state.showAnchors) {
-      const selected = state.selectedAnchor?.shapeId === shape.id ? state.selectedAnchor.index : null;
+      const selected =
+        state.selectedAnchor?.shapeId === shape.id ? state.selectedAnchor.index : null;
       drawAnchors(ctx, camera.zoom, shape.anchors, selected);
     }
   }
@@ -92,5 +109,16 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, state: OverlayState) 
       ctx.setLineDash([]);
     }
     drawAnchors(ctx, camera.zoom, pen.anchors, pen.anchors.length - 1);
+  }
+
+  if (state.marquee) {
+    const { start, end } = state.marquee;
+    ctx.beginPath();
+    ctx.rect(start.x, start.y, end.x - start.x, end.y - start.y);
+    ctx.fillStyle = `${ACCENT}22`;
+    ctx.fill();
+    ctx.lineWidth = unit;
+    ctx.strokeStyle = ACCENT;
+    ctx.stroke();
   }
 }

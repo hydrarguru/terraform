@@ -19,7 +19,7 @@
     updateShape,
   } from "../core/ops";
   import { type PenState, penDrag, penFinish, penPress, penUndo } from "../core/pen";
-  import { pickAnchorPart, pickShape } from "../core/pick";
+  import { pickAnchorPart, pickShape, selectableIds } from "../core/pick";
   import { parseSvg, serializeSvg } from "../core/svg";
   import { type Camera, type Viewport, panBy, screenToWorld, zoomAt } from "../core/viewCamera";
   import type { Preset } from "../core/terrain";
@@ -40,6 +40,7 @@
     | { kind: "pan"; x: number; y: number }
     | { kind: "move"; start: Point; base: MapDocument; ids: string[] }
     | { kind: "anchor"; base: MapDocument; ref: AnchorRef; grab: Point }
+    | { kind: "marquee"; start: Point; end: Point; additive: boolean; base: string[] }
     | { kind: "pen" };
 
   let { sidebarOpen, onToggleSidebar }: { sidebarOpen: boolean; onToggleSidebar: () => void } =
@@ -107,6 +108,7 @@
           selectedAnchor,
           pen,
           cursor: tool === "pen" ? cursor : null,
+          marquee: drag?.kind === "marquee" ? drag : null,
         });
       }
       sceneDirty = overlayDirty = false;
@@ -242,6 +244,7 @@
     if (!id) {
       if (!additive) selectedIds = [];
       selectedAnchor = null;
+      drag = { kind: "marquee", start: point, end: point, additive, base: selectedIds };
       invalidate(false);
       return;
     }
@@ -304,6 +307,19 @@
     else pressPen(point);
   }
 
+  function marqueeSelection({ start, end, additive, base }: { start: Point; end: Point; additive: boolean; base: string[] }) {
+    const hits = selectableIds(
+      doc,
+      renderer.query({
+        minX: Math.min(start.x, end.x),
+        minY: Math.min(start.y, end.y),
+        maxX: Math.max(start.x, end.x),
+        maxY: Math.max(start.y, end.y),
+      }),
+    );
+    return additive ? [...new Set([...base, ...hits])] : hits;
+  }
+
   function onPointerMove(event: PointerEvent) {
     const point = worldPoint(event);
     cursor = point;
@@ -320,6 +336,10 @@
       const dx = point.x - start.x;
       const dy = point.y - start.y;
       apply(ids.reduce((next, id) => updateShape(next, id, (shape) => moveShape(shape, dx, dy)), base));
+    } else if (drag.kind === "marquee") {
+      drag = { ...drag, end: point };
+      selectedIds = marqueeSelection(drag);
+      invalidate(false);
     } else if (drag.kind === "anchor") {
       const { base, ref, grab } = drag;
       apply(
@@ -337,7 +357,9 @@
     if (drag && (drag.kind === "move" || drag.kind === "anchor") && doc !== drag.base) {
       history.commit(doc);
     }
+    const wasMarquee = drag?.kind === "marquee";
     drag = null;
+    if (wasMarquee) invalidate(false);
   }
 
   function onWheel(event: WheelEvent) {

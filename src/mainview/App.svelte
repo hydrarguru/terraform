@@ -13,6 +13,7 @@
   import MapCanvas from "./MapCanvas.svelte";
   import NewEntryDialog from "./NewEntryDialog.svelte";
   import SettingsDialog from "./SettingsDialog.svelte";
+  import Splash from "./Splash.svelte";
   import { shortcut } from "./shortcuts";
   import { isSidebarOpen, setSidebarOpen } from "./sidebar";
   import { closeTab, cycleTab, openTab, readOpenTabs, renameTab, saveOpenTabs } from "./tabs";
@@ -21,6 +22,7 @@
 
   let worldPath = $state<string | null>(null);
   let loaded = $state(false);
+  let splashing = $state(true);
   let entries = $state<EntrySummary[]>([]);
   let tags = $state<{ tag: string; count: number }[]>([]);
   let visibleNames = $state<string[]>([]);
@@ -62,6 +64,11 @@
     sidebarOpen = !sidebarOpen;
     setSidebarOpen(localStorage, sidebarOpen);
   };
+
+  function toggleMap() {
+    mapOpen = !mapOpen;
+    if (mapOpen) sidebarOpen = false;
+  }
 
   const worldName = $derived(worldPath?.split(/[\\/]/).filter(Boolean).pop() ?? "");
   const visible = $derived(entries.filter((e) => visibleNames.includes(e.name)));
@@ -168,6 +175,9 @@
   });
 </script>
 
+{#if splashing}
+  <Splash onDone={() => (splashing = false)} />
+{/if}
 {#if !loaded}
   <main class="center"></main>
 {:else if !worldPath}
@@ -213,7 +223,7 @@
         />
         <div class="sidebar-foot">
           <button class="world-path" onclick={chooseWorld} title="Choose another world folder">{worldPath}</button>
-          <button class="settings-button" class:active={mapOpen} onclick={() => afterSave(() => (mapOpen = !mapOpen))} aria-label="Map" aria-pressed={mapOpen} title="Map">
+          <button class="settings-button" class:active={mapOpen} onclick={() => afterSave(toggleMap)} aria-label="Map" aria-pressed={mapOpen} title="Map">
             <MapIcon size={16} aria-hidden="true" />
           </button>
           <button class="settings-button" onclick={() => (settingsOpen = true)} aria-label="Settings" title="Settings ({shortcut(['Mod', ','])})">

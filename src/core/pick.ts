@@ -42,10 +42,28 @@ export function pickAnchorPart(
   y: number,
   radius: number,
 ): { index: number; part: AnchorPart } | null {
-  const anchors: Target[] = shape.anchors.map((a, index) => ({ index, part: "anchor", x: a.x, y: a.y }));
+  const anchors: Target[] = shape.anchors.map((a, index) => ({
+    index,
+    part: "anchor",
+    x: a.x,
+    y: a.y,
+  }));
   const handles: Target[] = shape.anchors.flatMap((a, index) => [
-    ...(a.inX !== 0 || a.inY !== 0 ? [{ index, part: "in" as const, x: a.x + a.inX, y: a.y + a.inY }] : []),
-    ...(a.outX !== 0 || a.outY !== 0 ? [{ index, part: "out" as const, x: a.x + a.outX, y: a.y + a.outY }] : []),
+    ...(a.inX !== 0 || a.inY !== 0
+      ? [{ index, part: "in" as const, x: a.x + a.inX, y: a.y + a.inY }]
+      : []),
+    ...(a.outX !== 0 || a.outY !== 0
+      ? [{ index, part: "out" as const, x: a.x + a.outX, y: a.y + a.outY }]
+      : []),
   ]);
   return nearest(anchors, x, y, radius) ?? nearest(handles, x, y, radius);
+}
+
+export function selectableIds(doc: MapDocument, candidateIds: string[]): string[] {
+  const candidates = new Set(candidateIds);
+  return doc.layers
+    .filter((layer) => layer.visible && !layer.locked)
+    .flatMap((layer) =>
+      layer.shapes.filter((shape) => candidates.has(shape.id)).map((shape) => shape.id),
+    );
 }

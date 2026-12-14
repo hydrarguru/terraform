@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { pickAnchorPart, pickShape } from "./pick";
+import { pickAnchorPart, pickShape, selectableIds } from "./pick";
 import { type MapDocument, type Shape, corner } from "./vector";
 
 const square = (id: string): Shape => ({
@@ -62,5 +62,13 @@ describe("pickAnchorPart", () => {
     const plain = { ...shape(), anchors: [corner(0, 0), corner(20, 0)] };
     expect(pickAnchorPart(plain, 10, 10, 2)).toBeNull();
     expect(pickAnchorPart(plain, 0.1, 0, 2)).toEqual({ index: 0, part: "anchor" });
+  });
+});
+
+describe("selectableIds", () => {
+  test("keeps only candidates on visible, unlocked layers", () => {
+    const d = doc();
+    d.layers[1]!.locked = true;
+    expect(selectableIds(d, ["low", "high", "ghost"])).toEqual(["low"]);
   });
 });
