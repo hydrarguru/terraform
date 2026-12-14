@@ -1,6 +1,6 @@
 <script lang="ts">
   import { CELL_SIZE, WATER_FILL, rollSeed } from "../core/generate";
-  import { Dices } from "@lucide/svelte";
+  import { Dices, Info } from "@lucide/svelte";
   import {
     DEFAULT_STYLE,
     METHODS,
@@ -38,11 +38,11 @@
   };
   type SliderKey = Exclude<keyof TerrainStyle, "method">;
   const SLIDERS: { key: SliderKey; label: string; min: number; max: number; step: number; hint: string }[] = [
-    { key: "featureSize", label: "Feature size", min: 0.5, max: 2, step: 0.05, hint: "Smaller values give more, smaller landmasses." },
-    { key: "landAmount", label: "Land amount", min: -0.15, max: 0.15, step: 0.01, hint: "Raise or lower the sea level." },
-    { key: "roughness", label: "Roughness", min: 0.2, max: 0.8, step: 0.05, hint: "Amount of fine detail along the coast." },
-    { key: "warp", label: "Coast warp", min: 0, max: 0.8, step: 0.05, hint: "Bends coastlines into fjords and inlets." },
-    { key: "clustering", label: "Clustering", min: 0, max: 1, step: 0.05, hint: "Groups land into regions of dense and sparse islands. Breaks up repetition on large maps." },
+    { key: "featureSize", label: "Feature size", min: 0.5, max: 2, step: 0.05, hint: "Scales every landmass and gap. Below 1 gives more, smaller islands; above 1 gives fewer, larger ones." },
+    { key: "landAmount", label: "Land amount", min: -0.15, max: 0.15, step: 0.01, hint: "Raises or lowers the sea level. Positive values grow the land, negative values flood it. The edges of the area always stay underwater." },
+    { key: "roughness", label: "Roughness", min: 0.2, max: 0.8, step: 0.05, hint: "How much fine detail the coast has. Low is smooth and rounded, high is ragged. With Voronoi and Cellular it blends extra detail into the cell shapes." },
+    { key: "warp", label: "Coast warp", min: 0, max: 0.8, step: 0.05, hint: "Distorts the map before it is cut into coastlines. Higher values give fjords, inlets and twisting shores." },
+    { key: "clustering", label: "Clustering", min: 0, max: 1, step: 0.05, hint: "Groups land into dense and sparse regions. Raise it on large archipelagos to break up the evenly spaced look; 0 gives uniform islands." },
   ];
   const SIZES = [
     { cells: 32, name: "Tiny" },
@@ -144,76 +144,87 @@
 <div class="backdrop" role="presentation" onclick={(event) => event.target === event.currentTarget && onClose()}>
   <div class="dialog generate" role="dialog" aria-modal="true" aria-labelledby="generate-title">
     <h2 id="generate-title">Generate terrain</h2>
-    <div class="preview" style:--preview-water={WATER_FILL}>
-      {#if previewable}
-        <svg
-          viewBox="{-previewExtent} {-previewExtent} {previewExtent * 2} {previewExtent * 2}"
-          role="img"
-          aria-label="Terrain preview"
-        >
-          {#each previewShapes as shape (shape.id)}
-            <path
-              d={pathData(shape)}
-              fill={shape.fill ?? "none"}
-              stroke={shape.stroke ?? "none"}
-              stroke-width={shape.strokeWidth}
-              fill-rule="evenodd"
-              vector-effect="non-scaling-stroke"
-            />
-          {/each}
-        </svg>
-      {:else}
-        <span class="info">No preview above {PREVIEW_MAX_CELLS} cells.</span>
-      {/if}
-    </div>
-    <div class="fields">
-      <label class="wide">
-        Preset
-        <Select bind:value={preset} label="Preset" options={presetOptions} />
-        <span class="info">{PRESET_INFO[preset]}</span>
-      </label>
-      <label class="wide">
-        Method
-        <Select bind:value={style.method} label="Method" options={methodOptions} />
-        <span class="info">{METHOD_INFO[style.method]}</span>
-      </label>
-      <label>
-        Size
-        <Select bind:value={sizeChoice} label="Size" options={sizeOptions} />
-        {#if sizeChoice === CUSTOM}
-          <input
-            type="number"
-            aria-label="Custom size in cells"
-            min={MIN_CELLS}
-            max={MAX_CELLS}
-            step="1"
-            bind:value={customSize}
-          />
+    <div class="body">
+      <div class="preview" style:--preview-water={WATER_FILL}>
+        {#if previewable}
+          <svg
+            viewBox="{-previewExtent} {-previewExtent} {previewExtent * 2} {previewExtent * 2}"
+            role="img"
+            aria-label="Terrain preview"
+          >
+            {#each previewShapes as shape (shape.id)}
+              <path
+                d={pathData(shape)}
+                fill={shape.fill ?? "none"}
+                stroke={shape.stroke ?? "none"}
+                stroke-width={shape.strokeWidth}
+                fill-rule="evenodd"
+                vector-effect="non-scaling-stroke"
+              />
+            {/each}
+          </svg>
+        {:else}
+          <span class="info">No preview above {PREVIEW_MAX_CELLS} cells.</span>
         {/if}
-      </label>
-      <label>
-        Seed
-        <span class="seed">
-          <input type="number" bind:value={seed} />
-          <button type="button" aria-label="Roll a new seed" title="Roll a new seed" onclick={() => (seed = rollSeed())}>
-            <Dices size={16} aria-hidden="true" />
-          </button>
-        </span>
-      </label>
-      {#each SLIDERS as { key, label, min, max, step, hint } (key)}
-        <label title={hint}>
-          {label}
-          <input type="range" {min} {max} {step} bind:value={style[key]} />
+      </div>
+      <div class="fields">
+        <label class="wide">
+          Preset
+          <Select bind:value={preset} label="Preset" options={presetOptions} />
+          <span class="info">{PRESET_INFO[preset]}</span>
         </label>
-      {/each}
-      <span class="info wide">
-        {sizeValid ? sizeInfo(size) : `Enter ${MIN_CELLS}–${MAX_CELLS} cells.`}
-        {#if size >= SLOW_CELLS}Large areas can take a while to generate.{/if}
-      </span>
+        <label class="wide">
+          Method
+          <Select bind:value={style.method} label="Method" options={methodOptions} />
+          <span class="info">{METHOD_INFO[style.method]}</span>
+        </label>
+        <hr class="separator" />
+        <label>
+          Size
+          <Select bind:value={sizeChoice} label="Size" options={sizeOptions} />
+          {#if sizeChoice === CUSTOM}
+            <input
+              type="number"
+              aria-label="Custom size in cells"
+              min={MIN_CELLS}
+              max={MAX_CELLS}
+              step="1"
+              bind:value={customSize}
+            />
+          {/if}
+        </label>
+        <label>
+          Seed
+          <span class="seed">
+            <input type="number" bind:value={seed} />
+            <button type="button" aria-label="Roll a new seed" title="Roll a new seed" onclick={() => (seed = rollSeed())}>
+              <Dices size={16} aria-hidden="true" />
+            </button>
+          </span>
+        </label>
+        <span class="info wide">
+          {sizeValid ? sizeInfo(size) : `Enter ${MIN_CELLS}–${MAX_CELLS} cells.`}
+          {#if size >= SLOW_CELLS}Large areas can take a while to generate.{/if}
+        </span>
+        <hr class="separator" />
+        {#each SLIDERS as { key, label, min, max, step, hint }, index (key)}
+          <label class="slider">
+            <span class="slider-label">
+              {label}
+              <button type="button" class="hint" aria-label="About {label}" aria-describedby="tip-{key}">
+                <Info size={14} aria-hidden="true" />
+              </button>
+              <span class="tip" class:end={index % 2 === 1} id="tip-{key}" role="tooltip">{hint}</span>
+            </span>
+            <input type="range" {min} {max} {step} bind:value={style[key]} />
+          </label>
+        {/each}
+      </div>
     </div>
+    <hr class="separator" />
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     <div class="row">
-      <button onclick={onClose}>Cancel</button>
+      <button class="danger" onclick={onClose}>Cancel</button>
       <button class="primary" disabled={busy} onclick={submit}>{busy ? "Generating" : "Generate"}</button>
     </div>
   </div>
@@ -221,7 +232,7 @@
 
 <style>
   .generate {
-    width: min(460px, calc(100vw - 2 * var(--space-lg)));
+    width: min(840px, calc(100vw - 2 * var(--space-lg)));
     max-height: calc(100vh - 2 * var(--space-lg));
     overflow-y: auto;
   }
@@ -232,12 +243,18 @@
     gap: var(--space-sm);
   }
 
+  .body {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: var(--space-lg);
+    align-items: start;
+  }
+
   .preview {
     display: grid;
     place-items: center;
-    width: 160px;
-    height: 160px;
-    margin: 0 auto var(--space-sm);
+    width: 100%;
+    aspect-ratio: 1;
     background: var(--preview-water);
     border-radius: var(--radius-sm, 4px);
     overflow: hidden;
@@ -252,6 +269,80 @@
   .preview svg {
     width: 100%;
     height: 100%;
+  }
+
+  .separator {
+    grid-column: 1 / -1;
+    width: 100%;
+    margin: var(--space-2xs) 0;
+    border: 0;
+    border-top: var(--rule-hair) solid var(--color-rule);
+  }
+
+  .slider {
+    position: relative;
+  }
+
+  .slider-label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2xs);
+  }
+
+  .hint {
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--color-muted);
+  }
+
+  .hint:hover,
+  .hint:focus-visible {
+    color: var(--color-ink);
+  }
+
+  .tip {
+    position: absolute;
+    left: 0;
+    bottom: calc(100% + var(--space-2xs));
+    z-index: 2;
+    width: max-content;
+    max-width: 240px;
+    padding: var(--space-xs) var(--space-sm);
+    border: var(--rule-hair) solid var(--color-rule);
+    border-radius: var(--space-xs);
+    background: var(--color-paper);
+    box-shadow: var(--shadow-card);
+    font-size: var(--text-xs);
+    line-height: 1.4;
+    color: var(--color-ink);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.12s;
+  }
+
+  .tip.end {
+    left: auto;
+    right: 0;
+  }
+
+  .hint:hover ~ .tip,
+  .hint:focus-visible ~ .tip {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  @media (max-width: 760px) {
+    .body {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .preview {
+      max-width: 320px;
+      margin: 0 auto;
+    }
   }
 
   .wide {
