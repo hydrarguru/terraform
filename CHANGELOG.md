@@ -1,0 +1,103 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
+
+Version numbers come from the `chore: bump version` commits. Earlier work is grouped under the next version that was tagged in the history.
+
+## [Unreleased]
+
+### Added
+
+- Lock shapes with Cmd/Ctrl+L or the context menu. Locked shapes get a dashed outline and a lock icon, and an option keeps locked outlines always visible.
+- Live terrain preview in the generate dialog, with a water toggle and lake preview on land.
+- Gradient noise generation with roughness and coast warp sliders.
+- Voronoi and cellular generation methods, with feature size, land amount and clustering sliders.
+- Two-column generate dialog with a larger preview, separators and slider info tooltips.
+- Keyboard navigation for dialogs, dropdowns and lists.
+- Transitions for the sidebar, dialogs and layers panel, plus a map sidebar overlay with a backdrop.
+
+### Changed
+
+- The map canvas repaints synchronously on resize.
+- The map bar toggle is aligned with the sidebar toggle.
+- The generate dialog's cancel button is red.
+
+## [1.8.0] - 2026-12-14
+
+### Added
+
+- Map editing tools, terrain presets, lakes, sea and layer colours.
+- Marquee select, a globe splash, and the sidebar closing when the map opens.
+- Rotate and scale tools with custom cursors, a per-tool top pill for their controls, and a rotation snap toggle.
+- Merge layer choice, a reworked layers panel and a reworked generate dialog.
+- Cursor fill option, grouped context menu with undo/redo, recenter zoom, tool toggle.
+- Spacebar recenter, sea in the canvas context menu, per-layer object list, and the option to delete the last layer.
+- Sea around the selection, pan cursor and Cmd+Backspace delete on macOS.
+- Chunked world map generator with painting, later replaced by a vector canvas.
+- oxfmt configuration.
+
+### Changed
+
+- Selection outline is thinner, with no halo. Layer outlines are off by default.
+- Pane shadows removed.
+
+### Fixed
+
+- Generating from the context menu works.
+- Select-mode outline is stronger, and the rotate select is styled.
+- The context menu no longer focuses its first item on open.
+
+## [1.5.0] - 2026-12-11
+
+### Added
+
+- Settings window, zoom shortcuts and saved tabs.
+
+## [1.4.0] - 2026-12-11
+
+### Added
+
+- Tabs for switching between open entries.
+- Icons, an accent colour picker, and a fix for line formatting selection.
+
+### Changed
+
+- The right rail starts closed for every entry.
+
+### Fixed
+
+- `hutch.lock` is synced with `package.json` dependencies.
+
+## [1.2.0] - 2026-12-11
+
+### Added
+
+- Entry parsing and serialization, a world file module, a world index with rename planning, and a service and RPC bridge.
+- Entry list with search and filters.
+- Editor, preview and writing prompts.
+- Backlinks, rename and delete.
+- Image paste and preview.
+- Collapsible sidebar with persisted state and a toggle shortcut.
+- Single editor pane with a write and preview toggle.
+- Link suggestions while typing a wikilink, shown in a dropdown anchored to the caret.
+- Formatting toolbar and a native macOS window and menu.
+- Collapsible right rail for links and prompts, with a shortcut.
+- MIT license and a README.
+
+### Changed
+
+- Entry type is locked after creation.
+- Editor restyled in the Ink direction, with backlinks and prompts moved to a right-hand rail.
+- Project renamed to Terraform.
+
+### Fixed
+
+- Unsafe preview links, in-flight save ordering and scalar tags.
+- Unsaved edits are kept when a save, rename or world switch fails, and the editor stays on the entry.
+- The write caret is tracked, so toggling preview does not reset it.
+- The stored type is kept when saving an entry whose read fails.
+
+[Unreleased]: https://github.com/hydrarguru/terra-editor/compare/v1.8.0...HEAD
+[1.8.0]: https://github.com/hydrarguru/terra-editor/compare/v1.5.0...v1.8.0
+[1.5.0]: https://github.com/hydrarguru/terra-editor/compare/v1.4.0...v1.5.0
+[1.4.0]: https://github.com/hydrarguru/terra-editor/compare/v1.2.0...v1.4.0
