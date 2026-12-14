@@ -8,6 +8,10 @@ export type Theme = (typeof THEMES)[number];
 export const ENTRY_MODES = ["preview", "write"] as const;
 export type EntryMode = (typeof ENTRY_MODES)[number];
 
+export const CURSOR_MODES = ["custom", "native"] as const;
+export type CursorMode = (typeof CURSOR_MODES)[number];
+
+const CURSOR_KEY = "terra.cursor";
 const THEME_KEY = "terra.theme";
 const ENTRY_MODE_KEY = "terra.entry.mode";
 const ZOOM_KEY = "terra.zoom";
@@ -29,6 +33,12 @@ export const saveTheme = (storage: KeyValueStorage, theme: Theme): void =>
 
 export const resolveTheme = (theme: Theme, systemPrefersDark: boolean): "light" | "dark" =>
   theme === "system" ? (systemPrefersDark ? "dark" : "light") : theme;
+
+export const readCursorMode = (storage: KeyValueStorage): CursorMode =>
+  readChoice(storage, CURSOR_KEY, CURSOR_MODES);
+
+export const saveCursorMode = (storage: KeyValueStorage, mode: CursorMode): void =>
+  storage.setItem(CURSOR_KEY, mode);
 
 export const readEntryMode = (storage: KeyValueStorage): EntryMode =>
   readChoice(storage, ENTRY_MODE_KEY, ENTRY_MODES);

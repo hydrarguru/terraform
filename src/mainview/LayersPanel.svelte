@@ -4,14 +4,15 @@
     ArrowUp,
     ChevronDown,
     ChevronRight,
+    Contrast,
     Eye,
     EyeOff,
     Layers,
     Lock,
     LockOpen,
     PanelRightClose,
-    Contrast,
     Palette,
+    Pencil,
     Plus,
     Trash2,
   } from "@lucide/svelte";
@@ -56,6 +57,19 @@
   } = $props();
 
   let expanded = $state<Record<string, boolean>>({});
+  let editing = $state<string | null>(null);
+
+  const topFirst = $derived(doc.layers.map((layer, index) => ({ layer, index })).reverse());
+
+  function focusAndSelect(input: HTMLInputElement) {
+    input.focus();
+    input.select();
+  }
+
+  function finishRename(id: string, name: string, current: string) {
+    editing = null;
+    onRename(id, name.trim() || current);
+  }
 
   function objectsOf(shapes: Shape[]) {
     const seen = new Set<string>();
@@ -71,8 +85,6 @@
     const kind = shape.role === "sea" ? "Sea" : shape.role === "lake" ? "Lake" : shape.closed ? "Land" : "Path";
     return `${kind} ${position + 1}`;
   }
-
-  const topFirst = $derived(doc.layers.map((layer, index) => ({ layer, index })).reverse());
 </script>
 
 {#if !open}
@@ -80,101 +92,125 @@
     <Layers size={16} aria-hidden="true" />
   </button>
 {:else}
-<aside class="layers" aria-label="Layers">
-  <header>
-    <h3>Layers</h3>
-    <span class="header-actions">
-      <button
-        aria-label="Outline shapes in their layer colour"
-        title="Outline shapes in their layer colour"
-        aria-pressed={showColors}
-        class:on={showColors}
-        onclick={onToggleColors}
-      >
-        <Palette size={14} aria-hidden="true" />
-      </button>
-      <button
-        aria-label="Dim shapes outside the active layer"
-        title="Dim shapes outside the active layer"
-        aria-pressed={dimOthers}
-        class:on={dimOthers}
-        onclick={onToggleDim}
-      >
-        <Contrast size={14} aria-hidden="true" />
-      </button>
-      <button aria-label="Add layer" title="Add layer" onclick={onAdd}><Plus size={14} aria-hidden="true" /></button>
-      <button aria-label="Hide layers" title="Hide layers (L)" onclick={onToggleOpen}>
-        <PanelRightClose size={14} aria-hidden="true" />
-      </button>
-    </span>
-  </header>
-  <ul>
-    {#each topFirst as { layer, index } (layer.id)}
-      <li class:active={layer.id === activeLayerId} style:--layer-color={layerColor(layer, index)}>
+  <aside class="layers" aria-label="Layers">
+    <header>
+      <h3>Layers</h3>
+      <span class="header-actions">
         <button
-          aria-label={expanded[layer.id] ? "Hide layer objects" : "Show layer objects"}
-          aria-expanded={!!expanded[layer.id]}
-          onclick={() => (expanded[layer.id] = !expanded[layer.id])}
+          aria-label="Outline shapes in their layer colour"
+          title="Outline shapes in their layer colour"
+          aria-pressed={showColors}
+          class:on={showColors}
+          onclick={onToggleColors}
         >
-          {#if expanded[layer.id]}<ChevronDown size={14} aria-hidden="true" />{:else}<ChevronRight size={14} aria-hidden="true" />{/if}
-        </button>
-        <input
-          type="color"
-          class="swatch"
-          aria-label="Layer colour"
-          title="Layer colour"
-          value={layerColor(layer, index)}
-          onchange={(e) => onColor(layer.id, e.currentTarget.value)}
-        />
-        <button
-          aria-label={layer.visible ? "Hide layer" : "Show layer"}
-          aria-pressed={!layer.visible}
-          onclick={() => onToggle(layer.id, "visible", !layer.visible)}
-        >
-          {#if layer.visible}<Eye size={14} aria-hidden="true" />{:else}<EyeOff size={14} aria-hidden="true" />{/if}
+          <Palette size={14} aria-hidden="true" />
         </button>
         <button
-          aria-label={layer.locked ? "Unlock layer" : "Lock layer"}
-          aria-pressed={layer.locked}
-          onclick={() => onToggle(layer.id, "locked", !layer.locked)}
+          aria-label="Dim shapes outside the active layer"
+          title="Dim shapes outside the active layer"
+          aria-pressed={dimOthers}
+          class:on={dimOthers}
+          onclick={onToggleDim}
         >
-          {#if layer.locked}<Lock size={14} aria-hidden="true" />{:else}<LockOpen size={14} aria-hidden="true" />{/if}
+          <Contrast size={14} aria-hidden="true" />
         </button>
-        <input
-          aria-label="Layer name"
-          value={layer.name}
-          onfocus={() => onSelect(layer.id)}
-          onchange={(e) => onRename(layer.id, e.currentTarget.value.trim() || layer.name)}
-        />
-        <button aria-label="Move layer up" disabled={index === doc.layers.length - 1} onclick={() => onMove(layer.id, 1)}>
-          <ArrowUp size={14} aria-hidden="true" />
+        <button aria-label="Add layer" title="Add layer" onclick={onAdd}><Plus size={14} aria-hidden="true" /></button>
+        <button aria-label="Hide layers" title="Hide layers (L)" onclick={onToggleOpen}>
+          <PanelRightClose size={14} aria-hidden="true" />
         </button>
-        <button aria-label="Move layer down" disabled={index === 0} onclick={() => onMove(layer.id, -1)}>
-          <ArrowDown size={14} aria-hidden="true" />
-        </button>
-        <button aria-label="Delete layer" onclick={() => onRemove(layer.id)}>
-          <Trash2 size={14} aria-hidden="true" />
-        </button>
-        <button class="select" aria-label="Make active layer" aria-pressed={layer.id === activeLayerId} onclick={() => onSelect(layer.id)}>
-          Use
-        </button>
-      </li>
-      {#if expanded[layer.id]}
-        <li class="objects">
-          <ul>
-            {#each objectsOf(layer.shapes) as { shape, members }, position (shape.id)}
-              <li class:picked={members.some((member) => selectedIds.includes(member.id))}>
-                <button class="object" onclick={() => onPickShape(shape.id)}>{shapeLabel(shape, position)}</button>
-              </li>
+      </span>
+    </header>
+    <ul class="layer-list">
+      {#each topFirst as { layer, index } (layer.id)}
+        {@const active = layer.id === activeLayerId}
+        <li class="layer" class:active class:hidden={!layer.visible} style:--layer-color={layerColor(layer, index)}>
+          <div class="main">
+            <button
+              class="chevron"
+              aria-label={expanded[layer.id] ? "Hide layer objects" : "Show layer objects"}
+              aria-expanded={!!expanded[layer.id]}
+              onclick={() => (expanded[layer.id] = !expanded[layer.id])}
+            >
+              {#if expanded[layer.id]}<ChevronDown size={14} aria-hidden="true" />{:else}<ChevronRight size={14} aria-hidden="true" />{/if}
+            </button>
+            <input
+              type="color"
+              class="swatch"
+              aria-label="Layer colour"
+              title="Layer colour"
+              value={layerColor(layer, index)}
+              onchange={(e) => onColor(layer.id, e.currentTarget.value)}
+            />
+            {#if editing === layer.id}
+              <input
+                class="rename"
+                aria-label="Layer name"
+                value={layer.name}
+                use:focusAndSelect
+                onblur={(e) => finishRename(layer.id, e.currentTarget.value, layer.name)}
+                onkeydown={(e) => {
+                  if (e.key === "Enter") e.currentTarget.blur();
+                  else if (e.key === "Escape") editing = null;
+                }}
+              />
             {:else}
-              <li class="empty">No objects</li>
-            {/each}
-          </ul>
+              <button
+                class="name"
+                aria-pressed={active}
+                title="Click to make active, double-click to rename"
+                onclick={() => onSelect(layer.id)}
+                ondblclick={() => (editing = layer.id)}
+              >
+                {layer.name}
+              </button>
+            {/if}
+            <span class="count" title="Objects">{objectsOf(layer.shapes).length}</span>
+            <button
+              aria-label={layer.visible ? "Hide layer" : "Show layer"}
+              aria-pressed={!layer.visible}
+              onclick={() => onToggle(layer.id, "visible", !layer.visible)}
+            >
+              {#if layer.visible}<Eye size={14} aria-hidden="true" />{:else}<EyeOff size={14} aria-hidden="true" />{/if}
+            </button>
+            <button
+              aria-label={layer.locked ? "Unlock layer" : "Lock layer"}
+              aria-pressed={layer.locked}
+              onclick={() => onToggle(layer.id, "locked", !layer.locked)}
+            >
+              {#if layer.locked}<Lock size={14} aria-hidden="true" />{:else}<LockOpen size={14} aria-hidden="true" />{/if}
+            </button>
+          </div>
+          {#if active}
+            <div class="actions">
+              <button aria-label="Rename layer" title="Rename layer" onclick={() => (editing = layer.id)}>
+                <Pencil size={14} aria-hidden="true" />
+              </button>
+              <button aria-label="Move layer up" title="Move up" disabled={index === doc.layers.length - 1} onclick={() => onMove(layer.id, 1)}>
+                <ArrowUp size={14} aria-hidden="true" />
+              </button>
+              <button aria-label="Move layer down" title="Move down" disabled={index === 0} onclick={() => onMove(layer.id, -1)}>
+                <ArrowDown size={14} aria-hidden="true" />
+              </button>
+              <button class="remove" aria-label="Delete layer" title="Delete layer" onclick={() => onRemove(layer.id)}>
+                <Trash2 size={14} aria-hidden="true" />
+              </button>
+            </div>
+          {/if}
+          {#if expanded[layer.id]}
+            <ul class="objects">
+              {#each objectsOf(layer.shapes) as { shape, members }, position (shape.id)}
+                <li class:picked={members.some((member) => selectedIds.includes(member.id))}>
+                  <button class="object" onclick={() => onPickShape(shape.id)}>{shapeLabel(shape, position)}</button>
+                </li>
+              {:else}
+                <li class="empty">No objects</li>
+              {/each}
+            </ul>
+          {/if}
         </li>
-      {/if}
-    {/each}
-  </ul>
-</aside>
+      {/each}
+    </ul>
+  </aside>
 {/if}
 
 <style>
@@ -182,7 +218,7 @@
     position: absolute;
     top: var(--space-sm);
     right: var(--space-sm);
-    width: 320px;
+    width: 264px;
     max-height: calc(100% - 2 * var(--space-sm));
     overflow-y: auto;
     padding: var(--space-xs);
@@ -202,15 +238,16 @@
     box-shadow: var(--shadow-card);
   }
 
-  .header-actions {
-    display: flex;
-    gap: 2px;
-  }
-
   header {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    padding-bottom: var(--space-2xs);
+  }
+
+  .header-actions {
+    display: flex;
+    gap: 2px;
   }
 
   h3 {
@@ -219,20 +256,41 @@
   }
 
   ul {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
-  li {
+  .layer-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .layer {
+    border-left: 3px solid var(--layer-color);
+    border-radius: var(--radius-card);
+  }
+
+  .layer.active {
+    background: var(--color-accent-soft);
+  }
+
+  .layer.hidden .name {
+    opacity: 0.5;
+  }
+
+  .main,
+  .actions {
     display: flex;
     align-items: center;
     gap: 2px;
     padding: 2px;
-    border-radius: var(--radius-card);
+  }
+
+  .actions {
+    justify-content: flex-end;
+    padding-top: 0;
   }
 
   .swatch {
@@ -256,18 +314,30 @@
     border-radius: 50%;
   }
 
-  button.on {
-    background: var(--color-accent-soft);
-    color: var(--color-accent-soft-ink);
-  }
-
-  li.active {
-    background: var(--color-accent-soft);
-  }
-
-  input {
+  .name,
+  .rename {
     flex: 1;
     min-width: 0;
+  }
+
+  .name {
+    overflow: hidden;
+    justify-content: flex-start;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 500;
+  }
+
+  .layer.active .name {
+    font-weight: 700;
+  }
+
+  .count {
+    min-width: 1.5ch;
+    text-align: right;
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
+    color: var(--color-muted);
   }
 
   button {
@@ -275,32 +345,36 @@
     border-color: transparent;
   }
 
-  .objects {
-    padding: 0 0 0 var(--space-lg, 24px);
+  button.on {
+    background: var(--color-accent-soft);
+    color: var(--color-accent-soft-ink);
   }
 
-  .objects ul {
-    flex: 1;
+  .remove:hover {
+    color: var(--color-error);
+  }
+
+  .objects {
     max-height: 160px;
+    margin: 0 2px 2px 28px;
     overflow-y: auto;
   }
 
   .object {
-    flex: 1;
-    text-align: left;
+    width: 100%;
+    justify-content: flex-start;
     font-size: var(--text-sm);
   }
 
   .picked {
-    background: var(--color-accent-soft);
+    border-radius: var(--radius-card);
+    background: var(--color-paper);
+    font-weight: 700;
   }
 
   .empty {
+    padding: 2px 4px;
     color: var(--color-muted);
-    font-size: var(--text-sm);
-  }
-
-  .select {
     font-size: var(--text-sm);
   }
 </style>

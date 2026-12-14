@@ -89,18 +89,22 @@ function transformAnchors(anchors: Shape["anchors"], pivot: Point, turn: Turn) {
   });
 }
 
+export function selectionCenter(doc: MapDocument, ids: string[]): Point | null {
+  const bounds = ids.flatMap((id) => findShape(doc, id)?.shape ?? []).map(shapeBounds);
+  if (bounds.length === 0) return null;
+  return {
+    x: (Math.min(...bounds.map((b) => b.minX)) + Math.max(...bounds.map((b) => b.maxX))) / 2,
+    y: (Math.min(...bounds.map((b) => b.minY)) + Math.max(...bounds.map((b) => b.maxY))) / 2,
+  };
+}
+
 export function transformShapes(
   doc: MapDocument,
   ids: string[],
   { angle = 0, scale = 1 }: { angle?: number; scale?: number },
 ): MapDocument {
-  const shapes = ids.flatMap((id) => findShape(doc, id)?.shape ?? []);
-  if (shapes.length === 0 || !(scale > 0)) return doc;
-  const bounds = shapes.map(shapeBounds);
-  const pivot = {
-    x: (Math.min(...bounds.map((b) => b.minX)) + Math.max(...bounds.map((b) => b.maxX))) / 2,
-    y: (Math.min(...bounds.map((b) => b.minY)) + Math.max(...bounds.map((b) => b.maxY))) / 2,
-  };
+  const pivot = selectionCenter(doc, ids);
+  if (!pivot || !(scale > 0)) return doc;
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
   const turn: Turn = (x, y) => ({ x: (x * cos - y * sin) * scale, y: (x * sin + y * cos) * scale });

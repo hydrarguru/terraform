@@ -15,6 +15,7 @@ import {
   setLayerColor,
   reorderLayer,
   setLayerFlag,
+  selectionCenter,
   transformShapes,
   updateShape,
 } from "./ops";
@@ -221,6 +222,13 @@ describe("moveShapesToLayer", () => {
     const result = moveShapesToLayer(d, ["a"], "L2");
     expect(result.layers[0]!.shapes.map((s) => s.id)).toEqual(["b"]);
     expect(result.layers[1]!.shapes.map((s) => s.id)).toEqual(["c", "a"]);
+  });
+});
+
+describe("selectionCenter", () => {
+  test("is the middle of the combined bounds, null for no shapes", () => {
+    expect(selectionCenter(doc(), ["a", "c"])).toEqual({ x: 5, y: 5 });
+    expect(selectionCenter(doc(), ["nope"])).toBeNull();
   });
 });
 

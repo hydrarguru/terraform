@@ -23,6 +23,7 @@
     setLayerColor,
     renameLayer,
     reorderLayer,
+    selectionCenter,
     setLayerFlag,
     transformShapes,
     updateShape,
@@ -38,7 +39,10 @@
   import { createDebouncedSaver } from "./debounce";
   import { drawOverlay } from "./overlayRenderer";
   import { createSceneRenderer } from "./sceneRenderer";
+  import { type CursorMode } from "./preferences";
+  import { cursorStyle } from "./cursors";
   import GenerateDialog from "./GenerateDialog.svelte";
+  import MergeLayerDialog, { NEW_LAYER } from "./MergeLayerDialog.svelte";
   import { generateInWorker } from "./generateWorker";
   import LayersPanel from "./LayersPanel.svelte";
   import PropertiesBar, { type StylePatch } from "./PropertiesBar.svelte";
@@ -53,17 +57,31 @@
     | { kind: "move"; start: Point; base: MapDocument; ids: string[] }
     | { kind: "anchor"; base: MapDocument; ref: AnchorRef; grab: Point }
     | { kind: "marquee"; start: Point; end: Point; additive: boolean; base: string[] }
+    | { kind: "rotate"; base: MapDocument; ids: string[]; pivot: Point; from: number }
+    | { kind: "scale"; base: MapDocument; ids: string[]; pivot: Point; from: number }
     | { kind: "pen" };
 
-  let { sidebarOpen, onToggleSidebar }: { sidebarOpen: boolean; onToggleSidebar: () => void } =
-    $props();
+  let {
+    sidebarOpen,
+    onToggleSidebar,
+    cursorMode,
+  }: { sidebarOpen: boolean; onToggleSidebar: () => void; cursorMode: CursorMode } = $props();
 
   const DEFAULT_NAME = "Map";
   const SAVE_DELAY_MS = 1000;
   const WHEEL_SENSITIVITY = 0.0015;
   const PICK_PIXELS = 6;
   const PEN_CLOSE_PIXELS = 8;
-  const TOOL_KEYS: Record<string, Tool> = { v: "select", a: "direct", p: "pen", h: "hand" };
+  const TOOL_KEYS: Record<string, Tool> = {
+    v: "select",
+    a: "direct",
+    p: "pen",
+    r: "rotate",
+    s: "scale",
+    h: "hand",
+  };
+  const SNAP_RADIANS = Math.PI / 12;
+  const MIN_SCALE = 0.01;
 
   let sceneCanvas: HTMLCanvasElement;
   let overlayCanvas: HTMLCanvasElement;
@@ -76,7 +94,8 @@
   let pen = $state.raw<PenState>(null);
   let activeLayerId = $state(initial.layers[0]!.id);
   let style = $state({ fill: "#6a9a55", stroke: "#2d4a28", strokeWidth: 2 });
-  let generating = $state(false);
+  let generating = $state<Point | null>(null);
+  let mergeChoice = $state(false);
   let layersOpen = $state(true);
   let showLayerColors = $state(true);
   let dimOthers = $state(false);
@@ -88,6 +107,7 @@
   let camera: Camera = { x: 0, y: 0, zoom: 1 };
   let viewport: Viewport = { width: 1, height: 1 };
   let cursor: Point | null = null;
+  let menuWorld: Point = { x: 0, y: 0 };
   let history = createHistory(initial);
   let drag: Drag | null = null;
   let spaceHeld = false;
@@ -148,6 +168,8 @@
           ratio,
           layerOutlines: layerOutlines(),
           selected: selectedIds.flatMap((id) => findShape(doc, id)?.shape ?? []),
+          showSelectionOutline: !showLayerColors,
+          pivot: tool === "rotate" || tool === "scale" ? selectionCenter(doc, selectedIds) : null,
           showAnchors: tool === "direct",
           selectedAnchor,
           pen,
@@ -209,7 +231,7 @@
   async function generate(params: { preset: Preset; seed: number; size: number }) {
     const layer = activeLayer();
     if (!layer || layer.locked) throw new Error("Select an unlocked layer first.");
-    const origin = screenToWorld(camera, viewport.width / 2, viewport.height / 2);
+    const origin = generating ?? screenToWorld(camera, viewport.width / 2, viewport.height / 2);
     const shapes = await generateInWorker({ ...params, origin });
     commit(shapes.reduce((next, shape) => addShape(next, layer.id, shape), doc));
     selectedIds = shapes.map((shape) => shape.id);
@@ -255,6 +277,7 @@
       selectedAnchor = null;
       invalidate(false);
     }
+    menuWorld = worldPoint(event);
     menu = { x: event.clientX, y: event.clientY, onShape: id !== null };
   }
 
@@ -268,7 +291,10 @@
     commit(moveShapesToLayer(doc, selectedIds, layerId));
   }
 
+  const generateHere: MenuItem = { label: "Generate terrain…", run: () => (generating = menuWorld) };
+
   const shapeMenuItems = $derived<MenuItem[]>([
+    generateHere,
     { label: "Regenerate terrain", disabled: !canRegenerate, run: regenerateSelection },
     { label: "Merge", hint: shortcut(["Mod", "J"]), disabled: !canMerge, run: mergeSelection },
     ...moveTargets.map(({ layer, index }) => ({
@@ -280,12 +306,30 @@
     { label: "Delete", hint: "Del", danger: true, run: deleteSelection },
   ]);
 
-  const canvasMenuItems: MenuItem[] = [{ label: "Generate sea", run: addSea }];
+  const canvasMenuItems: MenuItem[] = [generateHere, { label: "Generate sea", run: addSea }];
+
+  const mergeSources = $derived([...lands, ...lakes]);
+  const mergeSourceLayers = $derived(
+    doc.layers.filter((layer) => layer.shapes.some((shape) => mergeSources.includes(shape))),
+  );
 
   function mergeSelection() {
     if (!canMerge) return;
+    if (mergeSourceLayers.length > 1) mergeChoice = true;
+    else mergeInto(null);
+  }
+
+  function mergeInto(target: string | null) {
     const merged = lands.length > 0 ? unionShapes(lands, lakes) : unionShapes(lakes);
-    commit(replaceShapes(doc, [...lands, ...lakes].map((shape) => shape.id), merged));
+    const removeIds = mergeSources.map((shape) => shape.id);
+    if (target === null) {
+      commit(replaceShapes(doc, removeIds, merged));
+    } else {
+      const base = target === NEW_LAYER ? addLayer(doc, `Layer ${doc.layers.length + 1}`) : doc;
+      const layerId = target === NEW_LAYER ? base.layers.at(-1)!.id : target;
+      const without = removeIds.reduce(removeShape, base);
+      commit(merged.reduce((next, shape) => addShape(next, layerId, shape), without));
+    }
     selectedIds = merged.map((shape) => shape.id);
   }
 
@@ -350,6 +394,13 @@
     });
     return pickShape(doc, candidates, point.x, point.y, reach);
   }
+
+  const activeColor = $derived(
+    layerColor(
+      doc.layers.find((layer) => layer.id === activeLayerId) ?? doc.layers[0]!,
+      Math.max(0, doc.layers.findIndex((layer) => layer.id === activeLayerId)),
+    ),
+  );
 
   const activeLayer = () => doc.layers.find((layer) => layer.id === activeLayerId);
 
@@ -437,6 +488,31 @@
     invalidate(false);
   }
 
+  function pressTransform(point: Point, kind: "rotate" | "scale") {
+    const id = pickAt(point);
+    if (id && !selectedIds.includes(id)) selectedIds = expandToGroups(doc, [id]);
+    const pivot = selectionCenter(doc, selectedIds);
+    if (!pivot) return;
+    const dx = point.x - pivot.x;
+    const dy = point.y - pivot.y;
+    const base = { base: doc, ids: selectedIds, pivot };
+    drag = kind === "rotate" ? { kind, ...base, from: Math.atan2(dy, dx) } : { kind, ...base, from: Math.hypot(dx, dy) };
+    invalidate(false);
+  }
+
+  function dragTransform(current: Drag & { kind: "rotate" | "scale" }, point: Point, snap: boolean) {
+    const { base, ids, pivot, from } = current;
+    const dx = point.x - pivot.x;
+    const dy = point.y - pivot.y;
+    if (current.kind === "scale") {
+      const factor = from > 0 ? Math.hypot(dx, dy) / from : 1;
+      apply(transformShapes(base, ids, { scale: Math.max(MIN_SCALE, factor) }));
+      return;
+    }
+    const angle = Math.atan2(dy, dx) - from;
+    apply(transformShapes(base, ids, { angle: snap ? Math.round(angle / SNAP_RADIANS) * SNAP_RADIANS : angle }));
+  }
+
   function onPointerDown(event: PointerEvent) {
     if (event.button === 2) return;
     overlayCanvas.setPointerCapture(event.pointerId);
@@ -448,6 +524,7 @@
     const point = worldPoint(event);
     if (tool === "select") pressSelect(point, event.shiftKey);
     else if (tool === "direct") pressDirect(point);
+    else if (tool === "rotate" || tool === "scale") pressTransform(point, tool);
     else pressPen(point);
   }
 
@@ -481,6 +558,8 @@
       const dx = point.x - start.x;
       const dy = point.y - start.y;
       apply(ids.reduce((next, id) => updateShape(next, id, (shape) => moveShape(shape, dx, dy)), base));
+    } else if (drag.kind === "rotate" || drag.kind === "scale") {
+      dragTransform(drag, point, event.shiftKey);
     } else if (drag.kind === "marquee") {
       drag = { ...drag, end: point };
       selectedIds = marqueeSelection(drag);
@@ -499,7 +578,8 @@
   }
 
   function onPointerUp() {
-    if (drag && (drag.kind === "move" || drag.kind === "anchor") && doc !== drag.base) {
+    const transforming = drag?.kind === "move" || drag?.kind === "anchor" || drag?.kind === "rotate" || drag?.kind === "scale";
+    if (drag && transforming && doc !== (drag as { base: MapDocument }).base) {
       history.commit(doc);
     }
     const wasMarquee = drag?.kind === "marquee";
@@ -590,6 +670,8 @@
     resize();
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
+    const themeObserver = new MutationObserver(() => invalidate(true));
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     void api
       .readMapSvg({})
       .then((text) => {
@@ -611,6 +693,7 @@
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       observer.disconnect();
+      themeObserver.disconnect();
       cancelAnimationFrame(frame);
     };
   });
@@ -619,7 +702,9 @@
 <div class="entry-bar map-bar">
   <div class="bar-side">
     <SidebarToggle open={sidebarOpen} onToggle={onToggleSidebar} />
-    <button onclick={() => (generating = true)}>Generate terrain</button>
+    <button onclick={() => (generating = screenToWorld(camera, viewport.width / 2, viewport.height / 2))}>
+      Generate terrain
+    </button>
   </div>
   <input
     class="map-title"
@@ -659,6 +744,7 @@
   <canvas class="scene" bind:this={sceneCanvas}></canvas>
   <canvas
     class="overlay tool-{tool}"
+    style:cursor={cursorMode === "custom" ? cursorStyle(tool, activeColor) : undefined}
     bind:this={overlayCanvas}
     onwheel={onWheel}
     oncontextmenu={openMenu}
@@ -694,6 +780,7 @@
     onMove={moveLayer}
     onRemove={removeLayerAndActivateNeighbour}
     onPickShape={(id) => {
+      activeLayerId = findShape(doc, id)?.layer.id ?? activeLayerId;
       selectedIds = expandToGroups(doc, [id]);
       selectedAnchor = null;
       invalidate(false);
@@ -703,7 +790,15 @@
   {#if loading}<p class="hint map-loading">Loading map</p>{/if}
 </div>
 {#if menu}<ContextMenu x={menu.x} y={menu.y} items={menu.onShape ? shapeMenuItems : canvasMenuItems} onClose={() => (menu = null)} />{/if}
-{#if generating}<GenerateDialog onGenerate={generate} onClose={() => (generating = false)} />{/if}
+{#if generating}<GenerateDialog onGenerate={generate} onClose={() => (generating = null)} />{/if}
+{#if mergeChoice}
+  <MergeLayerDialog
+    layers={doc.layers}
+    initial={mergeSourceLayers.at(-1)?.id ?? doc.layers[0]!.id}
+    onChoose={mergeInto}
+    onClose={() => (mergeChoice = false)}
+  />
+{/if}
 
 <style>
   .map-bar {
@@ -762,7 +857,9 @@
     cursor: default;
   }
 
-  .tool-pen {
+  .tool-pen,
+  .tool-rotate,
+  .tool-scale {
     cursor: crosshair;
   }
 

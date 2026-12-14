@@ -1,9 +1,9 @@
 <script lang="ts" module>
-  export type Tool = "select" | "direct" | "pen" | "hand";
+  export type Tool = "select" | "direct" | "pen" | "rotate" | "scale" | "hand";
 </script>
 
 <script lang="ts">
-  import { Hand, MousePointer2, PenTool, SquareDashedMousePointer } from "@lucide/svelte";
+  import { Hand, MousePointer2, PenTool, RotateCw, Scaling, SquareDashedMousePointer } from "@lucide/svelte";
 
   let { tool, onChange }: { tool: Tool; onChange: (tool: Tool) => void } = $props();
 
@@ -11,6 +11,8 @@
     { id: "select", label: "Select", key: "V", icon: MousePointer2 },
     { id: "direct", label: "Direct select", key: "A", icon: SquareDashedMousePointer },
     { id: "pen", label: "Pen", key: "P", icon: PenTool },
+    { id: "rotate", label: "Rotate", key: "R", icon: RotateCw },
+    { id: "scale", label: "Scale", key: "S", icon: Scaling },
     { id: "hand", label: "Hand", key: "H", icon: Hand },
   ] as const;
 </script>

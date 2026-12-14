@@ -1,0 +1,47 @@
+<script lang="ts" module>
+  export const NEW_LAYER = "__new__";
+</script>
+
+<script lang="ts">
+  import type { Layer } from "../core/vector";
+  import Select from "./Select.svelte";
+
+  let {
+    layers,
+    initial,
+    onChoose,
+    onClose,
+  }: {
+    layers: Layer[];
+    initial: string;
+    onChoose: (target: string) => void;
+    onClose: () => void;
+  } = $props();
+
+  const options = [
+    ...layers.filter((layer) => !layer.locked).map((layer) => ({ value: layer.id, label: layer.name })),
+    { value: NEW_LAYER, label: "New layer" },
+  ];
+  let target = $state(options.some((option) => option.value === initial) ? initial : NEW_LAYER);
+
+  function submit() {
+    onClose();
+    onChoose(target);
+  }
+</script>
+
+<svelte:window onkeydown={(event) => event.key === "Escape" && onClose()} />
+
+<div class="backdrop" role="presentation" onclick={(event) => event.target === event.currentTarget && onClose()}>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="merge-title">
+    <h2 id="merge-title">Merge across layers</h2>
+    <label>
+      Place the merged object on
+      <Select bind:value={target} label="Target layer" options={options} />
+    </label>
+    <div class="row">
+      <button onclick={onClose}>Cancel</button>
+      <button class="primary" onclick={submit}>Merge</button>
+    </div>
+  </div>
+</div>

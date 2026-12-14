@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Minus, Plus } from "@lucide/svelte";
   import { ACCENTS } from "./accent";
-  import { readEntryMode, saveEntryMode, type EntryMode, type Theme } from "./preferences";
+  import { readEntryMode, saveEntryMode, type CursorMode, type EntryMode, type Theme } from "./preferences";
   import { shortcut } from "./shortcuts";
   import { nextZoom } from "./zoom";
 
@@ -9,6 +9,7 @@
     accentHue = $bindable(),
     theme = $bindable(),
     zoomLevel = $bindable(),
+    cursorMode = $bindable(),
     worldPath,
     onChangeWorld,
     onClose,
@@ -16,6 +17,7 @@
     accentHue: number;
     theme: Theme;
     zoomLevel: number;
+    cursorMode: CursorMode;
     worldPath: string | null;
     onChangeWorld: () => void;
     onClose: () => void;
@@ -25,6 +27,7 @@
   $effect(() => saveEntryMode(localStorage, entryMode));
 
   const THEME_LABELS: Record<Theme, string> = { system: "System", light: "Light", dark: "Dark" };
+  const CURSOR_LABELS: Record<CursorMode, string> = { custom: "Custom", native: "Native" };
   const MODE_LABELS: Record<EntryMode, string> = { preview: "Read", write: "Write" };
   const SHORTCUTS: [string, string[]][] = [
     ["Open settings", ["Mod", ","]],
@@ -98,6 +101,21 @@
         <div class="segmented" role="group" aria-labelledby="mode-label">
           {#each Object.entries(MODE_LABELS) as [value, label] (value)}
             <button aria-pressed={entryMode === value} onclick={() => (entryMode = value as EntryMode)}>{label}</button>
+          {/each}
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="map-title">
+      <h3 id="map-title">Map</h3>
+      <div class="setting">
+        <div>
+          <span id="cursor-label">Cursor</span>
+          <p class="note">Custom cursors follow the active tool and layer colour.</p>
+        </div>
+        <div class="segmented" role="group" aria-labelledby="cursor-label">
+          {#each Object.entries(CURSOR_LABELS) as [value, label] (value)}
+            <button aria-pressed={cursorMode === value} onclick={() => (cursorMode = value as CursorMode)}>{label}</button>
           {/each}
         </div>
       </div>

@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import {
+  readCursorMode,
   readEntryMode,
   readTheme,
   readZoom,
   resolveTheme,
+  saveCursorMode,
   saveEntryMode,
   saveTheme,
   saveZoom,
@@ -16,6 +18,15 @@ const memory = () => {
     setItem: (key: string, value: string) => void values.set(key, value),
   };
 };
+
+describe("cursor mode", () => {
+  test("defaults to the custom cursor and returns a saved choice", () => {
+    const storage = memory();
+    expect(readCursorMode(storage)).toBe("custom");
+    saveCursorMode(storage, "native");
+    expect(readCursorMode(storage)).toBe("native");
+  });
+});
 
 describe("theme", () => {
   test("defaults to following the system", () => {

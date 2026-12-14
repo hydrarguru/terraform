@@ -15,7 +15,7 @@
     onScale: (factor: number) => void;
   } = $props();
 
-  const ROTATE_STEPS = [-90, -45, 45, 90];
+  const ROTATE_STEPS = [-180, -135, -90, -45, 45, 90, 135, 180];
   const SCALE_STEPS = [0.5, 2];
 
   function applyFree(event: Event, apply: (value: number) => void, neutral: number) {
@@ -53,9 +53,20 @@
   <span class="divider" aria-hidden="true"></span>
   <span class="transform" role="group" aria-label="Rotate">
     Rotate
-    {#each ROTATE_STEPS as step (step)}
-      <button title="Rotate {step}°" onclick={() => onRotate(step)}>{step > 0 ? "+" : "−"}{Math.abs(step)}°</button>
-    {/each}
+    <select
+      aria-label="Rotate by a preset angle"
+      title="Rotate by a preset angle (clockwise is positive)"
+      onchange={(e) => {
+        const degrees = Number(e.currentTarget.value);
+        e.currentTarget.value = "0";
+        if (degrees) onRotate(degrees);
+      }}
+    >
+      <option value="0">Preset…</option>
+      {#each ROTATE_STEPS as step (step)}
+        <option value={step}>{step > 0 ? "+" : "−"}{Math.abs(step)}°</option>
+      {/each}
+    </select>
     <input
       type="number"
       step="1"
