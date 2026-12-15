@@ -30,6 +30,8 @@
         <button
           type="button"
           role="option"
+          id={id && `${id}-${index}`}
+          tabindex="-1"
           class:active={index === selected}
           aria-selected={index === selected}
           onclick={() => onAccept(name)}

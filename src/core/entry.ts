@@ -35,12 +35,13 @@ function splitFrontmatter(text: string): { data: Record<string, unknown>; body: 
 }
 
 function toTags(value: unknown): string[] {
-  if (Array.isArray(value)) return value.map(String);
+  if (Array.isArray(value)) return [...new Set(value.map(String))];
   if (typeof value === "string" || typeof value === "number") {
-    return String(value)
+    const tags = String(value)
       .split(",")
       .map((tag) => tag.trim())
       .filter(Boolean);
+    return [...new Set(tags)];
   }
   return [];
 }

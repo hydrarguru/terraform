@@ -41,6 +41,13 @@ describe("parseEntry", () => {
     expect(parseEntry("X", text).body).toBe(text);
   });
 
+  test("repeated tags are read once", () => {
+    expect(parseEntry("X", "---\ntags: [coast, trade, coast]\n---\nb").tags).toEqual([
+      "coast",
+      "trade",
+    ]);
+  });
+
   test("a scalar tags value is kept as tags", () => {
     expect(parseEntry("X", "---\ntags: coast\n---\nb").tags).toEqual(["coast"]);
     expect(parseEntry("X", "---\ntags: coast, trade\n---\nb").tags).toEqual(["coast", "trade"]);

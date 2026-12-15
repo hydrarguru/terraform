@@ -70,7 +70,8 @@
     role="combobox"
     aria-autocomplete="list"
     aria-expanded={suggestions.length > 0}
-    aria-controls={LIST_ID}
+    aria-controls={suggestions.length > 0 ? LIST_ID : undefined}
+    aria-activedescendant={selected >= 0 ? `${LIST_ID}-${selected}` : undefined}
     placeholder={tags.length === 0 ? "add a tag" : ""}
     value={draft}
     oninput={edit}
