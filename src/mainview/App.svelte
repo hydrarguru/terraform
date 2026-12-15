@@ -13,6 +13,8 @@
   import { typeFilterOptions } from "./typeOptions";
   import Select from "./Select.svelte";
   import SidebarToggle from "./SidebarToggle.svelte";
+  import WindowControls from "./WindowControls.svelte";
+  import { IS_WINDOWS } from "./shortcuts";
   import MapCanvas from "./MapCanvas.svelte";
   import NewEntryDialog from "./NewEntryDialog.svelte";
   import SettingsDialog from "./SettingsDialog.svelte";
@@ -258,7 +260,9 @@
   </main>
 {:else}
   <main class="layout" class:closed={!sidebarOpen} class:overlay={mapOpen}>
-    <div class="titlebar electrobun-webkit-app-region-drag"></div>
+    <div class="titlebar electrobun-webkit-app-region-drag">
+      {#if IS_WINDOWS}<WindowControls />{/if}
+    </div>
     <aside class="sidebar" aria-label="Entries" inert={!sidebarOpen}>
       <div class="sidebar-head">
         <p class="world" title={worldPath}>{worldName}</p>

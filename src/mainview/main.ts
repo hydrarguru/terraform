@@ -11,9 +11,10 @@ import "@fontsource-variable/newsreader/wght-italic.css";
 import "./app.css";
 import App from "./App.svelte";
 import { mount } from "svelte";
-import { IS_MAC } from "./shortcuts";
+import { IS_MAC, IS_WINDOWS } from "./shortcuts";
 
 if (IS_MAC) document.documentElement.classList.add("mac");
+if (IS_WINDOWS) document.documentElement.classList.add("win");
 
 const app = mount(App, {
   target: document.getElementById("app")!,

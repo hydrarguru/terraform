@@ -23,4 +23,7 @@ export type Api = {
   addImage(params: { fileName: string; base64: string }): Promise<string>;
   readImage(params: { fileName: string }): Promise<string>;
   setZoom(params: { level: number }): Promise<void>;
+  minimizeWindow(params: Record<string, never>): Promise<void>;
+  toggleMaximizeWindow(params: Record<string, never>): Promise<void>;
+  closeWindow(params: Record<string, never>): Promise<void>;
 };

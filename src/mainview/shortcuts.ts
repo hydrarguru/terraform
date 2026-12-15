@@ -1,3 +1,4 @@
+export const IS_WINDOWS = typeof navigator !== "undefined" && navigator.userAgent.includes("Windows");
 export const IS_MAC = typeof navigator !== "undefined" && navigator.userAgent.includes("Macintosh");
 
 const MAC_SYMBOLS: Record<string, string> = { Mod: "⌘", Ctrl: "⌃", Shift: "⇧", Alt: "⌥" };
