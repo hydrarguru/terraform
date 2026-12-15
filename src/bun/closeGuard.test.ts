@@ -44,7 +44,7 @@ describe("close guard", () => {
     const { guard, closes } = setup(async () => (saves++, true));
     await guard.requestClose(() => Promise.reject(new Error("apply failed")));
     guard.onWillClose(willClose());
-    await Promise.resolve();
+    await Bun.sleep(0);
     expect(saves).toBe(2);
     expect(closes()).toBe(1);
   });
