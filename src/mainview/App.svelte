@@ -21,14 +21,21 @@
   import { isSidebarOpen, setSidebarOpen } from "./sidebar";
   import { closeTab, cycleTab, openTab, readOpenTabs, renameTab, saveOpenTabs } from "./tabs";
   import {
+    EDITOR_FONT_STACKS,
     readCursorFill,
     readCursorMode,
+    readReadingFont,
     readTheme,
+    readUiFont,
+    readWritingFont,
     readZoom,
     resolveTheme,
     saveCursorFill,
     saveCursorMode,
+    saveReadingFont,
     saveTheme,
+    saveUiFont,
+    saveWritingFont,
     saveZoom,
   } from "./preferences";
   import { nextZoom, ZOOM_KEYS } from "./zoom";
@@ -59,6 +66,9 @@
   let zoomLevel = $state(readZoom(localStorage));
   let cursorMode = $state(readCursorMode(localStorage));
   let cursorFill = $state(readCursorFill(localStorage));
+  let uiFont = $state(readUiFont(localStorage));
+  let writingFont = $state(readWritingFont(localStorage));
+  let readingFont = $state(readReadingFont(localStorage));
   const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
   let systemPrefersDark = $state(systemDark.matches);
   systemDark.addEventListener("change", (event) => (systemPrefersDark = event.matches));
@@ -70,6 +80,18 @@
 
   $effect(() => saveCursorMode(localStorage, cursorMode));
   $effect(() => saveCursorFill(localStorage, cursorFill));
+  $effect(() => {
+    document.documentElement.style.setProperty("--font-ui", EDITOR_FONT_STACKS[uiFont]);
+    saveUiFont(localStorage, uiFont);
+  });
+  $effect(() => {
+    document.documentElement.style.setProperty("--font-writing", EDITOR_FONT_STACKS[writingFont]);
+    saveWritingFont(localStorage, writingFont);
+  });
+  $effect(() => {
+    document.documentElement.style.setProperty("--font-reading", EDITOR_FONT_STACKS[readingFont]);
+    saveReadingFont(localStorage, readingFont);
+  });
 
   $effect(() => {
     void api.setZoom({ level: zoomLevel });
@@ -353,6 +375,9 @@
     bind:zoomLevel
     bind:cursorMode
     bind:cursorFill
+    bind:uiFont
+    bind:writingFont
+    bind:readingFont
     {worldPath}
     onChangeWorld={chooseWorld}
     onClose={() => (settingsOpen = false)}

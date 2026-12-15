@@ -13,6 +13,8 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 
 ### Added
 
+- Editor: lists continue on Enter, numbered lists increment, Tab and Shift+Tab nest and un-nest items (ordered sublists start at 1 and outdented items continue the parent numbering), and Enter on an empty item leaves the list. Tab keeps focus in the editor and indents plain lines by two spaces. The list buttons number lines sequentially and convert between bullet and numbered lists.
+- Settings: an interface font for the whole app, plus separate writing and reading fonts (Epilogue, Inter, Literata, Newsreader and JetBrains Mono) in Settings, each option shown in its own font.
 - Editor: Split mode shows the text and the preview side by side; drag the right edge of the text pane to resize it. Switching between Read, Write and Split is animated.
 - Entry list: rename and delete buttons on each row (delete asks for confirmation), roomier less rounded rows, and the choose-folder button moved next to Map.
 - Editor: drag the left or right edge of the text pane to widen or narrow it; the width is remembered.

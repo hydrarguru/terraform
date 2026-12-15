@@ -13,7 +13,15 @@
     label,
     class: className = "",
     icon,
-  }: { options: SelectOption<T>[]; value: T; label: string; class?: string; icon?: Snippet<[T]> } = $props();
+    optionStyle,
+  }: {
+    options: SelectOption<T>[];
+    value: T;
+    label: string;
+    class?: string;
+    icon?: Snippet<[T]>;
+    optionStyle?: (value: T) => string;
+  } = $props();
 
   let open = $state(false);
   let active = $state(0);
@@ -98,7 +106,7 @@
     onkeydown={onKeydown}
     onblur={() => (open = false)}
   >
-    <span class="select-value">{#if icon && current}{@render icon(current.value)}{/if}{current?.label ?? ""}</span>
+    <span class="select-value" style={current && optionStyle?.(current.value)}>{#if icon && current}{@render icon(current.value)}{/if}{current?.label ?? ""}</span>
     <ChevronDown size={16} aria-hidden="true" />
   </button>
   {#if open}
@@ -116,7 +124,7 @@
             onpointerenter={() => (active = index)}
             onpointerup={() => choose(index)}
           >
-            <span class="option-label">{#if icon}{@render icon(option.value)}{/if}{option.label}</span>
+            <span class="option-label" style={optionStyle?.(option.value)}>{#if icon}{@render icon(option.value)}{/if}{option.label}</span>
             {#if option.value === value}<Check size={14} aria-hidden="true" />{/if}
           </button>
         </li>

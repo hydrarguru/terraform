@@ -4,7 +4,18 @@
   import { modal } from "./keyboard";
   import { Minus, Plus } from "@lucide/svelte";
   import { ACCENTS } from "./accent";
-  import { readEntryMode, saveEntryMode, type CursorFill, type CursorMode, type EntryMode, type Theme } from "./preferences";
+  import {
+    EDITOR_FONT_STACKS,
+    EDITOR_FONTS,
+    readEntryMode,
+    saveEntryMode,
+    type CursorFill,
+    type CursorMode,
+    type EditorFont,
+    type EntryMode,
+    type Theme,
+  } from "./preferences";
+  import Select from "./Select.svelte";
   import { shortcut } from "./shortcuts";
   import { nextZoom } from "./zoom";
 
@@ -14,6 +25,9 @@
     zoomLevel = $bindable(),
     cursorMode = $bindable(),
     cursorFill = $bindable(),
+    uiFont = $bindable(),
+    writingFont = $bindable(),
+    readingFont = $bindable(),
     worldPath,
     onChangeWorld,
     onClose,
@@ -23,6 +37,9 @@
     zoomLevel: number;
     cursorMode: CursorMode;
     cursorFill: CursorFill;
+    uiFont: EditorFont;
+    writingFont: EditorFont;
+    readingFont: EditorFont;
     worldPath: string | null;
     onChangeWorld: () => void;
     onClose: () => void;
@@ -34,6 +51,15 @@
   const THEME_LABELS: Record<Theme, string> = { system: "System", light: "Light", dark: "Dark" };
   const CURSOR_LABELS: Record<CursorMode, string> = { custom: "Custom", native: "Native" };
   const FILL_LABELS: Record<CursorFill, string> = { outline: "Outline", filled: "Filled" };
+  const FONT_LABELS: Record<EditorFont, string> = {
+    epilogue: "Epilogue",
+    inter: "Inter",
+    literata: "Literata",
+    newsreader: "Newsreader",
+    "jetbrains-mono": "JetBrains Mono",
+  };
+  const fontStyle = (font: EditorFont) => `font-family: ${EDITOR_FONT_STACKS[font]}`;
+  const FONT_OPTIONS = EDITOR_FONTS.map((value) => ({ value, label: FONT_LABELS[value] }));
   const MODE_LABELS: Record<EntryMode, string> = { preview: "Read", write: "Write", split: "Split" };
   const SHORTCUTS: [string, string[]][] = [
     ["Open settings", ["Mod", ","]],
@@ -64,6 +90,10 @@
             <button aria-pressed={theme === value} onclick={() => (theme = value as Theme)}>{label}</button>
           {/each}
         </div>
+      </div>
+      <div class="setting">
+        <span>Interface font</span>
+        <Select options={FONT_OPTIONS} bind:value={uiFont} label="Interface font" optionStyle={fontStyle} />
       </div>
       <div class="setting">
         <span id="accent-label">Accent colour</span>
@@ -108,6 +138,14 @@
             <button aria-pressed={entryMode === value} onclick={() => (entryMode = value as EntryMode)}>{label}</button>
           {/each}
         </div>
+      </div>
+      <div class="setting">
+        <span>Writing font</span>
+        <Select options={FONT_OPTIONS} bind:value={writingFont} label="Writing font" optionStyle={fontStyle} />
+      </div>
+      <div class="setting">
+        <span>Reading font</span>
+        <Select options={FONT_OPTIONS} bind:value={readingFont} label="Reading font" optionStyle={fontStyle} />
       </div>
     </section>
 

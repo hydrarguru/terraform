@@ -6,6 +6,10 @@
       "name": "electrobun-svelte",
       "dependencies": {
         "@fontsource-variable/epilogue": "^5.3.1",
+        "@fontsource-variable/inter": "^5.3.2",
+        "@fontsource-variable/jetbrains-mono": "^5.3.1",
+        "@fontsource-variable/literata": "^5.3.1",
+        "@fontsource-variable/newsreader": "^5.3.1",
         "@lucide/svelte": "^1.90.0",
         "marked": "^18.4.1",
         "yaml": "^2.9.1",
@@ -74,6 +78,14 @@
     "@esbuild/win32-x64": ["@esbuild/win32-x64@0.28.2", "https://registry.npmjs.org/@esbuild/win32-x64/-/win32-x64-0.28.2.tgz", {"os": ["win32"], "cpu": ["x64"]}, "sha512-5ebpxr3nWMzrL/rnUI755Jkuee0bHL/Gq0WTF9lvcpv73wAp5eu8MfBUgWK9bhWvZjj7yX8etf/8tI8Ney695g=="],
 
     "@fontsource-variable/epilogue": ["@fontsource-variable/epilogue@5.3.1", "", {}, ""],
+
+    "@fontsource-variable/inter": ["@fontsource-variable/inter@5.3.2", "", {}, ""],
+
+    "@fontsource-variable/jetbrains-mono": ["@fontsource-variable/jetbrains-mono@5.3.1", "", {}, ""],
+
+    "@fontsource-variable/literata": ["@fontsource-variable/literata@5.3.1", "", {}, ""],
+
+    "@fontsource-variable/newsreader": ["@fontsource-variable/newsreader@5.3.1", "", {}, ""],
 
     "@jridgewell/gen-mapping": ["@jridgewell/gen-mapping@0.3.13", "https://registry.npmjs.org/@jridgewell/gen-mapping/-/gen-mapping-0.3.13.tgz", {"dependencies": {"@jridgewell/trace-mapping": "^0.3.24", "@jridgewell/sourcemap-codec": "^1.5.0"}}, "sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA=="],
 

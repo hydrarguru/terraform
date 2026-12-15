@@ -27,7 +27,16 @@
   import { caretPoint } from "./caret";
   import SidebarToggle from "./SidebarToggle.svelte";
   import { createAutosave, describeError, linkAction, parseTags } from "./editing";
-  import { linePrefix, link, wrap, type Edit } from "./formatting";
+  import {
+    continueList,
+    indentList,
+    indentText,
+    linePrefix,
+    link,
+    toggleList,
+    wrap,
+    type Edit,
+  } from "./formatting";
   import TypeIcon from "./TypeIcon.svelte";
   import { imageFileName, insertImageMarkdown, isImageFile, safeImageName } from "./images";
   import LinkSuggestions from "./LinkSuggestions.svelte";
@@ -320,7 +329,26 @@
       if (!event.repeat) applyFormat(format.edit);
       return;
     }
-    if (suggestions.length === 0) return;
+    if (suggestions.length === 0) {
+      if (!entry || !textarea || event.isComposing) return;
+      const start = textarea.selectionStart;
+      const end = textarea.selectionEnd;
+      const modifier = event.metaKey || event.ctrlKey || event.altKey;
+      if (event.key === "Enter" && !event.shiftKey && !modifier) {
+        const edit = continueList(entry.body, start, end);
+        if (!edit) return;
+        event.preventDefault();
+        applyFormat(() => edit);
+      } else if (event.key === "Tab" && !modifier) {
+        event.preventDefault();
+        const direction = event.shiftKey ? "out" : "in";
+        const edit =
+          indentList(entry.body, start, end, direction) ??
+          indentText(entry.body, start, end, direction);
+        if (edit) applyFormat(() => edit);
+      }
+      return;
+    }
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       const step = event.key === "ArrowDown" ? 1 : -1;
@@ -360,8 +388,8 @@
     { icon: Heading1, title: "Heading 1", keys: ["Mod", "Alt", "1"], edit: (b, s, e) => linePrefix(b, s, e, "# ", true) },
     { icon: Heading2, title: "Heading 2", keys: ["Mod", "Alt", "2"], edit: (b, s, e) => linePrefix(b, s, e, "## ", true) },
     { icon: Heading3, title: "Heading 3", keys: ["Mod", "Alt", "3"], edit: (b, s, e) => linePrefix(b, s, e, "### ", true) },
-    { icon: List, title: "Bullet list", keys: ["Mod", "Shift", "8"], edit: (b, s, e) => linePrefix(b, s, e, "- ") },
-    { icon: ListOrdered, title: "Numbered list", keys: ["Mod", "Shift", "7"], edit: (b, s, e) => linePrefix(b, s, e, "1. ") },
+    { icon: List, title: "Bullet list", keys: ["Mod", "Shift", "8"], edit: (b, s, e) => toggleList(b, s, e, "bullet") },
+    { icon: ListOrdered, title: "Numbered list", keys: ["Mod", "Shift", "7"], edit: (b, s, e) => toggleList(b, s, e, "ordered") },
     { icon: Quote, title: "Quote", keys: ["Mod", "Shift", "9"], edit: (b, s, e) => linePrefix(b, s, e, "> ") },
     { icon: Code, title: "Inline code", keys: ["Mod", "Shift", "C"], edit: (b, s, e) => wrap(b, s, e, "`", "code") },
     { icon: Link, title: "Link", keys: ["Mod", "K"], edit: (b, s, e) => link(b, s, e) },
@@ -383,7 +411,11 @@
     const result = edit(entry.body, textarea.selectionStart, textarea.selectionEnd);
     textarea.focus();
     textarea.setSelectionRange(result.from, result.to);
-    document.execCommand("insertText", false, result.text);
+    if (result.text === "") {
+      if (result.from !== result.to) document.execCommand("delete");
+    } else {
+      document.execCommand("insertText", false, result.text);
+    }
     textarea.setSelectionRange(...result.select);
     trackCaret();
   }

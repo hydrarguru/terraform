@@ -14,10 +14,30 @@ export type CursorMode = (typeof CURSOR_MODES)[number];
 export const CURSOR_FILLS = ["outline", "filled"] as const;
 export type CursorFill = (typeof CURSOR_FILLS)[number];
 
+export const EDITOR_FONTS = [
+  "epilogue",
+  "inter",
+  "literata",
+  "newsreader",
+  "jetbrains-mono",
+] as const;
+export type EditorFont = (typeof EDITOR_FONTS)[number];
+
+export const EDITOR_FONT_STACKS: Record<EditorFont, string> = {
+  epilogue: '"Epilogue Variable", ui-sans-serif, system-ui, sans-serif',
+  inter: '"Inter Variable", ui-sans-serif, system-ui, sans-serif',
+  literata: '"Literata Variable", Georgia, serif',
+  newsreader: '"Newsreader Variable", Georgia, serif',
+  "jetbrains-mono": '"JetBrains Mono Variable", ui-monospace, monospace',
+};
+
 const CURSOR_FILL_KEY = "terra.cursor.fill";
 const CURSOR_KEY = "terra.cursor";
 const THEME_KEY = "terra.theme";
 const ENTRY_MODE_KEY = "terra.entry.mode";
+const UI_FONT_KEY = "terra.font.ui";
+const WRITING_FONT_KEY = "terra.font.writing";
+const READING_FONT_KEY = "terra.font.reading";
 const ZOOM_KEY = "terra.zoom";
 
 const readChoice = <T extends string>(
@@ -55,6 +75,24 @@ export const readEntryMode = (storage: KeyValueStorage): EntryMode =>
 
 export const saveEntryMode = (storage: KeyValueStorage, mode: EntryMode): void =>
   storage.setItem(ENTRY_MODE_KEY, mode);
+
+export const readUiFont = (storage: KeyValueStorage): EditorFont =>
+  readChoice(storage, UI_FONT_KEY, EDITOR_FONTS);
+
+export const saveUiFont = (storage: KeyValueStorage, font: EditorFont): void =>
+  storage.setItem(UI_FONT_KEY, font);
+
+export const readWritingFont = (storage: KeyValueStorage): EditorFont =>
+  readChoice(storage, WRITING_FONT_KEY, EDITOR_FONTS);
+
+export const saveWritingFont = (storage: KeyValueStorage, font: EditorFont): void =>
+  storage.setItem(WRITING_FONT_KEY, font);
+
+export const readReadingFont = (storage: KeyValueStorage): EditorFont =>
+  readChoice(storage, READING_FONT_KEY, EDITOR_FONTS);
+
+export const saveReadingFont = (storage: KeyValueStorage, font: EditorFont): void =>
+  storage.setItem(READING_FONT_KEY, font);
 
 export const readZoom = (storage: KeyValueStorage): number => {
   const stored = Number(storage.getItem(ZOOM_KEY) || NaN);

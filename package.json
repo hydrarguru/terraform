@@ -1,6 +1,6 @@
 {
   "name": "terraform",
-  "version": "1.13.2",
+  "version": "1.14.0",
   "description": "Electrobun app with Svelte and Vite HMR",
   "type": "module",
   "scripts": {
@@ -10,6 +10,10 @@
   },
   "dependencies": {
     "@fontsource-variable/epilogue": "^5.3.1",
+    "@fontsource-variable/inter": "^5.3.2",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource-variable/literata": "^5.3.1",
+    "@fontsource-variable/newsreader": "^5.3.1",
     "@lucide/svelte": "^1.90.0",
     "marked": "^18.4.1",
     "yaml": "^2.9.1"

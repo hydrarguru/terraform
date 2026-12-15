@@ -2,12 +2,18 @@ import { describe, expect, test } from "bun:test";
 import {
   readCursorFill,
   readCursorMode,
+  readReadingFont,
+  readUiFont,
+  readWritingFont,
   readEntryMode,
   readTheme,
   readZoom,
   resolveTheme,
   saveCursorFill,
   saveCursorMode,
+  saveReadingFont,
+  saveUiFont,
+  saveWritingFont,
   saveEntryMode,
   saveTheme,
   saveZoom,
@@ -105,5 +111,30 @@ describe("zoom", () => {
       storage.setItem("terra.zoom", stored);
       expect(readZoom(storage)).toBe(1);
     }
+  });
+});
+
+describe("interface, writing and reading fonts", () => {
+  test("default to Epilogue and are saved independently", () => {
+    const storage = memory();
+    expect(readWritingFont(storage)).toBe("epilogue");
+    expect(readReadingFont(storage)).toBe("epilogue");
+    expect(readUiFont(storage)).toBe("epilogue");
+    saveUiFont(storage, "inter");
+    saveWritingFont(storage, "jetbrains-mono");
+    saveReadingFont(storage, "literata");
+    expect(readUiFont(storage)).toBe("inter");
+    expect(readWritingFont(storage)).toBe("jetbrains-mono");
+    expect(readReadingFont(storage)).toBe("literata");
+  });
+
+  test("fall back to Epilogue for an unknown stored value", () => {
+    const storage = memory();
+    storage.setItem("terra.font.writing", "comic-sans");
+    storage.setItem("terra.font.reading", "comic-sans");
+    storage.setItem("terra.font.ui", "comic-sans");
+    expect(readUiFont(storage)).toBe("epilogue");
+    expect(readWritingFont(storage)).toBe("epilogue");
+    expect(readReadingFont(storage)).toBe("epilogue");
   });
 });

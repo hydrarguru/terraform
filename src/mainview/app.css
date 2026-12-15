@@ -37,6 +37,8 @@
   --shadow-card: 0 20px 40px oklch(20% 0 0 / 0.16);
 
   --font-ui: "Epilogue Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-writing: var(--font-ui);
+  --font-reading: var(--font-ui);
   --tracking-display: -0.04em;
   --radius-card: 14px;
   --radius-control: 999px;
@@ -948,8 +950,15 @@ input:focus-visible {
 
 .pane textarea,
 .preview {
-  font: var(--prose-size) / var(--prose-leading) var(--font-ui);
   color: var(--color-ink-2);
+}
+
+.pane textarea {
+  font: var(--prose-size) / var(--prose-leading) var(--font-writing);
+}
+
+.preview {
+  font: var(--prose-size) / var(--prose-leading) var(--font-reading);
 }
 
 .pane textarea {
