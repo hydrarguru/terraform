@@ -207,8 +207,7 @@ describe("holes", () => {
 });
 
 describe("markers", () => {
-  const layerWith = (markers: object) =>
-    `<g data-layer-id="a" data-name="L">${markers}</g>`;
+  const layerWith = (markers: string) => `<g data-layer-id="a" data-name="L">${markers}</g>`;
 
   test("round-trips linked and plain markers with special characters", () => {
     const doc = sample();

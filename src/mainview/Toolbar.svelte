@@ -1,10 +1,10 @@
 <script lang="ts" module>
-  export type Tool = "select" | "direct" | "pen" | "rotate" | "scale" | "hand";
+  export type Tool = "select" | "direct" | "pen" | "rotate" | "scale" | "marker" | "hand";
 </script>
 
 <script lang="ts">
   import { arrowNav } from "./keyboard";
-  import { Hand, MousePointer2, PenTool, RotateCw, Scaling, SquareDashedMousePointer } from "@lucide/svelte";
+  import { Hand, MapPin, MousePointer2, PenTool, RotateCw, Scaling, SquareDashedMousePointer } from "@lucide/svelte";
 
   let { tool, onChange }: { tool: Tool; onChange: (tool: Tool) => void } = $props();
 
@@ -14,6 +14,7 @@
     { id: "pen", label: "Pen", key: "P", icon: PenTool },
     { id: "rotate", label: "Rotate", key: "R", icon: RotateCw },
     { id: "scale", label: "Scale", key: "S", icon: Scaling },
+    { id: "marker", label: "Marker", key: "M", icon: MapPin },
     { id: "hand", label: "Hand", key: "H", icon: Hand },
   ] as const;
 </script>

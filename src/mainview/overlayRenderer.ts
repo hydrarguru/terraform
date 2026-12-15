@@ -1,7 +1,7 @@
 import { contourShapes, shapeBounds } from "../core/bezier";
 import type { AnchorPart } from "../core/ops";
 import type { PenState } from "../core/pen";
-import type { Anchor, Shape } from "../core/vector";
+import type { Anchor, Marker, Shape } from "../core/vector";
 
 export type LayerOutline = { color: string; active: boolean; shapes: Shape[] };
 import type { Camera, Viewport } from "../core/viewCamera";
@@ -10,6 +10,7 @@ const ACCENT = "#2f7cf6";
 const LOCKED = "#f2a900";
 const HANDLE_PIXELS = 4;
 const ANCHOR_PIXELS = 4;
+const MARKER_PIXELS = 8;
 
 export type OverlayState = {
   camera: Camera;
@@ -18,6 +19,7 @@ export type OverlayState = {
   layerOutlines: LayerOutline[];
   selected: Shape[];
   lockedShapes: Shape[];
+  markers: { marker: Marker; selected: boolean }[];
   showSelectionOutline: boolean;
   emphasizeSelection: boolean;
   pivot: { x: number; y: number } | null;
@@ -125,6 +127,28 @@ function strokeLocked(ctx: CanvasRenderingContext2D, shape: Shape, unit: number,
   drawLockIcon(ctx, shape, unit, view);
 }
 
+function drawMarker(
+  ctx: CanvasRenderingContext2D,
+  marker: Marker,
+  selected: boolean,
+  unit: number,
+) {
+  const radius = MARKER_PIXELS * unit;
+  ctx.beginPath();
+  ctx.arc(marker.x, marker.y, radius, 0, Math.PI * 2);
+  ctx.fillStyle = marker.entry ? ACCENT : "#fff";
+  ctx.fill();
+  ctx.lineWidth = 2 * unit;
+  ctx.strokeStyle = marker.entry ? "#fff" : ACCENT;
+  ctx.stroke();
+  if (!selected) return;
+  ctx.beginPath();
+  ctx.arc(marker.x, marker.y, radius + 3 * unit, 0, Math.PI * 2);
+  ctx.lineWidth = 1.5 * unit;
+  ctx.strokeStyle = ACCENT;
+  ctx.stroke();
+}
+
 export function drawOverlay(ctx: CanvasRenderingContext2D, state: OverlayState) {
   const { camera, viewport, ratio } = state;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -154,6 +178,8 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, state: OverlayState) 
   ctx.globalAlpha = 1;
 
   for (const shape of state.lockedShapes) strokeLocked(ctx, shape, unit, view);
+
+  for (const { marker, selected } of state.markers) drawMarker(ctx, marker, selected, unit);
 
   for (const shape of state.selected) {
     if (shape.anchors.length < 2) continue;

@@ -42,10 +42,7 @@ export const updateMarker = (doc: MapDocument, id: string, patch: MarkerPatch): 
 export const removeMarker = (doc: MapDocument, id: string): MapDocument =>
   mapMarkers(doc, (marker) => (marker.id === id ? null : marker));
 
-export function findMarker(
-  doc: MapDocument,
-  id: string,
-): { marker: Marker; layer: Layer } | null {
+export function findMarker(doc: MapDocument, id: string): { marker: Marker; layer: Layer } | null {
   for (const layer of doc.layers) {
     const marker = markersOf(layer).find((candidate) => candidate.id === id);
     if (marker) return { marker, layer };
@@ -53,12 +50,7 @@ export function findMarker(
   return null;
 }
 
-export function pickMarker(
-  doc: MapDocument,
-  x: number,
-  y: number,
-  radius: number,
-): string | null {
+export function pickMarker(doc: MapDocument, x: number, y: number, radius: number): string | null {
   for (let l = doc.layers.length - 1; l >= 0; l--) {
     const layer = doc.layers[l]!;
     if (!layer.visible || layer.locked) continue;

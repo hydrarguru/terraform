@@ -268,7 +268,7 @@
     {/if}
     <section class="content">
       {#if mapOpen}
-        <MapCanvas {sidebarOpen} onToggleSidebar={toggleSidebar} {cursorMode} {cursorFill} />
+        <MapCanvas {sidebarOpen} onToggleSidebar={toggleSidebar} {cursorMode} {cursorFill} {entries} onOpenEntry={(name) => afterSave(() => show(name))} />
       {:else}
       {#if tabs.length > 0}
         <div class="tabs" role="tablist" aria-label="Open entries" use:arrowNav={{ selector: 'button[role="tab"]', orientation: "horizontal" }}>

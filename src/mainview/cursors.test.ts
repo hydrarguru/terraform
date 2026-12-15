@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { cursorStyle } from "./cursors";
 
-const TOOLS = ["select", "direct", "pen", "hand", "rotate", "scale"] as const;
+const TOOLS = ["select", "direct", "pen", "hand", "rotate", "scale", "marker"] as const;
 
 describe("cursorStyle", () => {
   test("embeds the layer colour", () => {

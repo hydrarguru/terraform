@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import type { Anchor, MapDocument, Shape } from "../core/vector";
+  import { addMarker, findMarker, moveMarker, pickMarker, removeMarker, updateMarker } from "../core/markers";
+  import type { EntrySummary } from "../shared/api";
   import { emptyDocument, layerColor, newId } from "../core/vector";
   import { createHistory } from "../core/history";
   import { rollSeed } from "../core/generate";
@@ -42,6 +44,7 @@
   import { type CursorFill, type CursorMode } from "./preferences";
   import { cursorStyle } from "./cursors";
   import GenerateDialog from "./GenerateDialog.svelte";
+  import MarkerDialog from "./MarkerDialog.svelte";
   import MergeLayerDialog, { NEW_LAYER } from "./MergeLayerDialog.svelte";
   import { type GenerateParams, generateInWorker } from "./generateWorker";
   import { ignoresGlobalShortcuts } from "./keyboard";
@@ -61,6 +64,7 @@
     | { kind: "marquee"; start: Point; end: Point; additive: boolean; base: string[] }
     | { kind: "rotate"; base: MapDocument; ids: string[]; pivot: Point; from: number }
     | { kind: "scale"; base: MapDocument; ids: string[]; pivot: Point; from: number }
+    | { kind: "marker"; base: MapDocument; id: string; grab: Point }
     | { kind: "pen" };
 
   let {
@@ -68,11 +72,15 @@
     onToggleSidebar,
     cursorMode,
     cursorFill,
+    entries,
+    onOpenEntry,
   }: {
     sidebarOpen: boolean;
     onToggleSidebar: () => void;
     cursorMode: CursorMode;
     cursorFill: CursorFill;
+    entries: EntrySummary[];
+    onOpenEntry: (name: string) => void;
   } = $props();
 
   const DEFAULT_NAME = "Map";
@@ -80,12 +88,14 @@
   const WHEEL_SENSITIVITY = 0.0015;
   const PICK_PIXELS = 6;
   const PEN_CLOSE_PIXELS = 8;
+  const MARKER_PIXELS = 10;
   const TOOL_KEYS: Record<string, Tool> = {
     v: "select",
     a: "direct",
     p: "pen",
     r: "rotate",
     s: "scale",
+    m: "marker",
     h: "hand",
   };
   const DEFAULT_TOOL: Tool = "hand";
@@ -101,6 +111,8 @@
   let tool = $state<Tool>("select");
   let selectedIds = $state.raw<string[]>([]);
   let selectedAnchor = $state.raw<AnchorRef | null>(null);
+  let selectedMarkerId = $state<string | null>(null);
+  let editingMarkerId = $state<string | null>(null);
   let pen = $state.raw<PenState>(null);
   let activeLayerId = $state(initial.layers[0]!.id);
   let style = $state({ fill: "#6a9a55", stroke: "#2d4a28", strokeWidth: 2 });
@@ -164,6 +176,12 @@
       .flatMap((layer) => layer.shapes.filter((shape) => shape.locked && inView.has(shape.id)));
   }
 
+  function visibleMarkers() {
+    return doc.layers.flatMap((layer) =>
+      layer.visible ? (layer.markers ?? []).map((marker) => ({ marker, selected: marker.id === selectedMarkerId })) : [],
+    );
+  }
+
   function paint() {
     const ratio = window.devicePixelRatio || 1;
     if (sceneDirty) {
@@ -185,6 +203,7 @@
         ratio,
         layerOutlines: layerOutlines(),
         lockedShapes: lockedInView(),
+        markers: visibleMarkers(),
         selected: selectedIds.flatMap((id) => findShape(doc, id)?.shape ?? []),
         showSelectionOutline: !showLayerColors,
         emphasizeSelection: tool === "select",
@@ -212,6 +231,7 @@
     doc = next;
     renderer.setDocument(next);
     selectedIds = selectedIds.filter((id) => findShape(next, id));
+    if (selectedMarkerId && !findMarker(next, selectedMarkerId)) selectedMarkerId = null;
     if (selectedAnchor && !findShape(next, selectedAnchor.shapeId)) selectedAnchor = null;
     if (!next.layers.some((layer) => layer.id === activeLayerId)) activeLayerId = next.layers[0]!.id;
     invalidate(true);
@@ -303,10 +323,38 @@
     }
   }
 
+  function onDoubleClick(event: MouseEvent) {
+    if (tool === "pen") {
+      finishPen();
+      return;
+    }
+    if (tool !== "select") return;
+    const id = markerAt(worldPoint(event));
+    const marker = id ? findMarker(doc, id)?.marker : null;
+    if (!id || !marker) return;
+    if (marker.entry && entries.some((entry) => entry.name === marker.entry)) onOpenEntry(marker.entry);
+    else editingMarkerId = id;
+  }
+
   function openMenu(event: MouseEvent) {
     event.preventDefault();
     if (pen) {
       menu = null;
+      return;
+    }
+    const markerId = markerAt(worldPoint(event));
+    if (markerId) {
+      selectedMarkerId = markerId;
+      selectedIds = [];
+      invalidate(false);
+      menu = {
+        x: event.clientX,
+        y: event.clientY,
+        groups: [[
+          { label: "Edit marker", run: () => (editingMarkerId = markerId) },
+          { label: "Delete", hint: DELETE_HINT, danger: true, run: deleteSelection },
+        ]],
+      };
       return;
     }
     const id = pickAt(worldPoint(event));
@@ -491,7 +539,31 @@
     return { x: anchor.x, y: anchor.y };
   }
 
+  function pressMarkerTool(point: Point) {
+    const layer = doc.layers.find((candidate) => candidate.id === activeLayerId);
+    if (!layer || layer.locked || !layer.visible) return;
+    const added = addMarker(doc, layer.id, point.x, point.y);
+    selectedMarkerId = added.id;
+    selectedIds = [];
+    commit(added.doc);
+  }
+
+  function markerAt(point: Point): string | null {
+    return pickMarker(doc, point.x, point.y, MARKER_PIXELS / camera.zoom);
+  }
+
   function pressSelect(point: Point, additive: boolean) {
+    const markerId = markerAt(point);
+    if (markerId) {
+      const { marker } = findMarker(doc, markerId)!;
+      selectedMarkerId = markerId;
+      selectedIds = [];
+      selectedAnchor = null;
+      drag = { kind: "marker", base: doc, id: markerId, grab: { x: marker.x - point.x, y: marker.y - point.y } };
+      invalidate(false);
+      return;
+    }
+    selectedMarkerId = null;
     const id = pickAt(point);
     if (!id) {
       if (!additive) selectedIds = [];
@@ -584,7 +656,8 @@
       return;
     }
     const point = worldPoint(event);
-    if (tool === "select") pressSelect(point, event.shiftKey);
+    if (tool === "marker") pressMarkerTool(point);
+    else if (tool === "select") pressSelect(point, event.shiftKey);
     else if (tool === "direct") pressDirect(point);
     else if (tool === "rotate" || tool === "scale") pressTransform(point, tool);
     else pressPen(point);
@@ -620,6 +693,8 @@
       const dx = point.x - start.x;
       const dy = point.y - start.y;
       apply(ids.reduce((next, id) => updateShape(next, id, (shape) => moveShape(shape, dx, dy)), base));
+    } else if (drag.kind === "marker") {
+      apply(moveMarker(drag.base, drag.id, point.x + drag.grab.x, point.y + drag.grab.y));
     } else if (drag.kind === "rotate" || drag.kind === "scale") {
       dragTransform(drag, point, event.shiftKey || snapRotation);
     } else if (drag.kind === "marquee") {
@@ -640,7 +715,7 @@
   }
 
   function onPointerUp() {
-    const transforming = drag?.kind === "move" || drag?.kind === "anchor" || drag?.kind === "rotate" || drag?.kind === "scale";
+    const transforming = drag?.kind === "move" || drag?.kind === "marker" || drag?.kind === "anchor" || drag?.kind === "rotate" || drag?.kind === "scale";
     if (drag && transforming && doc !== (drag as { base: MapDocument }).base) {
       history.commit(doc);
     }
@@ -665,6 +740,10 @@
       const trimmed = deleteAnchor(shape, index);
       selectedAnchor = null;
       commit(trimmed ? updateShape(doc, shapeId, () => trimmed) : removeShape(doc, shapeId));
+      return;
+    }
+    if (selectedMarkerId) {
+      commit(removeMarker(doc, selectedMarkerId));
       return;
     }
     if (selectedIds.length === 0) return;
@@ -700,6 +779,7 @@
       spaceHeld = true;
     } else if (key === "escape") {
       pen = null;
+      selectedMarkerId = null;
       selectedIds = [];
       selectedAnchor = null;
       invalidate(false);
@@ -819,7 +899,7 @@
     onpointermove={onPointerMove}
     onpointerup={onPointerUp}
     onpointercancel={onPointerUp}
-    ondblclick={() => tool === "pen" && finishPen()}
+    ondblclick={onDoubleClick}
   ></canvas>
   <Toolbar {tool} onChange={setTool} />
   {#if firstSelected}
@@ -872,6 +952,21 @@
     cursor={cursorMode === "custom" ? cursorStyle("select", activeColor, cursorFill === "filled") : undefined}
     onClose={() => (menu = null)}
   />
+{/if}
+{#if editingMarkerId}
+  {@const editing = findMarker(doc, editingMarkerId)?.marker}
+  {#if editing}
+    <MarkerDialog
+      {entries}
+      entry={editing.entry}
+      label={editing.label ?? ""}
+      onCancel={() => (editingMarkerId = null)}
+      onSave={(patch) => {
+        commit(updateMarker(doc, editing.id, patch));
+        editingMarkerId = null;
+      }}
+    />
+  {/if}
 {/if}
 {#if generating}<GenerateDialog onGenerate={generate} onClose={() => (generating = null)} />{/if}
 {#if mergeChoice}
@@ -942,6 +1037,7 @@
   }
 
   .tool-pen,
+  .tool-marker,
   .tool-rotate,
   .tool-scale {
     cursor: crosshair;
