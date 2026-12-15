@@ -6,6 +6,8 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 
 ## [Unreleased]
 
+## [1.15.0] - 2026-12-15
+
 ### Fixed
 
 - Closing the window saves the open entry first. If the save fails, the window stays open and shows the error; closing again closes without saving.
@@ -14,6 +16,7 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 
 ### Added
 
+- Windows: a frameless window with custom minimize, maximize and close controls.
 - The map view is remembered per world, so the app reopens on the map if that is where you left it, alongside the open entry tabs and the selected tab.
 - Editor: lists continue on Enter, numbered lists increment, Tab and Shift+Tab nest and un-nest items (ordered sublists start at 1 and outdented items continue the parent numbering), and Enter on an empty item leaves the list. Tab keeps focus in the editor and indents plain lines by two spaces. The list buttons number lines sequentially and convert between bullet and numbered lists.
 - Settings: an interface font for the whole app, plus separate writing and reading fonts (Epilogue, Inter, Literata, Newsreader and JetBrains Mono) in Settings, each option shown in its own font.
@@ -39,6 +42,8 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 
 ### Changed
 
+- The splash globe is in colour: a shaded ocean with solid green dotted continents, replacing the wireframe.
+- Development: oxlint and oxfmt are dev dependencies, `bun run format` formats the code, and checkouts use LF line endings on every platform.
 - Open tabs: the close button is part of the tab.
 - The world folder button is now an icon beside the world name, replacing the path at the bottom of the sidebar.
 - Rename an entry by clicking its title. Enter or clicking away saves, Escape cancels. The Rename button is gone.
@@ -126,7 +131,8 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 - The write caret is tracked, so toggling preview does not reset it.
 - The stored type is kept when saving an entry whose read fails.
 
-[Unreleased]: https://github.com/hydrarguru/terraform/compare/v1.8.0...HEAD
+[Unreleased]: https://github.com/hydrarguru/terraform/compare/v1.15.0...HEAD
+[1.15.0]: https://github.com/hydrarguru/terraform/compare/v1.8.0...v1.15.0
 [1.8.0]: https://github.com/hydrarguru/terraform/compare/v1.5.0...v1.8.0
 [1.5.0]: https://github.com/hydrarguru/terraform/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/hydrarguru/terraform/compare/v1.2.0...v1.4.0
