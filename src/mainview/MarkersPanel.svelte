@@ -1,7 +1,7 @@
 <script lang="ts">
   import { cubicOut } from "svelte/easing";
   import { fly } from "svelte/transition";
-  import { Palette, Trash2, Type } from "@lucide/svelte";
+  import { Palette, Pencil, Trash2, Type } from "@lucide/svelte";
   import { DEFAULT_MARKER_TYPE } from "../core/markerTypes";
   import type { MapDocument, Marker } from "../core/vector";
   import EyeIcon from "./EyeIcon.svelte";
@@ -15,6 +15,7 @@
     showMarkerLabels,
     onToggleLabels,
     onGoTo,
+    onEdit,
     onColor,
     onRemove,
   }: {
@@ -24,6 +25,7 @@
     onToggleMarkers: () => void;
     showMarkerLabels: boolean;
     onToggleLabels: () => void;
+    onEdit: (id: string) => void;
     onColor: (id: string, color: string) => void;
     onGoTo: (id: string) => void;
     onRemove: (id: string) => void;
@@ -75,6 +77,9 @@
           <button class="go" title="Go to marker" onclick={() => onGoTo(marker.id)}>
             <MarkerGlyph type={marker.type ?? DEFAULT_MARKER_TYPE} size={14} />
             <span>{nameOf(marker)}</span>
+          </button>
+          <button class="edit" aria-label="Edit marker" title="Edit marker" onclick={() => onEdit(marker.id)}>
+            <Pencil size={14} aria-hidden="true" />
           </button>
           <label class="color-button" title="Marker colour">
             <Palette size={14} aria-hidden="true" />
@@ -233,6 +238,7 @@
 
   .go:hover,
   .remove:hover,
+  .edit:hover,
   .color-button:hover {
     background: transparent;
   }

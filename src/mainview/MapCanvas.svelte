@@ -1023,6 +1023,7 @@
     {showMarkerLabels}
     onToggleLabels={() => (showMarkerLabels = !showMarkerLabels)}
     onGoTo={goToMarker}
+    onEdit={(id) => (editingMarkerId = id)}
     onColor={(id, color) => commit(updateMarker(doc, id, { color }))}
     onRemove={(id) => commit(removeMarker(doc, id))}
   />
