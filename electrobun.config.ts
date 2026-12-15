@@ -4,7 +4,7 @@ export default {
   app: {
     name: "Terraform",
     identifier: "dev.terra.editor",
-    version: "1.11.1",
+    version: "1.12.0",
   },
   build: {
     mainProcess: "bun",
