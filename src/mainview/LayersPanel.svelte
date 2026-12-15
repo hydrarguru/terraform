@@ -517,11 +517,27 @@
   .objects li {
     display: flex;
     align-items: center;
+    border-radius: 8px;
+  }
+
+  .objects li:hover {
+    background: color-mix(in srgb, var(--layer-color) 14%, transparent);
   }
 
   .objects .rename {
     flex: 1;
     min-width: 0;
+  }
+
+  .object,
+  .object-rename {
+    border-color: transparent;
+    border-radius: 8px;
+  }
+
+  .object:hover,
+  .object-rename:hover {
+    background: transparent;
   }
 
   .object-rename {
@@ -531,13 +547,9 @@
   }
 
   .objects li:hover .object-rename,
+  .picked .object-rename,
   .object-rename:focus-visible {
     opacity: 1;
-  }
-
-  .object,
-  .object-rename {
-    border-radius: 8px;
   }
 
   .object {
@@ -545,17 +557,14 @@
     min-width: 0;
     width: 100%;
     justify-content: flex-start;
-    border-color: transparent;
     font-size: var(--text-sm);
   }
 
-  .object:hover {
-    background: color-mix(in srgb, var(--layer-color) 14%, transparent);
+  .objects li.picked {
+    background: color-mix(in srgb, var(--layer-color) 24%, transparent);
   }
 
-  .picked {
-    border-radius: 8px;
-    background: color-mix(in srgb, var(--layer-color) 24%, transparent);
+  .picked .object {
     font-weight: 700;
   }
 

@@ -112,6 +112,14 @@ describe("deleteAnchor", () => {
 });
 
 describe("layer ops", () => {
+  test("addLayer picks a colour no existing layer uses", () => {
+    const first = addLayer(doc(), "A");
+    const withoutFirstColors = { layers: first.layers.slice(1) };
+    const next = addLayer(withoutFirstColors, "B");
+    const colors = next.layers.map((l, i) => layerColor(l, i));
+    expect(new Set(colors).size).toBe(colors.length);
+  });
+
   test("addLayer appends a visible unlocked layer", () => {
     const next = addLayer(doc(), "Rivers");
     expect(next.layers.at(-1)).toMatchObject({

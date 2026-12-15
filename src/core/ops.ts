@@ -221,6 +221,14 @@ export const setLayerColor = (doc: MapDocument, layerId: string, color: string):
 
 export const renameMap = (doc: MapDocument, name: string): MapDocument => ({ ...doc, name });
 
+const freshLayerColor = (doc: MapDocument): string => {
+  const used = new Set(doc.layers.map((layer, index) => layerColor(layer, index).toLowerCase()));
+  return (
+    LAYER_COLORS.find((color) => !used.has(color)) ??
+    LAYER_COLORS[doc.layers.length % LAYER_COLORS.length]!
+  );
+};
+
 export const addLayer = (doc: MapDocument, name: string): MapDocument => ({
   ...doc,
   layers: [
@@ -230,7 +238,7 @@ export const addLayer = (doc: MapDocument, name: string): MapDocument => ({
       name,
       visible: true,
       locked: false,
-      color: LAYER_COLORS[doc.layers.length % LAYER_COLORS.length],
+      color: freshLayerColor(doc),
       shapes: [],
     },
   ],

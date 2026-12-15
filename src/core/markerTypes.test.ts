@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { MARKER_TYPES, isMarkerType, nextMarkerType } from "./markerTypes";
 
 describe("markerTypes", () => {
-  test("lists the eight types in order without idea", () => {
+  test("lists the sixteen types in order without idea", () => {
     expect([...MARKER_TYPES]).toEqual([
       "place",
       "character",
@@ -12,6 +12,14 @@ describe("markerTypes", () => {
       "castle",
       "port",
       "ruins",
+      "village",
+      "temple",
+      "tavern",
+      "dungeon",
+      "battle",
+      "mountain",
+      "forest",
+      "camp",
     ]);
   });
 
@@ -21,8 +29,8 @@ describe("markerTypes", () => {
   });
 
   test("nextMarkerType wraps in both directions", () => {
-    expect(nextMarkerType("ruins", 1)).toBe("place");
-    expect(nextMarkerType("place", -1)).toBe("ruins");
+    expect(nextMarkerType("camp", 1)).toBe("place");
+    expect(nextMarkerType("place", -1)).toBe("camp");
   });
 
   test("isMarkerType rejects unknown values", () => {

@@ -7,6 +7,14 @@ export const MARKER_TYPES = [
   "castle",
   "port",
   "ruins",
+  "village",
+  "temple",
+  "tavern",
+  "dungeon",
+  "battle",
+  "mountain",
+  "forest",
+  "camp",
 ] as const;
 
 export type MarkerType = (typeof MARKER_TYPES)[number];

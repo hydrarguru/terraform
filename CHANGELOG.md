@@ -6,8 +6,13 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 
 ## [Unreleased]
 
+### Fixed
+
+- A new layer no longer reuses the colour of an existing layer.
+
 ### Added
 
+- Eight more marker types: village, temple, tavern, dungeon, battle, mountain, forest and camp.
 - Markers pane under the layers pane: go to or delete a marker, change its colour, and toggle markers and their labels on the map. Markers are drawn as solid discs in their colour, and the marker dialog shows each type's icon in its dropdown.
 - Rename objects from the layer list or the context menu.
 - Drag layers in the layers pane to reorder them. Locked layers can't be moved, and layers keep their colour when reordered.
