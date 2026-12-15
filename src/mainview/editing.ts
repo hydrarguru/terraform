@@ -1,11 +1,25 @@
 import type { ResolveResult } from "../core/index";
 
-export function parseTags(text: string): string[] {
-  const tags = text
-    .split(",")
-    .map((tag) => tag.trim())
-    .filter(Boolean);
-  return [...new Set(tags)];
+const MAX_SUGGESTIONS = 8;
+
+const sameTag = (a: string) => (b: string) => a.toLowerCase() === b.toLowerCase();
+
+export function addTag(tags: string[], text: string, known: string[]): string[] {
+  const next = [...tags];
+  for (const raw of text.split(",")) {
+    const typed = raw.trim();
+    if (!typed || next.some(sameTag(typed))) continue;
+    next.push(known.find(sameTag(typed)) ?? typed);
+  }
+  return next;
+}
+
+export function suggestTags(known: string[], text: string, current: string[]): string[] {
+  const needle = text.trim().toLowerCase();
+  if (!needle) return [];
+  return known
+    .filter((tag) => tag.toLowerCase().includes(needle) && !current.some(sameTag(tag)))
+    .slice(0, MAX_SUGGESTIONS);
 }
 
 export function createAutosave<T>(
