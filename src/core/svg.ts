@@ -1,6 +1,7 @@
 import {
   type Anchor,
   type Layer,
+  type Marker,
   type MapDocument,
   type Shape,
   type TerrainSpec,
@@ -54,12 +55,18 @@ function serializeShape(shape: Shape): string {
   return `<path data-id="${escapeText(shape.id)}"${group}${role}${terrain}${locked} d="${pathData(shape)}" fill="${escapeText(fill)}" stroke="${escapeText(stroke)}" stroke-width="${round(shape.strokeWidth)}"${shape.holes?.length ? ' fill-rule="evenodd"' : ""}/>`;
 }
 
+function serializeMarker(marker: Marker): string {
+  const entry = marker.entry ? ` data-entry="${escapeText(marker.entry)}"` : "";
+  const label = marker.label ? ` data-label="${escapeText(marker.label)}"` : "";
+  return `<circle data-id="${escapeText(marker.id)}" data-x="${round(marker.x)}" data-y="${round(marker.y)}"${entry}${label} r="4"/>`;
+}
+
 function serializeLayer(layer: Layer): string {
   const attributes = `data-layer-id="${escapeText(layer.id)}" data-name="${escapeText(layer.name)}" data-visible="${layer.visible}" data-locked="${layer.locked}"${layer.color ? ` data-color="${escapeText(layer.color)}"` : ""}`;
   return `<g ${attributes}>${layer.shapes
     .filter((s) => s.anchors.length >= 2)
     .map(serializeShape)
-    .join("")}</g>`;
+    .join("")}${(layer.markers ?? []).map(serializeMarker).join("")}</g>`;
 }
 
 export const serializeSvg = (doc: MapDocument): string =>
@@ -166,6 +173,19 @@ function parseShape(attributes: Record<string, string>): Shape | null {
   };
 }
 
+function parseMarker(attributes: Record<string, string>): Marker | null {
+  const x = Number(attributes["data-x"]);
+  const y = Number(attributes["data-y"]);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+  return {
+    id: attributes["data-id"] || newId(),
+    x,
+    y,
+    ...(attributes["data-entry"] && { entry: attributes["data-entry"] }),
+    ...(attributes["data-label"] && { label: attributes["data-label"] }),
+  };
+}
+
 export function parseSvg(text: string): MapDocument {
   const layers: Layer[] = [];
   for (const [, openAttributes, body] of text.matchAll(/<g\b([^>]*)>([\s\S]*?)<\/g>/g)) {
@@ -173,6 +193,9 @@ export function parseSvg(text: string): MapDocument {
     const shapes = [...body!.matchAll(/<path\b([^>]*?)\/?>/g)]
       .map(([, pathAttributes]) => parseShape(readAttributes(pathAttributes!)))
       .filter((shape): shape is Shape => shape !== null);
+    const markers = [...body!.matchAll(/<circle\b([^>]*?)\/?>/g)]
+      .map(([, circleAttributes]) => parseMarker(readAttributes(circleAttributes!)))
+      .filter((marker): marker is Marker => marker !== null);
     layers.push({
       id: attributes["data-layer-id"] || newId(),
       name: attributes["data-name"] ?? "Layer",
@@ -180,6 +203,7 @@ export function parseSvg(text: string): MapDocument {
       locked: attributes["data-locked"] === "true",
       ...(attributes["data-color"] && { color: attributes["data-color"] }),
       shapes,
+      ...(markers.length > 0 && { markers }),
     });
   }
   const name = readAttributes(text.match(/<svg\b([^>]*)>/)?.[1] ?? "")["data-name"];

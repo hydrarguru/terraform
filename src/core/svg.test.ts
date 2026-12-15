@@ -205,3 +205,38 @@ describe("holes", () => {
     expect(parseSvg(svg).layers[0]!.shapes[0]!.holes).toEqual([hole]);
   });
 });
+
+describe("markers", () => {
+  const layerWith = (markers: object) =>
+    `<g data-layer-id="a" data-name="L">${markers}</g>`;
+
+  test("round-trips linked and plain markers with special characters", () => {
+    const doc = sample();
+    doc.layers[0]!.markers = [
+      { id: "m1", x: 10.5, y: -3, entry: "Alder & Moor", label: `A "B" <c>` },
+      { id: "m2", x: 0, y: 0 },
+    ];
+    expect(parseSvg(serializeSvg(doc))).toEqual(doc);
+  });
+
+  test("a layer without markers parses without a markers key", () => {
+    expect(parseSvg(serializeSvg(emptyDocument())).layers[0]!.markers).toBeUndefined();
+  });
+
+  test("drops markers with non-finite coordinates", () => {
+    const text = wrap(
+      layerWith(
+        `<circle data-id="bad" data-x="abc" data-y="1"/><circle data-id="ok" data-x="1" data-y="2"/>`,
+      ),
+    );
+    expect(parseSvg(text).layers[0]!.markers).toEqual([{ id: "ok", x: 1, y: 2 }]);
+  });
+
+  test("markers and shapes share a layer", () => {
+    const doc = sample();
+    doc.layers[0]!.markers = [{ id: "m1", x: 1, y: 2 }];
+    const parsed = parseSvg(serializeSvg(doc));
+    expect(parsed.layers[0]!.shapes.length).toBe(2);
+    expect(parsed.layers[0]!.markers?.length).toBe(1);
+  });
+});

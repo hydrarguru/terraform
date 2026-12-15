@@ -32,6 +32,14 @@ export type Shape = {
 
 export const LAYER_COLORS = ["#e4572e", "#17bebb", "#a05cd6", "#f2a900", "#e0407b", "#7cb518"];
 
+export type Marker = {
+  id: string;
+  x: number;
+  y: number;
+  entry?: string;
+  label?: string;
+};
+
 export type Layer = {
   id: string;
   name: string;
@@ -39,6 +47,7 @@ export type Layer = {
   locked: boolean;
   color?: string;
   shapes: Shape[];
+  markers?: Marker[];
 };
 
 export type MapDocument = { name?: string; layers: Layer[] };
