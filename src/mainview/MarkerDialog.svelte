@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { cubicOut } from "svelte/easing";
   import { fade, fly } from "svelte/transition";
   import { modal } from "./keyboard";
@@ -23,9 +24,9 @@
     onCancel: () => void;
   } = $props();
 
-  let chosen = $state(entry ?? "");
-  let text = $state(label);
-  let chosenType = $state<MarkerType>(type ?? DEFAULT_MARKER_TYPE);
+  let chosen = $state(untrack(() => entry ?? ""));
+  let text = $state(untrack(() => label));
+  let chosenType = $state<MarkerType>(untrack(() => type ?? DEFAULT_MARKER_TYPE));
   const typeOptions = MARKER_TYPES.map((value) => ({ value, label: value[0]!.toUpperCase() + value.slice(1) }));
 
   const options = $derived([

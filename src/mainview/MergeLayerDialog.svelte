@@ -3,6 +3,7 @@
 </script>
 
 <script lang="ts">
+  import { untrack } from "svelte";
   import { cubicOut } from "svelte/easing";
   import { fade, fly } from "svelte/transition";
   import { modal } from "./keyboard";
@@ -21,11 +22,11 @@
     onClose: () => void;
   } = $props();
 
-  const options = [
+  const options = $derived([
     ...layers.filter((layer) => !layer.locked).map((layer) => ({ value: layer.id, label: layer.name })),
     { value: NEW_LAYER, label: "New layer" },
-  ];
-  let target = $state(options.some((option) => option.value === initial) ? initial : NEW_LAYER);
+  ]);
+  let target = $state(untrack(() => (options.some((option) => option.value === initial) ? initial : NEW_LAYER)));
 
   function submit() {
     onClose();
