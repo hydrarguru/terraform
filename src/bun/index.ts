@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Api } from "../shared/api";
 import type { TerraRPC } from "../shared/rpc";
+import { createCloseGuard } from "./closeGuard";
 import { openWorld } from "./files";
 import { createService } from "./service";
 
@@ -81,13 +82,18 @@ const handlers: Api = {
   minimizeWindow: async () => mainWindow.minimize(),
   toggleMaximizeWindow: async () =>
     mainWindow.isMaximized() ? mainWindow.unmaximize() : mainWindow.maximize(),
-  closeWindow: async () => mainWindow.close(),
+  closeWindow: async () => void closeGuard.requestClose(),
 };
 
 const rpc = BrowserView.defineRPC<TerraRPC>({
   maxRequestTime: 30000,
   handlers: { requests: handlers, messages: {} },
 });
+
+const closeGuard = createCloseGuard(
+  () => rpc.request.saveBeforeClose({}),
+  () => mainWindow.close(),
+);
 
 if (process.platform === "darwin")
   ApplicationMenu.setApplicationMenu([
@@ -133,8 +139,13 @@ if (process.platform === "darwin")
 
 const mainWindow = new BrowserWindow({
   title: "Terraform",
-  titleBarStyle: process.platform === "darwin" || process.platform === "win32" ? "hiddenInset" : "default",
+  titleBarStyle:
+    process.platform === "darwin" || process.platform === "win32" ? "hiddenInset" : "default",
   url: await getMainViewUrl(),
   rpc,
   frame: { width: 1200, height: 800, x: 120, y: 80 },
 });
+
+mainWindow.on("will-close", (event) =>
+  closeGuard.onWillClose(event as { response?: { allow: boolean } }),
+);

@@ -117,15 +117,19 @@
   );
 
   export async function flush() {
-    await autosave.flush();
+    try {
+      await autosave.flush();
+    } catch (error) {
+      saveError = describeFailure(error);
+      throw error;
+    }
   }
 
   async function flushed(): Promise<boolean> {
     try {
-      await autosave.flush();
+      await flush();
       return true;
-    } catch (error) {
-      saveError = describeFailure(error);
+    } catch {
       return false;
     }
   }

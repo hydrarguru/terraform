@@ -8,6 +8,7 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 
 ### Fixed
 
+- Closing the window saves the open entry first. If the save fails, the window stays open and shows the error; closing again closes without saving.
 - Editor: single line breaks in the text now show as line breaks in Read and Split.
 - A new layer no longer reuses the colour of an existing layer.
 

@@ -9,5 +9,8 @@ type RequestsOf<A> = {
 
 export type TerraRPC = {
   bun: RPCSchema<{ requests: RequestsOf<Api>; messages: {} }>;
-  webview: RPCSchema<{ requests: {}; messages: {} }>;
+  webview: RPCSchema<{
+    requests: { saveBeforeClose: { params: {}; response: boolean } };
+    messages: {};
+  }>;
 };

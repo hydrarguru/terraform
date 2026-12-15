@@ -5,7 +5,7 @@
   import type { EntryType } from "../core/entry";
   import type { EntrySummary } from "../shared/api";
   import { readAccentHue, saveAccentHue } from "./accent";
-  import { api } from "./api";
+  import { api, onBeforeClose } from "./api";
   import { describeError, runAfterFlush } from "./editing";
   import EntryEditor from "./EntryEditor.svelte";
   import EntryList from "./EntryList.svelte";
@@ -152,6 +152,8 @@
 
   const afterSave = (action: () => void | Promise<void>) =>
     runAfterFlush(() => editor?.flush() ?? Promise.resolve(), action);
+
+  onBeforeClose(() => afterSave(() => {}));
 
   function show(name: string | null) {
     if (name) mapOpen = false;
