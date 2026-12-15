@@ -574,6 +574,7 @@
     selectedMarkerId = added.id;
     selectedIds = [];
     commit(added.doc);
+    editingMarkerId = added.id;
   }
 
   function markerAt(point: Point): string | null {
