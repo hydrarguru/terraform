@@ -5,7 +5,7 @@
   import type { EntryType } from "../core/entry";
   import type { EntrySummary } from "../shared/api";
   import { readAccentHue, saveAccentHue } from "./accent";
-  import { api, onBeforeClose } from "./api";
+  import { api, onBeforeClose, onUpdateReady } from "./api";
   import { describeError, runAfterFlush } from "./editing";
   import EntryEditor from "./EntryEditor.svelte";
   import EntryList from "./EntryList.svelte";
@@ -154,6 +154,10 @@
     runAfterFlush(() => editor?.flush() ?? Promise.resolve(), action);
 
   onBeforeClose(() => afterSave(() => {}));
+
+  let readyVersion = $state<string | null>(null);
+  let updateBannerDismissed = $state(false);
+  onUpdateReady((version) => (readyVersion = version));
 
   function show(name: string | null) {
     if (name) mapOpen = false;
@@ -387,7 +391,17 @@
     bind:writingFont
     bind:readingFont
     {worldPath}
+    {readyVersion}
     onChangeWorld={chooseWorld}
     onClose={() => (settingsOpen = false)}
   />
+{/if}
+{#if readyVersion && !updateBannerDismissed}
+  <div class="update-banner" role="status">
+    <span>Terraform {readyVersion} is ready.</span>
+    <button class="primary" onclick={() => api.applyUpdate({})}>Restart to update</button>
+    <button aria-label="Dismiss" onclick={() => (updateBannerDismissed = true)}>
+      <X size={14} aria-hidden="true" />
+    </button>
+  </div>
 {/if}

@@ -3,6 +3,7 @@
   import { fade, fly } from "svelte/transition";
   import { modal } from "./keyboard";
   import { Minus, Plus } from "@lucide/svelte";
+  import { api } from "./api";
   import { ACCENTS } from "./accent";
   import {
     EDITOR_FONT_STACKS,
@@ -29,6 +30,7 @@
     writingFont = $bindable(),
     readingFont = $bindable(),
     worldPath,
+    readyVersion,
     onChangeWorld,
     onClose,
   }: {
@@ -41,9 +43,44 @@
     writingFont: EditorFont;
     readingFont: EditorFont;
     worldPath: string | null;
+    readyVersion: string | null;
     onChangeWorld: () => void;
     onClose: () => void;
   } = $props();
+
+  let appInfo = $state<{ version: string; updatesEnabled: boolean } | null>(null);
+  api.appVersion({}).then((info) => (appInfo = info));
+
+  let updateState = $state<"idle" | "checking" | "downloading" | "current" | "ready" | "failed">("idle");
+  let updateError = $state("");
+  $effect(() => {
+    if (readyVersion) updateState = "ready";
+  });
+
+  function failUpdate(error: string) {
+    updateError = error;
+    updateState = "failed";
+  }
+
+  async function checkForUpdates() {
+    updateState = "checking";
+    const found = await api.checkForUpdate({});
+    if ("error" in found) return failUpdate(found.error);
+    if (!found.available) return void (updateState = "current");
+    updateState = "downloading";
+    const downloaded = await api.downloadUpdate({});
+    if ("error" in downloaded) return failUpdate(downloaded.error);
+    updateState = "ready";
+  }
+
+  const UPDATE_STATUS: Record<typeof updateState, string> = {
+    idle: "",
+    checking: "Checking…",
+    downloading: "Downloading…",
+    current: "Up to date",
+    ready: "",
+    failed: "",
+  };
 
   let entryMode = $state(readEntryMode(localStorage));
   $effect(() => saveEntryMode(localStorage, entryMode));
@@ -178,6 +215,26 @@
         <span class="path" title={worldPath}>{worldPath}</span>
         <button onclick={onChangeWorld}>Change…</button>
       </div>
+    </section>
+
+    <section aria-labelledby="updates-title">
+      <h3 id="updates-title">Updates</h3>
+      <div class="setting">
+        <span>Version {appInfo?.version ?? ""}</span>
+        {#if updateState === "ready"}
+          <button class="primary" onclick={() => api.applyUpdate({})}>Restart to update</button>
+        {:else}
+          <button
+            disabled={!appInfo?.updatesEnabled || updateState === "checking" || updateState === "downloading"}
+            onclick={checkForUpdates}
+          >
+            {appInfo && !appInfo.updatesEnabled ? "Updates are off in dev builds" : "Check for updates"}
+          </button>
+        {/if}
+      </div>
+      <p class="note" aria-live="polite">
+        {updateState === "failed" ? `Couldn't check: ${updateError}` : UPDATE_STATUS[updateState]}
+      </p>
     </section>
 
     <section aria-labelledby="shortcuts-title">
