@@ -1,6 +1,6 @@
 {
   "name": "terraform",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "description": "Electrobun app with Svelte and Vite HMR",
   "type": "module",
   "scripts": {

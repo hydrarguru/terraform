@@ -1,6 +1,6 @@
 # TODO
 
-- Link map locations to entries
+- Marker entry-type icons; keep marker links when an entry is renamed
 - Map labels and text
 - Boolean operations on shapes
 - Decide the 3D view height source (rasterise the vector map or keep terrain noise)
