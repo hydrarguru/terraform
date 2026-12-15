@@ -12,6 +12,9 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 
 ### Added
 
+- Editor: drag the left or right edge of the text pane to widen or narrow it; the width is remembered.
+- Editor: keyboard shortcuts for every formatting button, shown in the button tooltips. Bold is now Cmd/Ctrl+B while typing, instead of toggling the sidebar.
+- Editor: word and character count in the bottom right corner, and the save status shows the time of the last save.
 - Eight more marker types: village, temple, tavern, dungeon, battle, mountain, forest and camp.
 - Markers pane under the layers pane: go to or delete a marker, change its colour, and toggle markers and their labels on the map. Markers are drawn as solid discs in their colour, and the marker dialog shows each type's icon in its dropdown.
 - Rename objects from the layer list or the context menu.
@@ -29,6 +32,10 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 
 ### Changed
 
+- Open tabs: the close button is part of the tab.
+- The world folder button is now an icon beside the world name, replacing the path at the bottom of the sidebar.
+- Rename an entry by clicking its title. Enter or clicking away saves, Escape cancels. The Rename button is gone.
+- Links in read mode use dotted underlines.
 - The map canvas repaints synchronously on resize.
 - The map bar toggle is aligned with the sidebar toggle.
 - The generate dialog's cancel button is red.

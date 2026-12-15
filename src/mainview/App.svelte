@@ -1,6 +1,6 @@
 <script lang="ts">
   import { arrowNav } from "./keyboard";
-  import { Map as MapIcon, Plus, Settings, X } from "@lucide/svelte";
+  import { FolderOpen, Map as MapIcon, Plus, Settings, X } from "@lucide/svelte";
   import { onMount } from "svelte";
   import type { EntryType } from "../core/entry";
   import type { EntrySummary } from "../shared/api";
@@ -223,6 +223,9 @@
     <aside class="sidebar" aria-label="Entries" inert={!sidebarOpen}>
       <div class="sidebar-head">
         <p class="world" title={worldPath}>{worldName}</p>
+        <button class="settings-button" onclick={chooseWorld} aria-label="Choose another world folder" title="Choose another world folder ({worldPath})">
+          <FolderOpen size={16} aria-hidden="true" />
+        </button>
         <button class="primary" onclick={() => (creating = true)}><Plus size={16} aria-hidden="true" />New entry</button>
       </div>
       <input type="search" placeholder="Search entries" aria-label="Search entries" bind:value={query} />
@@ -249,7 +252,6 @@
         onNew={() => (creating = true)}
       />
       <div class="sidebar-foot">
-        <button class="world-path" onclick={chooseWorld} title="Choose another world folder">{worldPath}</button>
         <button class="settings-button" class:active={mapOpen} onclick={() => afterSave(toggleMap)} aria-label="Map" aria-pressed={mapOpen} title="Map">
           <MapIcon size={16} aria-hidden="true" />
         </button>

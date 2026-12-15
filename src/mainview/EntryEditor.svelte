@@ -17,7 +17,6 @@
     Redo2,
     Strikethrough,
     Tag,
-    TextCursorInput,
     Trash2,
     Undo2,
   } from "@lucide/svelte";
@@ -36,10 +35,15 @@
   import { renderMarkdown } from "./markdown";
   import { readEntryMode } from "./preferences";
   import { shortcut } from "./shortcuts";
+  import { countText } from "./textStats";
   import { arePromptsHidden, promptsFor, setPromptsHidden } from "./prompts";
   import { activeLinkQuery, applySuggestion, suggestNames } from "./wikilinks";
 
   const SUGGESTION_ROW_HEIGHT = 30;
+  const COLUMN_WIDTH_KEY = "terra.editor.column";
+  const PANE_EDGE_PX = 12;
+  const MIN_COLUMN = 512;
+  const MAX_COLUMN = 1600;
 
   let {
     name,
@@ -73,6 +77,10 @@
   let message = $state<string | null>(null);
   let saveError = $state<string | null>(null);
   let saving = $state(false);
+  let lastSaved = $state<Date | null>(null);
+  let columnWidth = $state<number | null>(Number(localStorage.getItem(COLUMN_WIDTH_KEY)) || null);
+  let draggingColumn = $state(false);
+  let overPaneEdge = $state(false);
   let railOpen = $state(false);
 
   const toggleRail = () => (railOpen = !railOpen);
@@ -96,6 +104,7 @@
       await api.save({ entry: value });
       saveError = null;
       saving = false;
+      lastSaved = new Date();
       onChanged();
     },
     500,
@@ -117,6 +126,40 @@
   }
 
   const article = (word: string) => (/^[aeiou]/.test(word) ? "an" : "a");
+
+  const stats = $derived(countText(entry?.body ?? ""));
+  const savedAt = $derived(lastSaved?.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+
+  function isOnPaneEdge(event: PointerEvent) {
+    const box = pane!.getBoundingClientRect();
+    return event.clientX < box.left + PANE_EDGE_PX || event.clientX > box.right - PANE_EDGE_PX;
+  }
+
+  function hoverPane(event: PointerEvent) {
+    if (!draggingColumn) overPaneEdge = isOnPaneEdge(event);
+  }
+
+  function dragPane(event: PointerEvent) {
+    if (!isOnPaneEdge(event)) return;
+    event.preventDefault();
+    const startX = event.clientX;
+    const startWidth = columnWidth ?? pane!.parentElement!.clientWidth;
+    const grabbedRight = event.clientX > pane!.getBoundingClientRect().left + PANE_EDGE_PX;
+    pane!.setPointerCapture(event.pointerId);
+    draggingColumn = true;
+    const move = (e: PointerEvent) => {
+      const delta = grabbedRight ? e.clientX - startX : startX - e.clientX;
+      columnWidth = Math.round(Math.min(MAX_COLUMN, Math.max(MIN_COLUMN, startWidth + 2 * delta)));
+    };
+    const stop = () => {
+      draggingColumn = false;
+      pane!.removeEventListener("pointermove", move);
+      pane!.removeEventListener("pointerup", stop);
+      if (columnWidth) localStorage.setItem(COLUMN_WIDTH_KEY, String(columnWidth));
+    };
+    pane!.addEventListener("pointermove", move);
+    pane!.addEventListener("pointerup", stop);
+  }
 
   const html = $derived(entry ? renderMarkdown(entry.body, makeResolver(names)) : "");
 
@@ -246,6 +289,13 @@
   }
 
   function onEditorKeydown(event: KeyboardEvent) {
+    const format = FORMAT_BUTTONS.find((button) => matchesShortcut(event, button.keys));
+    if (format) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat) applyFormat(format.edit);
+      return;
+    }
     if (suggestions.length === 0) return;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
@@ -272,20 +322,37 @@
     caret = result.caret;
   }
 
-  const FORMAT_BUTTONS: { icon: Component; title: string; edit: (body: string, from: number, to: number) => Edit }[] = [
-    { icon: Bold, title: "Bold", edit: (b, s, e) => wrap(b, s, e, "**", "bold") },
-    { icon: Italic, title: "Italic", edit: (b, s, e) => wrap(b, s, e, "*", "italic") },
-    { icon: Strikethrough, title: "Strikethrough", edit: (b, s, e) => wrap(b, s, e, "~~", "text") },
-    { icon: Heading1, title: "Heading 1", edit: (b, s, e) => linePrefix(b, s, e, "# ", true) },
-    { icon: Heading2, title: "Heading 2", edit: (b, s, e) => linePrefix(b, s, e, "## ", true) },
-    { icon: Heading3, title: "Heading 3", edit: (b, s, e) => linePrefix(b, s, e, "### ", true) },
-    { icon: List, title: "Bullet list", edit: (b, s, e) => linePrefix(b, s, e, "- ") },
-    { icon: ListOrdered, title: "Numbered list", edit: (b, s, e) => linePrefix(b, s, e, "1. ") },
-    { icon: Quote, title: "Quote", edit: (b, s, e) => linePrefix(b, s, e, "> ") },
-    { icon: Code, title: "Inline code", edit: (b, s, e) => wrap(b, s, e, "`", "code") },
-    { icon: Link, title: "Link", edit: (b, s, e) => link(b, s, e) },
-    { icon: Brackets, title: "Entry link", edit: (b, s, e) => wrap(b, s, e, "[[", "Name") },
+  type FormatButton = {
+    icon: Component;
+    title: string;
+    keys: string[];
+    edit: (body: string, from: number, to: number) => Edit;
+  };
+
+  const FORMAT_BUTTONS: FormatButton[] = [
+    { icon: Bold, title: "Bold", keys: ["Mod", "B"], edit: (b, s, e) => wrap(b, s, e, "**", "bold") },
+    { icon: Italic, title: "Italic", keys: ["Mod", "I"], edit: (b, s, e) => wrap(b, s, e, "*", "italic") },
+    { icon: Strikethrough, title: "Strikethrough", keys: ["Mod", "Shift", "X"], edit: (b, s, e) => wrap(b, s, e, "~~", "text") },
+    { icon: Heading1, title: "Heading 1", keys: ["Mod", "Alt", "1"], edit: (b, s, e) => linePrefix(b, s, e, "# ", true) },
+    { icon: Heading2, title: "Heading 2", keys: ["Mod", "Alt", "2"], edit: (b, s, e) => linePrefix(b, s, e, "## ", true) },
+    { icon: Heading3, title: "Heading 3", keys: ["Mod", "Alt", "3"], edit: (b, s, e) => linePrefix(b, s, e, "### ", true) },
+    { icon: List, title: "Bullet list", keys: ["Mod", "Shift", "8"], edit: (b, s, e) => linePrefix(b, s, e, "- ") },
+    { icon: ListOrdered, title: "Numbered list", keys: ["Mod", "Shift", "7"], edit: (b, s, e) => linePrefix(b, s, e, "1. ") },
+    { icon: Quote, title: "Quote", keys: ["Mod", "Shift", "9"], edit: (b, s, e) => linePrefix(b, s, e, "> ") },
+    { icon: Code, title: "Inline code", keys: ["Mod", "Shift", "C"], edit: (b, s, e) => wrap(b, s, e, "`", "code") },
+    { icon: Link, title: "Link", keys: ["Mod", "K"], edit: (b, s, e) => link(b, s, e) },
+    { icon: Brackets, title: "Entry link", keys: ["Mod", "Shift", "K"], edit: (b, s, e) => wrap(b, s, e, "[[", "Name") },
   ];
+
+  const keyCode = (key: string) => (/^\d$/.test(key) ? `Digit${key}` : `Key${key}`);
+
+  const matchesShortcut = (event: KeyboardEvent, keys: string[]) =>
+    (event.metaKey || event.ctrlKey) &&
+    event.shiftKey === keys.includes("Shift") &&
+    event.altKey === keys.includes("Alt") &&
+    event.code === keyCode(keys.at(-1)!);
+
+  const buttonTitle = (button: FormatButton) => `${button.title} (${shortcut(button.keys)})`;
 
   function applyFormat(edit: (body: string, from: number, to: number) => Edit) {
     if (!entry || !textarea) return;
@@ -332,12 +399,31 @@
     onCreateRequested(action.name);
   }
 
-  async function submitRename(event: SubmitEvent) {
-    event.preventDefault();
+  function startRename() {
+    newName = name;
+    message = null;
+    renaming = true;
+  }
+
+  function focusAndSelect(input: HTMLInputElement) {
+    input.focus();
+    input.select();
+  }
+
+  async function submitRename() {
+    if (!renaming) return;
+    renaming = false;
+    const next = newName.trim();
+    if (next === "" || next === name) return;
     if (!(await flushed())) return;
-    const result = await api.rename({ oldName: name, newName: newName.trim() });
+    const result = await api.rename({ oldName: name, newName: next });
     if ("error" in result) return void (message = describeError(result.error));
-    onRenamed(newName.trim());
+    onRenamed(next);
+  }
+
+  function onTitleKeydown(event: KeyboardEvent) {
+    if (event.key === "Enter") void submitRename();
+    else if (event.key === "Escape") renaming = false;
   }
 
   async function confirmDelete() {
@@ -365,12 +451,9 @@
           >
         </div>
         <span class="save-state" class:failed={saveError} role="status">
-          {saveError ? "Not saved" : saving ? "Saving…" : "Saved"}
+          {saveError ? "Not saved" : saving ? "Saving…" : savedAt ? `Saved ${savedAt}` : "Saved"}
         </span>
         <div class="actions">
-          <button class="quiet" onclick={() => ((renaming = !renaming), (newName = name), (message = null))}>
-            <TextCursorInput size={16} aria-hidden="true" />Rename
-          </button>
           {#if confirmingDelete}
             <span class="confirm">
               Delete forever?
@@ -384,16 +467,10 @@
         <SidebarToggle side="right" open={railOpen} onToggle={toggleRail} />
       </div>
 
-      <div class="page">
+      <div class="page" style:max-width={columnWidth ? `calc(${columnWidth}px + 2 * var(--space-xl))` : undefined}>
         <div class="column">
-          {#if renaming || saveError || message || choices.length > 0}
+          {#if saveError || message || choices.length > 0}
             <div class="notices">
-              {#if renaming}
-                <form class="rename" onsubmit={submitRename}>
-                  <input bind:value={newName} aria-label="New name" />
-                  <button type="submit" class="primary" disabled={newName.trim() === ""}>Save name</button>
-                </form>
-              {/if}
               {#if saveError}<p class="error">{saveError}</p>{/if}
               {#if message}<p class="error">{message}</p>{/if}
               {#if choices.length > 0}
@@ -408,7 +485,20 @@
           {/if}
 
           <header class="entry-title">
-            <h1>{entry.name}</h1>
+            <h1>
+              {#if renaming}
+                <input
+                  class="title-input"
+                  aria-label="Entry name"
+                  bind:value={newName}
+                  use:focusAndSelect
+                  onblur={submitRename}
+                  onkeydown={onTitleKeydown}
+                />
+              {:else}
+                <button class="title-button" title="Click to rename" onclick={startRename}>{entry.name}</button>
+              {/if}
+            </h1>
             <div class="tags">
               <span class="tag tag-type"><TypeIcon type={entry.type} size={13} />{entry.type}</span>
               <Tag size={14} class="tags-icon" aria-hidden="true" />
@@ -430,7 +520,7 @@
               {#each FORMAT_BUTTONS as button (button.title)}
                 {@const Icon = button.icon}
                 <button
-                  title={button.title}
+                  title={buttonTitle(button)}
                   aria-label={button.title}
                   onmousedown={(e) => e.preventDefault()}
                   onclick={() => applyFormat(button.edit)}><Icon size={17} aria-hidden="true" /></button
@@ -438,7 +528,15 @@
               {/each}
             </div>
           {/if}
-          <div class="pane" bind:this={pane}>
+          <!-- svelte-ignore a11y_no_static_element_interactions -->
+          <div
+            class="pane"
+            class:on-edge={overPaneEdge || draggingColumn}
+            bind:this={pane}
+            onpointermove={hoverPane}
+            onpointerleave={() => (overPaneEdge = false)}
+            onpointerdown={dragPane}
+          >
             {#if mode === "write"}
               <textarea
                 aria-label="Entry text"
@@ -465,6 +563,10 @@
             {/if}
           </div>
         </div>
+      </div>
+      <div class="editor-status" aria-label="Word and character count">
+        <span>{stats.words} {stats.words === 1 ? "word" : "words"}</span>
+        <span>{stats.characters} {stats.characters === 1 ? "character" : "characters"}</span>
       </div>
     </div>
     {#if railOpen}
