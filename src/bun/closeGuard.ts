@@ -2,7 +2,7 @@ export function createCloseGuard(saveOpenWork: () => Promise<boolean>, close: ()
   let state: "open" | "saving" | "approved" = "open";
   let saveFailed = false;
 
-  async function requestClose() {
+  async function requestClose(finish: () => void | Promise<void> = close) {
     if (state !== "open") return;
     state = "saving";
     // A view that cannot answer has crashed or hung, so it has nothing left to save.
@@ -11,7 +11,7 @@ export function createCloseGuard(saveOpenWork: () => Promise<boolean>, close: ()
     const closing = saved || saveFailed;
     saveFailed = !saved;
     state = closing ? "approved" : "open";
-    if (closing) close();
+    if (closing) await finish();
   }
 
   return {

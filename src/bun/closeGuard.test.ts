@@ -24,6 +24,21 @@ describe("close guard", () => {
     expect(closes()).toBe(1);
   });
 
+  test("runs the given finishing action instead of closing", async () => {
+    const { guard, closes } = setup(async () => true);
+    let finished = 0;
+    await guard.requestClose(() => void finished++);
+    expect(finished).toBe(1);
+    expect(closes()).toBe(0);
+  });
+
+  test("does not run the finishing action when saving fails the first time", async () => {
+    const { guard } = setup(async () => false);
+    let finished = 0;
+    await guard.requestClose(() => void finished++);
+    expect(finished).toBe(0);
+  });
+
   test("closes when the view cannot answer", async () => {
     const { guard, closes } = setup(() => Promise.reject(new Error("timeout")));
     await guard.requestClose();
