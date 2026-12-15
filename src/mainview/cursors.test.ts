@@ -19,3 +19,16 @@ describe("cursorStyle", () => {
     for (const style of styles) expect(style.endsWith(", auto")).toBe(true);
   });
 });
+
+describe("marker cursor", () => {
+  test("uses the selected marker type's icon", () => {
+    const castle = decodeURIComponent(cursorStyle("marker", "#000", false, "castle"));
+    const port = decodeURIComponent(cursorStyle("marker", "#000", false, "port"));
+    expect(castle).not.toBe(port);
+    expect(castle).toContain("M22 11H2");
+  });
+
+  test("centres the hotspot", () => {
+    expect(cursorStyle("marker", "#000", false, "castle")).toContain(" 12 12,");
+  });
+});
