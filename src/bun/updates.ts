@@ -12,7 +12,7 @@ const DEV_BUILD: Failure = { error: "Updates are off in dev builds" };
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export function createUpdates(updater: UpdaterLike, onReady: (version: string) => void) {
-  const updatesEnabled = async () => (await updater.localInfo.channel()) !== "dev";
+  const updatesEnabled = async () => (await updater.localInfo.channel()) === "stable";
 
   async function check(): Promise<UpdateCheck> {
     if (!(await updatesEnabled())) return DEV_BUILD;

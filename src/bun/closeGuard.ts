@@ -11,7 +11,14 @@ export function createCloseGuard(saveOpenWork: () => Promise<boolean>, close: ()
     const closing = saved || saveFailed;
     saveFailed = !saved;
     state = closing ? "approved" : "open";
-    if (closing) await finish();
+    if (!closing) return;
+    try {
+      await finish();
+    } catch (error) {
+      // The app is still running, so the next close must save again.
+      state = "open";
+      console.warn("Could not finish closing:", error);
+    }
   }
 
   return {

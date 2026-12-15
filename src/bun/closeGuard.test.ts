@@ -39,6 +39,16 @@ describe("close guard", () => {
     expect(finished).toBe(0);
   });
 
+  test("saves again on the next close when the finishing action fails", async () => {
+    let saves = 0;
+    const { guard, closes } = setup(async () => (saves++, true));
+    await guard.requestClose(() => Promise.reject(new Error("apply failed")));
+    guard.onWillClose(willClose());
+    await Promise.resolve();
+    expect(saves).toBe(2);
+    expect(closes()).toBe(1);
+  });
+
   test("closes when the view cannot answer", async () => {
     const { guard, closes } = setup(() => Promise.reject(new Error("timeout")));
     await guard.requestClose();

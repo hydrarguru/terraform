@@ -62,6 +62,13 @@ describe("updates", () => {
     expect(calls).toEqual({ check: 0, download: 0 });
   });
 
+  test("canary builds never touch the updater", async () => {
+    const { updates, calls } = setup({ channel: "canary", ...available });
+    expect(await updates.appVersion()).toEqual({ version: "1.15.0", updatesEnabled: false });
+    await updates.checkInBackground();
+    expect(calls).toEqual({ check: 0, download: 0 });
+  });
+
   test("check returns the new version", async () => {
     expect(await setup(available).updates.check()).toEqual({ available: "1.16.0" });
   });

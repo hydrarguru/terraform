@@ -87,7 +87,12 @@ const handlers: Api = {
   appVersion: () => updates.appVersion(),
   checkForUpdate: () => updates.check(),
   downloadUpdate: () => updates.download(),
-  applyUpdate: async () => void closeGuard.requestClose(() => Updater.applyUpdate()),
+  applyUpdate: () =>
+    closeGuard.requestClose(async () => {
+      await Updater.applyUpdate();
+      const { error } = Updater.updateInfo();
+      if (error) throw new Error(error);
+    }),
 };
 
 const rpc = BrowserView.defineRPC<TerraRPC>({
