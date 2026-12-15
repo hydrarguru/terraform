@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { LAND_FILL, WATER_FILL } from "../core/generate";
+  import { type Vec, isLand, shade, toScreen } from "./globe";
 
   let {
     progress,
@@ -11,54 +13,48 @@
   const MIN_DURATION_MS = 1800;
   const FADE_MS = 400;
   const SIZE = 220;
-  const TILT = 0.4;
+  const MARGIN = 2;
+  const RADIUS = SIZE / 2 - MARGIN;
   const SPIN_PER_MS = 0.0025;
-  const MERIDIANS = 12;
-  const PARALLELS = [-60, -30, 0, 30, 60];
-  const STEPS = 64;
+  const DOTS = 2600;
+  const DOT_SIZE = 2.2;
+  const RIM_DARKEN = 0.4;
 
   let canvas: HTMLCanvasElement;
   let fading = $state(false);
 
-  type Vec = { x: number; y: number; z: number };
+  const fibonacciSphere = (count: number): Vec[] =>
+    Array.from({ length: count }, (_, i) => {
+      const y = 1 - (2 * (i + 0.5)) / count;
+      const ring = Math.sqrt(1 - y * y);
+      const theta = i * Math.PI * (3 - Math.sqrt(5));
+      return { x: Math.cos(theta) * ring, y, z: Math.sin(theta) * ring };
+    });
 
-  const project = (lon: number, lat: number, spin: number): Vec => {
-    const x = Math.cos(lat) * Math.sin(lon + spin);
-    const z = Math.cos(lat) * Math.cos(lon + spin);
-    const y = Math.sin(lat);
-    return { x, y: y * Math.cos(TILT) - z * Math.sin(TILT), z: y * Math.sin(TILT) + z * Math.cos(TILT) };
-  };
+  const land = fibonacciSphere(DOTS).filter(isLand);
 
-  function drawLine(ctx: CanvasRenderingContext2D, points: Vec[], radius: number) {
-    for (let i = 1; i < points.length; i++) {
-      const a = points[i - 1]!;
-      const b = points[i]!;
-      ctx.globalAlpha = a.z + b.z > 0 ? 0.9 : 0.15;
-      ctx.beginPath();
-      ctx.moveTo(radius * (1 + a.x), radius * (1 - a.y));
-      ctx.lineTo(radius * (1 + b.x), radius * (1 - b.y));
-      ctx.stroke();
-    }
+  function drawOcean(ctx: CanvasRenderingContext2D) {
+    const light = ctx.createRadialGradient(RADIUS * 0.6, RADIUS * 0.5, 0, RADIUS, RADIUS, RADIUS);
+    light.addColorStop(0, shade(WATER_FILL, 0.25));
+    light.addColorStop(0.5, WATER_FILL);
+    light.addColorStop(1, shade(WATER_FILL, -RIM_DARKEN));
+    ctx.fillStyle = light;
+    ctx.beginPath();
+    ctx.arc(RADIUS, RADIUS, RADIUS, 0, Math.PI * 2);
+    ctx.fill();
   }
 
-  function draw(ctx: CanvasRenderingContext2D, spin: number, ink: string) {
-    const radius = SIZE / 2 - 2;
+  function draw(ctx: CanvasRenderingContext2D, spin: number) {
     ctx.clearRect(0, 0, SIZE, SIZE);
     ctx.save();
-    ctx.translate(2, 2);
-    ctx.strokeStyle = ink;
-    ctx.lineWidth = 1.25;
-    ctx.globalAlpha = 1;
-    ctx.beginPath();
-    ctx.arc(radius, radius, radius, 0, Math.PI * 2);
-    ctx.stroke();
-    const ring = (point: (t: number) => Vec) =>
-      drawLine(ctx, Array.from({ length: STEPS + 1 }, (_, i) => point((i / STEPS) * Math.PI * 2)), radius);
-    for (let m = 0; m < MERIDIANS; m++) {
-      const lon = (m / MERIDIANS) * Math.PI * 2;
-      ring((t) => project(lon, t - Math.PI, spin));
+    ctx.translate(MARGIN, MARGIN);
+    drawOcean(ctx);
+    for (const point of land) {
+      const p = toScreen(point, spin);
+      if (p.z <= 0) continue;
+      ctx.fillStyle = shade(LAND_FILL, -(1 - p.z) * RIM_DARKEN);
+      ctx.fillRect(RADIUS * (1 + p.x) - DOT_SIZE / 2, RADIUS * (1 - p.y) - DOT_SIZE / 2, DOT_SIZE, DOT_SIZE);
     }
-    for (const degrees of PARALLELS) ring((t) => project(t, (degrees * Math.PI) / 180, spin));
     ctx.restore();
   }
 
@@ -72,13 +68,12 @@
     canvas.width = canvas.height = Math.round(SIZE * ratio);
     const ctx = canvas.getContext("2d")!;
     ctx.scale(ratio, ratio);
-    const ink = getComputedStyle(canvas).getPropertyValue("--color-accent").trim() || "#6a9a55";
     const start = performance.now();
     let frame = 0;
     let leaving: ReturnType<typeof setTimeout> | undefined;
     const tick = (now: number) => {
       const elapsed = now - start;
-      draw(ctx, elapsed * SPIN_PER_MS, ink);
+      draw(ctx, elapsed * SPIN_PER_MS);
       if (!leaving && ready && elapsed >= MIN_DURATION_MS) {
         fading = true;
         leaving = setTimeout(onDone, FADE_MS);
