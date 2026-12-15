@@ -8,6 +8,7 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 
 ### Added
 
+- Marker types: place, character, faction, event, city, castle, port and ruins. A pill bar at the top center lists them while the Marker tool is active, `M` again cycles (`Shift+M` goes back), and the custom cursor and map pins show the chosen type's icon. The marker dialog can change a marker's type.
 - Markers on the map: a Marker tool (M) drops pins on the active layer. Select, drag and delete them, link a marker to an entry or leave it plain, and double-click a linked marker to open its entry.
 - Lock shapes with Cmd/Ctrl+L or the context menu. Locked shapes get a dashed outline and a lock icon, and an option keeps locked outlines always visible.
 - Live terrain preview in the generate dialog, with a water toggle and lake preview on land.

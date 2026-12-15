@@ -45,6 +45,7 @@
   import { type CursorFill, type CursorMode } from "./preferences";
   import { cursorStyle } from "./cursors";
   import GenerateDialog from "./GenerateDialog.svelte";
+  import MarkerBar from "./MarkerBar.svelte";
   import MarkerDialog from "./MarkerDialog.svelte";
   import MergeLayerDialog, { NEW_LAYER } from "./MergeLayerDialog.svelte";
   import { type GenerateParams, generateInWorker } from "./generateWorker";
@@ -905,7 +906,8 @@
     onpointercancel={onPointerUp}
     ondblclick={onDoubleClick}
   ></canvas>
-  <Toolbar {tool} onChange={setTool} {markerType} onMarkerType={(type) => (markerType = type)} />
+  <Toolbar {tool} onChange={setTool} {markerType} />
+  {#if tool === "marker"}<MarkerBar type={markerType} onChange={(type) => (markerType = type)} />{/if}
   {#if firstSelected}
     <PropertiesBar
       shape={firstSelected}
