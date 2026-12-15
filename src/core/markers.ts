@@ -1,3 +1,4 @@
+import { hitShape } from "./bezier";
 import type { MarkerType } from "./markerTypes";
 import { type Layer, type MapDocument, type Marker, newId } from "./vector";
 
@@ -66,3 +67,23 @@ export function pickMarker(doc: MapDocument, x: number, y: number, radius: numbe
   }
   return null;
 }
+
+export function markersInShapes(doc: MapDocument, shapeIds: string[]): string[] {
+  const shapes = doc.layers
+    .flatMap((layer) => layer.shapes)
+    .filter((shape) => shapeIds.includes(shape.id));
+  return doc.layers
+    .flatMap(markersOf)
+    .filter((marker) => shapes.some((shape) => hitShape(shape, marker.x, marker.y, 0)))
+    .map((marker) => marker.id);
+}
+
+export const shiftMarkers = (
+  doc: MapDocument,
+  ids: string[],
+  dx: number,
+  dy: number,
+): MapDocument =>
+  mapMarkers(doc, (marker) =>
+    ids.includes(marker.id) ? { ...marker, x: marker.x + dx, y: marker.y + dy } : marker,
+  );

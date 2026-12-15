@@ -2,12 +2,14 @@ import { describe, expect, test } from "bun:test";
 import {
   addMarker,
   findMarker,
+  markersInShapes,
   moveMarker,
+  shiftMarkers,
   pickMarker,
   removeMarker,
   updateMarker,
 } from "./markers";
-import { type MapDocument } from "./vector";
+import { type MapDocument, corner } from "./vector";
 
 const docWith = (): MapDocument => ({
   layers: [
@@ -84,5 +86,42 @@ describe("pickMarker", () => {
     const first = addMarker(docWith(), "a", 10, 10);
     const second = addMarker(first.doc, "a", 10, 10);
     expect(pickMarker(second.doc, 10, 10, 5)).toBe(second.id);
+  });
+});
+
+describe("markers on shapes", () => {
+  const square = {
+    id: "s",
+    anchors: [corner(0, 0), corner(10, 0), corner(10, 10), corner(0, 10)],
+    closed: true,
+    fill: "#fff",
+    stroke: null,
+    strokeWidth: 1,
+  };
+  const docOn = (): MapDocument => ({
+    layers: [
+      {
+        id: "a",
+        name: "A",
+        visible: true,
+        locked: false,
+        shapes: [square],
+        markers: [
+          { id: "in", x: 5, y: 5 },
+          { id: "out", x: 50, y: 50 },
+        ],
+      },
+    ],
+  });
+
+  test("markersInShapes returns only markers lying on the given shapes", () => {
+    expect(markersInShapes(docOn(), ["s"])).toEqual(["in"]);
+    expect(markersInShapes(docOn(), [])).toEqual([]);
+  });
+
+  test("shiftMarkers moves only the listed markers", () => {
+    const moved = shiftMarkers(docOn(), ["in"], 2, 3);
+    expect(findMarker(moved, "in")!.marker).toMatchObject({ x: 7, y: 8 });
+    expect(findMarker(moved, "out")!.marker).toMatchObject({ x: 50, y: 50 });
   });
 });

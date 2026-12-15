@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import type { Anchor, MapDocument, Shape } from "../core/vector";
   import { DEFAULT_MARKER_TYPE, type MarkerType, nextMarkerType } from "../core/markerTypes";
-  import { addMarker, findMarker, moveMarker, pickMarker, removeMarker, updateMarker } from "../core/markers";
+  import { addMarker, findMarker, markersInShapes, moveMarker, pickMarker, removeMarker, shiftMarkers, updateMarker } from "../core/markers";
   import type { EntrySummary } from "../shared/api";
   import { emptyDocument, layerColor, newId } from "../core/vector";
   import { createHistory } from "../core/history";
@@ -61,7 +61,7 @@
   type AnchorRef = { shapeId: string; index: number; part: AnchorPart };
   type Drag =
     | { kind: "pan"; x: number; y: number }
-    | { kind: "move"; start: Point; base: MapDocument; ids: string[] }
+    | { kind: "move"; start: Point; base: MapDocument; ids: string[]; markerIds: string[] }
     | { kind: "anchor"; base: MapDocument; ref: AnchorRef; grab: Point }
     | { kind: "marquee"; start: Point; end: Point; additive: boolean; base: string[] }
     | { kind: "rotate"; base: MapDocument; ids: string[]; pivot: Point; from: number }
@@ -583,7 +583,7 @@
       selectedIds = group;
     }
     selectedAnchor = null;
-    drag = { kind: "move", start: point, base: doc, ids: selectedIds };
+    drag = { kind: "move", start: point, base: doc, ids: selectedIds, markerIds: markersInShapes(doc, selectedIds) };
     invalidate(false);
   }
 
@@ -691,10 +691,11 @@
       drag = { kind: "pan", x: event.clientX, y: event.clientY };
       invalidate(true);
     } else if (drag.kind === "move") {
-      const { start, base, ids } = drag;
+      const { start, base, ids, markerIds } = drag;
       const dx = point.x - start.x;
       const dy = point.y - start.y;
-      apply(ids.reduce((next, id) => updateShape(next, id, (shape) => moveShape(shape, dx, dy)), base));
+      const moved = ids.reduce((next, id) => updateShape(next, id, (shape) => moveShape(shape, dx, dy)), base);
+      apply(shiftMarkers(moved, markerIds, dx, dy));
     } else if (drag.kind === "marker") {
       apply(moveMarker(drag.base, drag.id, point.x + drag.grab.x, point.y + drag.grab.y));
     } else if (drag.kind === "rotate" || drag.kind === "scale") {
