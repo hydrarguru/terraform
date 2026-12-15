@@ -22,11 +22,11 @@ export function cycleTab(tabs: string[], selected: string | null, step: 1 | -1):
 }
 
 type KeyValueStorage = Pick<Storage, "getItem" | "setItem">;
-type OpenTabs = { tabs: string[]; selected: string | null };
+type OpenTabs = { tabs: string[]; selected: string | null; mapOpen: boolean };
 
 const keyFor = (world: string) => `terra.tabs:${world}`;
 
-const parse = (raw: string | null): { tabs?: unknown; selected?: unknown } => {
+const parse = (raw: string | null): { tabs?: unknown; selected?: unknown; mapOpen?: unknown } => {
   try {
     return JSON.parse(raw ?? "{}") ?? {};
   } catch {
@@ -42,7 +42,7 @@ export function readOpenTabs(
   const saved = parse(storage.getItem(keyFor(world)));
   const tabs = Array.isArray(saved.tabs) ? saved.tabs.filter((tab) => existing.includes(tab)) : [];
   const selected = tabs.find((tab) => tab === saved.selected) ?? tabs[0] ?? null;
-  return { tabs, selected };
+  return { tabs, selected, mapOpen: saved.mapOpen === true };
 }
 
 export const saveOpenTabs = (storage: KeyValueStorage, world: string, open: OpenTabs): void =>

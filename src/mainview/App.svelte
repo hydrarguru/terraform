@@ -133,7 +133,7 @@
   }
 
   $effect(() => {
-    if (tabsWorld) saveOpenTabs(localStorage, tabsWorld, { tabs, selected });
+    if (tabsWorld) saveOpenTabs(localStorage, tabsWorld, { tabs, selected, mapOpen });
   });
 
   async function openWorld(path: string | null, report: LoadReport = () => {}) {
@@ -141,10 +141,12 @@
     tabsWorld = null;
     selected = null;
     tabs = [];
+    mapOpen = false;
     if (!path) return;
     await reload(report);
     report(0.95, "Restoring open tabs");
-    ({ tabs, selected } = readOpenTabs(localStorage, path, entries.map((e) => e.name)));
+    ({ tabs, selected, mapOpen } = readOpenTabs(localStorage, path, entries.map((e) => e.name)));
+    if (mapOpen) sidebarOpen = false;
     tabsWorld = path;
   }
 
