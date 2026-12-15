@@ -78,21 +78,41 @@ describe("saved tabs", () => {
   test("keeps each world's tabs apart", () => {
     const storage = memory();
     saveOpenTabs(storage, "/one", { tabs: ["a"], selected: "a", mapOpen: true });
-    expect(readOpenTabs(storage, "/two", ["a"])).toEqual({ tabs: [], selected: null, mapOpen: false });
+    expect(readOpenTabs(storage, "/two", ["a"])).toEqual({
+      tabs: [],
+      selected: null,
+      mapOpen: false,
+    });
   });
 
   test("drops entries that no longer exist and moves the selection to the first tab", () => {
     const storage = memory();
     saveOpenTabs(storage, "/w", { tabs: ["a", "gone", "b"], selected: "gone", mapOpen: false });
-    expect(readOpenTabs(storage, "/w", ["a", "b"])).toEqual({ tabs: ["a", "b"], selected: "a", mapOpen: false });
+    expect(readOpenTabs(storage, "/w", ["a", "b"])).toEqual({
+      tabs: ["a", "b"],
+      selected: "a",
+      mapOpen: false,
+    });
   });
 
   test("starts empty when nothing was saved or the saved value is corrupt", () => {
     const storage = memory();
-    expect(readOpenTabs(storage, "/w", ["a"])).toEqual({ tabs: [], selected: null, mapOpen: false });
+    expect(readOpenTabs(storage, "/w", ["a"])).toEqual({
+      tabs: [],
+      selected: null,
+      mapOpen: false,
+    });
     storage.setItem("terra.tabs:/w", "{not json");
-    expect(readOpenTabs(storage, "/w", ["a"])).toEqual({ tabs: [], selected: null, mapOpen: false });
+    expect(readOpenTabs(storage, "/w", ["a"])).toEqual({
+      tabs: [],
+      selected: null,
+      mapOpen: false,
+    });
     storage.setItem("terra.tabs:/w", JSON.stringify({ tabs: "a", selected: 3, mapOpen: "yes" }));
-    expect(readOpenTabs(storage, "/w", ["a"])).toEqual({ tabs: [], selected: null, mapOpen: false });
+    expect(readOpenTabs(storage, "/w", ["a"])).toEqual({
+      tabs: [],
+      selected: null,
+      mapOpen: false,
+    });
   });
 });

@@ -15,7 +15,17 @@ const MIME_TYPES: Record<string, string> = {
 const mimeTypeFor = (fileName: string) =>
   MIME_TYPES[fileName.split(".").pop()!.toLowerCase()] ?? "application/octet-stream";
 
-export function createService(world: World): Omit<Api, "currentWorld" | "pickWorld" | "setZoom" | "minimizeWindow" | "toggleMaximizeWindow" | "closeWindow"> {
+export function createService(
+  world: World,
+): Omit<
+  Api,
+  | "currentWorld"
+  | "pickWorld"
+  | "setZoom"
+  | "minimizeWindow"
+  | "toggleMaximizeWindow"
+  | "closeWindow"
+> {
   const index = async () => buildIndex(await world.listEntries());
 
   return {
