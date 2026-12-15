@@ -106,6 +106,12 @@ p {
   margin: 0;
 }
 
+h2:has(> svg) {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
 button,
 input,
 textarea {
@@ -358,7 +364,9 @@ input:focus-visible {
   gap: var(--space-3xs);
   margin: var(--space-xs) 0 0;
   padding: 0;
+  overflow-x: hidden;
   overflow-y: auto;
+  grid-template-columns: minmax(0, 1fr);
   flex: 1;
 }
 
@@ -400,6 +408,7 @@ input:focus-visible {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
   font-weight: 600;
 }
 

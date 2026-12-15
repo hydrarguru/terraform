@@ -289,7 +289,6 @@
       {#if tabs.length > 0}
         <div class="tabs" role="tablist" aria-label="Open entries" use:arrowNav={{ selector: 'button[role="tab"]', orientation: "horizontal" }}>
           {#each tabs as tab (tab)}
-            {@const entryType = entries.find((e) => e.name === tab)?.type}
             <div class="tab" class:active={tab === selected} role="presentation">
               <button
                 role="tab"
@@ -297,7 +296,6 @@
                 title="{tab} ({shortcut(['Ctrl', 'Tab'])} to switch)"
                 onclick={() => navigate(tab)}
               >
-                {#if entryType}<TypeIcon type={entryType} size={14} />{/if}
                 <span class="name">{tab}</span>
               </button>
               <button class="tab-close" aria-label="Close {tab}" title="Close ({shortcut(['Mod', 'W'])})" onclick={() => close(tab)}>
