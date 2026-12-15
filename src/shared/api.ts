@@ -5,6 +5,8 @@ export type EntrySummary = { name: string; type: EntryType; tags: string[] };
 
 export type Failure = { error: string };
 
+export type UpdateCheck = { available: string | null } | Failure;
+
 export type Api = {
   currentWorld(params: {}): Promise<string | null>;
   pickWorld(params: {}): Promise<string | null>;
