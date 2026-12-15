@@ -5,6 +5,10 @@ import { renderMarkdown } from "./markdown";
 const resolve = makeResolver(["Aldermere", "Venn", "ALDERMERE2", "Twin", "TWIN"]);
 
 describe("renderMarkdown", () => {
+  test("a single newline becomes a line break", () => {
+    expect(renderMarkdown("one\ntwo", makeResolver([]))).toContain("one<br>two");
+  });
+
   test("a link to an existing entry becomes an anchor with the canonical name", () => {
     const html = renderMarkdown("Visit [[venn]].", resolve);
     expect(html).toContain('<a class="wikilink" data-target="Venn">venn</a>');

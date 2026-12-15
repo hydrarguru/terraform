@@ -6,6 +6,7 @@ const escapeHtml = (text: string) =>
 
 export function renderMarkdown(body: string, resolve: (target: string) => ResolveResult): string {
   const marked = new Marked({
+    breaks: true,
     renderer: {
       html: ({ text }) => escapeHtml(text),
       link({ href, tokens }) {

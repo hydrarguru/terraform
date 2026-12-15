@@ -1,9 +1,10 @@
 <script lang="ts">
+  import { fade, slide } from "svelte/transition";
   import {
     BookOpen,
     Bold,
     Brackets,
-    CircleQuestionMark,
+    Columns2,
     Code,
     Heading1,
     Heading2,
@@ -17,7 +18,6 @@
     Redo2,
     Strikethrough,
     Tag,
-    Trash2,
     Undo2,
   } from "@lucide/svelte";
   import { onDestroy, onMount, tick, type Component } from "svelte";
@@ -25,7 +25,6 @@
   import { makeResolver } from "../core/index";
   import { api } from "./api";
   import { caretPoint } from "./caret";
-  import Backlinks from "./Backlinks.svelte";
   import SidebarToggle from "./SidebarToggle.svelte";
   import { createAutosave, describeError, linkAction, parseTags } from "./editing";
   import { linePrefix, link, wrap, type Edit } from "./formatting";
@@ -36,11 +35,13 @@
   import { readEntryMode } from "./preferences";
   import { shortcut } from "./shortcuts";
   import { countText } from "./textStats";
-  import { arePromptsHidden, promptsFor, setPromptsHidden } from "./prompts";
   import { activeLinkQuery, applySuggestion, suggestNames } from "./wikilinks";
 
   const SUGGESTION_ROW_HEIGHT = 30;
   const COLUMN_WIDTH_KEY = "terra.editor.column";
+  const SPLIT_RATIO_KEY = "terra.editor.split-ratio";
+  const MIN_SPLIT_RATIO = 0.2;
+  const MODES = ["preview", "write", "split"];
   const PANE_EDGE_PX = 12;
   const MIN_COLUMN = 512;
   const MAX_COLUMN = 1600;
@@ -51,7 +52,6 @@
     onNavigate,
     onChanged,
     onRenamed,
-    onDeleted,
     onCreateRequested,
     sidebarOpen,
     onToggleSidebar,
@@ -61,7 +61,6 @@
     onNavigate: (target: string) => void;
     onChanged: () => void;
     onRenamed: (newName: string) => void;
-    onDeleted: () => void;
     onCreateRequested: (name: string) => void;
     sidebarOpen: boolean;
     onToggleSidebar: () => void;
@@ -69,27 +68,24 @@
 
   let entry = $state<Entry | null>(null);
   let tagText = $state("");
-  let promptsHidden = $state(false);
-  let backlinks = $state<string[]>([]);
   let renaming = $state(false);
   let newName = $state("");
-  let confirmingDelete = $state(false);
   let message = $state<string | null>(null);
   let saveError = $state<string | null>(null);
   let saving = $state(false);
   let lastSaved = $state<Date | null>(null);
   let columnWidth = $state<number | null>(Number(localStorage.getItem(COLUMN_WIDTH_KEY)) || null);
   let draggingColumn = $state(false);
+  const clampRatio = (ratio: number) => Math.min(1 - MIN_SPLIT_RATIO, Math.max(MIN_SPLIT_RATIO, ratio));
+  let splitRatio = $state(clampRatio(Number(localStorage.getItem(SPLIT_RATIO_KEY)) || 0.5));
+  let overSplitEdge = $state(false);
   let overPaneEdge = $state(false);
-  let railOpen = $state(false);
-
-  const toggleRail = () => (railOpen = !railOpen);
   let choices = $state<string[]>([]);
   let textarea = $state<HTMLTextAreaElement>();
   let pane = $state<HTMLElement>();
   let dropdown = $state({ left: 0, top: 0 });
   let preview = $state<HTMLElement>();
-  let mode = $state<"write" | "preview">("preview");
+  let mode = $state<"write" | "preview" | "split">("preview");
   let caret = 0;
   let suggestions = $state<string[]>([]);
   let suggestionIndex = $state(0);
@@ -125,7 +121,6 @@
     }
   }
 
-  const article = (word: string) => (/^[aeiou]/.test(word) ? "an" : "a");
 
   const stats = $derived(countText(entry?.body ?? ""));
   const savedAt = $derived(lastSaved?.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
@@ -135,11 +130,22 @@
     return event.clientX < box.left + PANE_EDGE_PX || event.clientX > box.right - PANE_EDGE_PX;
   }
 
+  function isOnSplitEdge(event: PointerEvent) {
+    if (!textarea || !preview) return false;
+    return (
+      event.clientX > textarea.getBoundingClientRect().right - PANE_EDGE_PX &&
+      event.clientX < preview.getBoundingClientRect().left
+    );
+  }
+
   function hoverPane(event: PointerEvent) {
-    if (!draggingColumn) overPaneEdge = isOnPaneEdge(event);
+    if (draggingColumn) return;
+    overSplitEdge = mode === "split" && isOnSplitEdge(event);
+    overPaneEdge = mode === "split" ? overSplitEdge : isOnPaneEdge(event);
   }
 
   function dragPane(event: PointerEvent) {
+    if (mode === "split") return isOnSplitEdge(event) ? dragSplit(event) : undefined;
     if (!isOnPaneEdge(event)) return;
     event.preventDefault();
     const startX = event.clientX;
@@ -161,10 +167,33 @@
     pane!.addEventListener("pointerup", stop);
   }
 
+  function dragSplit(event: PointerEvent) {
+    event.preventDefault();
+    pane!.setPointerCapture(event.pointerId);
+    draggingColumn = true;
+    const left = textarea!.getBoundingClientRect().left;
+    const width = preview!.getBoundingClientRect().right - left;
+    const move = (e: PointerEvent) => (splitRatio = clampRatio((e.clientX - left) / width));
+    const stop = () => {
+      draggingColumn = false;
+      overSplitEdge = false;
+      overPaneEdge = false;
+      pane!.removeEventListener("pointermove", move);
+      pane!.removeEventListener("pointerup", stop);
+      localStorage.setItem(SPLIT_RATIO_KEY, String(splitRatio));
+    };
+    pane!.addEventListener("pointermove", move);
+    pane!.addEventListener("pointerup", stop);
+  }
+
+  const paneColumns = $derived(
+    { preview: "0fr 1fr", write: "1fr 0fr", split: `${splitRatio}fr ${1 - splitRatio}fr` }[mode],
+  );
+
   const html = $derived(entry ? renderMarkdown(entry.body, makeResolver(names)) : "");
 
   $effect(() => {
-    if (mode === "preview" && html) preview?.querySelectorAll("img").forEach(loadImage);
+    if (mode !== "write" && html) preview?.querySelectorAll("img").forEach(loadImage);
   });
 
   async function loadImage(img: HTMLImageElement) {
@@ -207,8 +236,6 @@
     entry = await api.read({ name });
     tagText = entry.tags.join(", ");
     mode = entry.body.trim() === "" ? "write" : readEntryMode(localStorage);
-    promptsHidden = arePromptsHidden(localStorage, entry.type);
-    backlinks = await api.backlinks({ name });
   });
 
   onMount(() => {
@@ -217,23 +244,20 @@
         event.preventDefault();
         void toggleMode();
       }
-      if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === "b") {
-        event.preventDefault();
-        if (!event.repeat) toggleRail();
-      }
     };
     window.addEventListener("keydown", onKeydown);
     return () => window.removeEventListener("keydown", onKeydown);
   });
 
-  async function toggleMode() {
-    if (mode === "write") {
-      caret = textarea?.selectionStart ?? 0;
+  const toggleMode = () => setMode(mode === "preview" ? "write" : "preview");
+
+  async function setMode(next: typeof mode) {
+    if (textarea) {
+      caret = textarea.selectionStart;
       closeSuggestions();
-      mode = "preview";
-      return;
     }
-    mode = "write";
+    mode = next;
+    if (next === "preview") return;
     await tick();
     textarea?.focus();
     textarea?.setSelectionRange(caret, caret);
@@ -271,7 +295,7 @@
   }
 
   function refreshSuggestions() {
-    const lookup = mode === "write" && textarea && activeLinkQuery(entry?.body ?? "", textarea.selectionStart);
+    const lookup = mode !== "preview" && textarea && activeLinkQuery(entry?.body ?? "", textarea.selectionStart);
     if (!lookup) return closeSuggestions();
     linkStart = lookup.start;
     suggestions = suggestNames(
@@ -381,12 +405,6 @@
     changed();
   }
 
-  function togglePrompts() {
-    if (!entry) return;
-    promptsHidden = !promptsHidden;
-    setPromptsHidden(localStorage, entry.type, promptsHidden);
-  }
-
   function followLink(event: MouseEvent) {
     const anchor = (event.target as HTMLElement).closest<HTMLElement>("a");
     if (!anchor) return;
@@ -426,48 +444,34 @@
     else if (event.key === "Escape") renaming = false;
   }
 
-  async function confirmDelete() {
-    if (!(await flushed())) return;
-    await api.remove({ name });
-    onDeleted();
-  }
 </script>
 
 {#if entry}
-  <article class="editor" class:rail-closed={!railOpen}>
+  <article class="editor">
     <div class="editor-main">
       <div class="entry-bar">
         <SidebarToggle open={sidebarOpen} onToggle={onToggleSidebar} />
-        <div class="segmented" role="group" aria-label="Mode">
+        <div class="segmented" role="group" aria-label="Mode" style:--index={MODES.indexOf(mode)}>
           <button
             aria-pressed={mode === "preview"}
-            onclick={() => mode === "write" && toggleMode()}
-            title="Toggle Read/Write ({shortcut(['Mod', 'E'])})"><BookOpen size={16} aria-hidden="true" />Read</button
+            onclick={() => mode !== "preview" && setMode("preview")}
+            title="Toggle Read/Write ({shortcut(['Mod', 'E'])})"><BookOpen size={16} aria-hidden="true" /><span>Read</span></button
           >
           <button
             aria-pressed={mode === "write"}
-            onclick={() => mode === "preview" && toggleMode()}
-            title="Toggle Read/Write ({shortcut(['Mod', 'E'])})"><PenLine size={16} aria-hidden="true" />Write</button
+            onclick={() => mode !== "write" && setMode("write")}
+            title="Toggle Read/Write ({shortcut(['Mod', 'E'])})"><PenLine size={16} aria-hidden="true" /><span>Write</span></button
+          >
+          <button aria-pressed={mode === "split"} onclick={() => setMode("split")} title="Write and preview side by side"
+            ><Columns2 size={16} aria-hidden="true" /><span>Split</span></button
           >
         </div>
         <span class="save-state" class:failed={saveError} role="status">
           {saveError ? "Not saved" : saving ? "Saving…" : savedAt ? `Saved ${savedAt}` : "Saved"}
         </span>
-        <div class="actions">
-          {#if confirmingDelete}
-            <span class="confirm">
-              Delete forever?
-              <button class="danger" onclick={confirmDelete}>Delete</button>
-              <button class="quiet" onclick={() => (confirmingDelete = false)}>Cancel</button>
-            </span>
-          {:else}
-            <button class="quiet" onclick={() => (confirmingDelete = true)}><Trash2 size={16} aria-hidden="true" />Delete</button>
-          {/if}
-        </div>
-        <SidebarToggle side="right" open={railOpen} onToggle={toggleRail} />
       </div>
 
-      <div class="page" style:max-width={columnWidth ? `calc(${columnWidth}px + 2 * var(--space-xl))` : undefined}>
+      <div class="page" class:split={mode === "split"} style:max-width={columnWidth && mode !== "split" ? `calc(${columnWidth}px + 2 * var(--space-xl))` : undefined}>
         <div class="column">
           {#if saveError || message || choices.length > 0}
             <div class="notices">
@@ -512,8 +516,8 @@
             </div>
           </header>
 
-          {#if mode === "write"}
-            <div class="format-bar" role="toolbar" aria-label="Formatting">
+          {#if mode !== "preview"}
+            <div class="format-bar" role="toolbar" aria-label="Formatting" transition:slide={{ duration: 180 }}>
               <button title="Undo ({shortcut(['Mod', 'Z'])})" onmousedown={(e) => e.preventDefault()} onclick={() => history("undo")} aria-label="Undo"><Undo2 size={17} aria-hidden="true" /></button>
               <button title="Redo ({shortcut(['Mod', 'Shift', 'Z'])})" onmousedown={(e) => e.preventDefault()} onclick={() => history("redo")} aria-label="Redo"><Redo2 size={17} aria-hidden="true" /></button>
               <span class="separator"></span>
@@ -531,14 +535,21 @@
           <!-- svelte-ignore a11y_no_static_element_interactions -->
           <div
             class="pane"
+            class:split={mode === "split"}
+            class:over-split-edge={overSplitEdge || (mode === "split" && draggingColumn)}
+            style:grid-template-columns={paneColumns}
             class:on-edge={overPaneEdge || draggingColumn}
             bind:this={pane}
             onpointermove={hoverPane}
-            onpointerleave={() => (overPaneEdge = false)}
+            onpointerleave={() => {
+              overPaneEdge = false;
+              overSplitEdge = false;
+            }}
             onpointerdown={dragPane}
           >
-            {#if mode === "write"}
+            {#if mode !== "preview"}
               <textarea
+                transition:fade={{ duration: 180 }}
                 aria-label="Entry text"
                 bind:this={textarea}
                 value={entry.body}
@@ -557,9 +568,10 @@
                 position={dropdown}
                 onAccept={acceptSuggestion}
               />
-            {:else}
+            {/if}
+            {#if mode !== "write"}
               <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-              <div class="preview" bind:this={preview} onclick={followLink}>{@html html}</div>
+              <div class="preview" transition:fade={{ duration: 180 }} bind:this={preview} onclick={followLink}>{@html html}</div>
             {/if}
           </div>
         </div>
@@ -569,23 +581,5 @@
         <span>{stats.characters} {stats.characters === 1 ? "character" : "characters"}</span>
       </div>
     </div>
-    {#if railOpen}
-      <aside class="rail" aria-label="About this entry">
-        <Backlinks names={backlinks} onOpen={onNavigate} />
-        <section class="prompts" aria-labelledby="prompts-head">
-          <div class="rail-head">
-            <h2 id="prompts-head"><CircleQuestionMark size={16} aria-hidden="true" />Prompts for {article(entry.type)} {entry.type}</h2>
-            <button class="link muted" onclick={togglePrompts}>{promptsHidden ? "Show" : "Hide"}</button>
-          </div>
-          {#if !promptsHidden}
-            <ul>
-              {#each promptsFor(entry.type) as prompt (prompt)}
-                <li>{prompt}</li>
-              {/each}
-            </ul>
-          {/if}
-        </section>
-      </aside>
-    {/if}
   </article>
 {/if}

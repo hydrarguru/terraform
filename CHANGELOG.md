@@ -8,10 +8,13 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 
 ### Fixed
 
+- Editor: single line breaks in the text now show as line breaks in Read and Split.
 - A new layer no longer reuses the colour of an existing layer.
 
 ### Added
 
+- Editor: Split mode shows the text and the preview side by side; drag the right edge of the text pane to resize it. Switching between Read, Write and Split is animated.
+- Entry list: rename and delete buttons on each row (delete asks for confirmation), roomier less rounded rows, and the choose-folder button moved next to Map.
 - Editor: drag the left or right edge of the text pane to widen or narrow it; the width is remembered.
 - Editor: keyboard shortcuts for every formatting button, shown in the button tooltips. Bold is now Cmd/Ctrl+B while typing, instead of toggling the sidebar.
 - Editor: word and character count in the bottom right corner, and the save status shows the time of the last save.

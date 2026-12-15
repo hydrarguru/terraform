@@ -152,6 +152,23 @@
     });
   }
 
+  async function renameEntry(oldName: string, newName: string): Promise<string | null> {
+    if (!(await afterSave(() => {}))) return "Save the open entry first (see the error above it).";
+    const result = await api.rename({ oldName, newName });
+    if ("error" in result) return describeError(result.error);
+    await reload();
+    tabs = renameTab(tabs, oldName, newName);
+    if (selected === oldName) selected = newName;
+    return null;
+  }
+
+  async function deleteEntry(name: string) {
+    if (!(await afterSave(() => {}))) return;
+    await api.remove({ name });
+    ({ tabs, selected } = closeTab(tabs, name, selected));
+    await reload();
+  }
+
   async function create(name: string, newType: EntryType): Promise<string | null> {
     if (!(await afterSave(() => {}))) return "Save the open entry first (see the error above it).";
     const result = await api.create({ name, type: newType });
@@ -223,9 +240,6 @@
     <aside class="sidebar" aria-label="Entries" inert={!sidebarOpen}>
       <div class="sidebar-head">
         <p class="world" title={worldPath}>{worldName}</p>
-        <button class="settings-button" onclick={chooseWorld} aria-label="Choose another world folder" title="Choose another world folder ({worldPath})">
-          <FolderOpen size={16} aria-hidden="true" />
-        </button>
         <button class="primary" onclick={() => (creating = true)}><Plus size={16} aria-hidden="true" />New entry</button>
       </div>
       <input type="search" placeholder="Search entries" aria-label="Search entries" bind:value={query} />
@@ -250,8 +264,13 @@
         {selected}
         onSelect={navigate}
         onNew={() => (creating = true)}
+        onRename={renameEntry}
+        onDelete={deleteEntry}
       />
       <div class="sidebar-foot">
+        <button class="settings-button" onclick={chooseWorld} aria-label="Choose another world folder" title="Choose another world folder ({worldPath})">
+          <FolderOpen size={16} aria-hidden="true" />
+        </button>
         <button class="settings-button" class:active={mapOpen} onclick={() => afterSave(toggleMap)} aria-label="Map" aria-pressed={mapOpen} title="Map">
           <MapIcon size={16} aria-hidden="true" />
         </button>
@@ -306,10 +325,6 @@
               await reload();
               tabs = renameTab(tabs, selected!, newName);
               selected = newName;
-            }}
-            onDeleted={async () => {
-              ({ tabs, selected } = closeTab(tabs, selected!, selected));
-              await reload();
             }}
           />
         {/key}
