@@ -26,6 +26,7 @@ export type Shape = {
   stroke: string | null;
   strokeWidth: number;
   group?: string;
+  name?: string;
   role?: "sea" | "lake";
   locked?: boolean;
   terrain?: TerrainSpec;
@@ -38,6 +39,7 @@ export type Marker = {
   x: number;
   y: number;
   type?: MarkerType;
+  color?: string;
   entry?: string;
   label?: string;
 };

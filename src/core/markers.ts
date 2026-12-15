@@ -2,7 +2,7 @@ import { hitShape } from "./bezier";
 import type { MarkerType } from "./markerTypes";
 import { type Layer, type MapDocument, type Marker, newId } from "./vector";
 
-type MarkerPatch = Partial<Pick<Marker, "entry" | "label" | "type">>;
+type MarkerPatch = Partial<Pick<Marker, "entry" | "label" | "type" | "color">>;
 
 const markersOf = (layer: Layer): Marker[] => layer.markers ?? [];
 

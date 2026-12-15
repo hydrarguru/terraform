@@ -3,6 +3,7 @@
 </script>
 
 <script lang="ts" generics="T extends string | number">
+  import type { Snippet } from "svelte";
   import { Check, ChevronDown } from "@lucide/svelte";
   import { createTypeahead, findPrefixMatch, stepIndex } from "./keyboard";
 
@@ -11,7 +12,8 @@
     value = $bindable(),
     label,
     class: className = "",
-  }: { options: SelectOption<T>[]; value: T; label: string; class?: string } = $props();
+    icon,
+  }: { options: SelectOption<T>[]; value: T; label: string; class?: string; icon?: Snippet<[T]> } = $props();
 
   let open = $state(false);
   let active = $state(0);
@@ -96,7 +98,7 @@
     onkeydown={onKeydown}
     onblur={() => (open = false)}
   >
-    <span class="select-value">{current?.label ?? ""}</span>
+    <span class="select-value">{#if icon && current}{@render icon(current.value)}{/if}{current?.label ?? ""}</span>
     <ChevronDown size={16} aria-hidden="true" />
   </button>
   {#if open}
@@ -114,7 +116,7 @@
             onpointerenter={() => (active = index)}
             onpointerup={() => choose(index)}
           >
-            <span>{option.label}</span>
+            <span class="option-label">{#if icon}{@render icon(option.value)}{/if}{option.label}</span>
             {#if option.value === value}<Check size={14} aria-hidden="true" />{/if}
           </button>
         </li>
@@ -134,6 +136,13 @@
     justify-content: space-between;
     min-width: 0;
     text-align: left;
+  }
+
+  .select-value,
+  .option-label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-xs);
   }
 
   .select-value {

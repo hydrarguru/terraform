@@ -8,6 +8,9 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 
 ### Added
 
+- Markers pane under the layers pane: go to or delete a marker, change its colour, and toggle markers and their labels on the map. Markers are drawn as solid discs in their colour, and the marker dialog shows each type's icon in its dropdown.
+- Rename objects from the layer list or the context menu.
+- Drag layers in the layers pane to reorder them. Locked layers can't be moved, and layers keep their colour when reordered.
 - Markers sitting on an object move with it when the object is dragged.
 - Marker types: place, character, faction, event, city, castle, port and ruins. A pill bar at the top center lists them while the Marker tool is active, `M` again cycles (`Shift+M` goes back), and the custom cursor and map pins show the chosen type's icon. The marker dialog can change a marker's type.
 - Markers on the map: a Marker tool (M) drops pins on the active layer. Select, drag and delete them, link a marker to an entry or leave it plain, and double-click a linked marker to open its entry.

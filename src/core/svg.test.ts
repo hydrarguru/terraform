@@ -120,7 +120,11 @@ describe("terrain metadata", () => {
           visible: true,
           locked: false,
           shapes: [
-            shape("a", [corner(0, 0), corner(5, 0), corner(5, 5)], true, { group: "g1", terrain }),
+            shape("a", [corner(0, 0), corner(5, 0), corner(5, 5)], true, {
+              group: "g1",
+              name: "Isle & Co",
+              terrain,
+            }),
           ],
         },
       ],
@@ -128,6 +132,7 @@ describe("terrain metadata", () => {
     const svg = serializeSvg(doc);
     const parsed = parseSvg(svg).layers[0]!.shapes[0]!;
     expect(parsed.terrain).toEqual(terrain);
+    expect(parsed.name).toBe("Isle & Co");
     expect(parsed.group).toBe("g1");
     const broken = svg.replace("&quot;bay&quot;", "&quot;nope&quot;");
     expect(parseSvg(broken).layers[0]!.shapes[0]!.terrain).toBeUndefined();
@@ -212,7 +217,7 @@ describe("markers", () => {
   test("round-trips linked and plain markers with special characters", () => {
     const doc = sample();
     doc.layers[0]!.markers = [
-      { id: "m1", x: 10.5, y: -3, entry: "Alder & Moor", label: `A "B" <c>` },
+      { id: "m1", x: 10.5, y: -3, color: "#aa00ff", entry: "Alder & Moor", label: `A "B" <c>` },
       { id: "m2", x: 0, y: 0 },
     ];
     expect(parseSvg(serializeSvg(doc))).toEqual(doc);

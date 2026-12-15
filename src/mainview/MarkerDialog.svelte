@@ -4,6 +4,7 @@
   import { modal } from "./keyboard";
   import type { EntrySummary } from "../shared/api";
   import { DEFAULT_MARKER_TYPE, MARKER_TYPES, type MarkerType } from "../core/markerTypes";
+  import MarkerGlyph from "./MarkerGlyph.svelte";
   import Select from "./Select.svelte";
 
   let {
@@ -43,7 +44,7 @@
 
 <div class="backdrop" role="presentation" transition:fade|global={{ duration: 150 }}>
   <div class="dialog" role="dialog" transition:fly|global={{ y: 12, duration: 200, easing: cubicOut }} aria-modal="true" aria-labelledby="marker-title" use:modal>
-    <h2 id="marker-title">Marker</h2>
+    <h2 id="marker-title">Edit marker</h2>
     <form onsubmit={submit}>
       <label>
         Label
@@ -51,7 +52,9 @@
       </label>
       <label>
         Type
-        <Select bind:value={chosenType} label="Type" options={typeOptions} />
+        <Select bind:value={chosenType} label="Type" options={typeOptions}>
+          {#snippet icon(value)}<MarkerGlyph type={value} size={14} />{/snippet}
+        </Select>
       </label>
       <label>
         Entry

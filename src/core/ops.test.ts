@@ -11,6 +11,7 @@ import {
   removeShape,
   renameLayer,
   moveShapesToLayer,
+  renameShapes,
   replaceShapes,
   setLayerColor,
   reorderLayer,
@@ -20,7 +21,7 @@ import {
   transformShapes,
   updateShape,
 } from "./ops";
-import { type Shape, corner } from "./vector";
+import { type Shape, corner, layerColor } from "./vector";
 import type { MapDocument } from "./vector";
 
 const shape = (id: string, closed = false): Shape => ({
@@ -133,6 +134,18 @@ describe("layer ops", () => {
     expect(reorderLayer(doc(), "L2", -5).layers.map((l) => l.id)).toEqual(["L2", "L1"]);
   });
 
+  test("reorderLayer keeps each layer's colour and ignores locked layers", () => {
+    const before = doc();
+    const moved = reorderLayer(before, "L1", 1);
+    const colorOf = (d: MapDocument, id: string) => d.layers.find((l) => l.id === id)!.color;
+    expect(colorOf(moved, "L1")).toBe(layerColor(before.layers[0]!, 0));
+    expect(colorOf(moved, "L2")).toBe(layerColor(before.layers[1]!, 1));
+    const locked = {
+      layers: before.layers.map((l) => (l.id === "L1" ? { ...l, locked: true } : l)),
+    };
+    expect(reorderLayer(locked, "L1", 1)).toBe(locked);
+  });
+
   test("removing the last layer leaves one fresh empty layer", () => {
     const single = { layers: [doc().layers[0]!] };
     const result = removeLayer(single, "L1");
@@ -223,6 +236,16 @@ describe("moveShapesToLayer", () => {
     const result = moveShapesToLayer(d, ["a"], "L2");
     expect(result.layers[0]!.shapes.map((s) => s.id)).toEqual(["b"]);
     expect(result.layers[1]!.shapes.map((s) => s.id)).toEqual(["c", "a"]);
+  });
+});
+
+describe("renameShapes", () => {
+  test("names the given shapes and clears the name when empty", () => {
+    const named = renameShapes(doc(), ["a", "b"], "  Isle  ");
+    expect(named.layers[0]!.shapes.map((s) => s.name)).toEqual(["Isle", "Isle"]);
+    const cleared = renameShapes(named, ["a"], " ");
+    expect("name" in cleared.layers[0]!.shapes[0]!).toBe(false);
+    expect(cleared.layers[0]!.shapes[1]!.name).toBe("Isle");
   });
 });
 

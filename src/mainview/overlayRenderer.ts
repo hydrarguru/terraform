@@ -14,6 +14,7 @@ const HANDLE_PIXELS = 4;
 const ANCHOR_PIXELS = 4;
 const MARKER_PIXELS = 12;
 const MARKER_ICON_PIXELS = 16;
+const MARKER_LABEL_PIXELS = 12;
 
 export type OverlayState = {
   camera: Camera;
@@ -23,6 +24,7 @@ export type OverlayState = {
   selected: Shape[];
   lockedShapes: Shape[];
   markers: { marker: Marker; selected: boolean }[];
+  showMarkerLabels: boolean;
   showSelectionOutline: boolean;
   emphasizeSelection: boolean;
   pivot: { x: number; y: number } | null;
@@ -169,9 +171,30 @@ function drawMarkerIcon(ctx: CanvasRenderingContext2D, marker: Marker, unit: num
   ctx.lineWidth = 2;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  ctx.strokeStyle = marker.entry ? "#fff" : ACCENT;
+  ctx.strokeStyle = "#fff";
   for (const shape of iconShapes(type, markerIconPaths(type))) ctx.stroke(shape);
   ctx.restore();
+}
+
+function drawMarkerLabel(ctx: CanvasRenderingContext2D, marker: Marker, unit: number) {
+  const text = marker.label ?? marker.entry;
+  if (!text) return;
+  ctx.font = `600 ${MARKER_LABEL_PIXELS * unit}px system-ui, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
+  ctx.fillStyle = "#1a1a1a";
+  ctx.fillText(text, marker.x, marker.y + (MARKER_PIXELS + 4) * unit);
+}
+
+function drawLinkBadge(ctx: CanvasRenderingContext2D, marker: Marker, unit: number) {
+  const offset = MARKER_PIXELS * 0.7 * unit;
+  ctx.beginPath();
+  ctx.arc(marker.x + offset, marker.y - offset, 4 * unit, 0, Math.PI * 2);
+  ctx.fillStyle = "#fff";
+  ctx.fill();
+  ctx.lineWidth = 1.5 * unit;
+  ctx.strokeStyle = marker.color ?? ACCENT;
+  ctx.stroke();
 }
 
 function drawMarker(
@@ -183,17 +206,18 @@ function drawMarker(
   const radius = MARKER_PIXELS * unit;
   ctx.beginPath();
   ctx.arc(marker.x, marker.y, radius, 0, Math.PI * 2);
-  ctx.fillStyle = marker.entry ? ACCENT : "#fff";
+  ctx.fillStyle = marker.color ?? ACCENT;
   ctx.fill();
   ctx.lineWidth = 2 * unit;
-  ctx.strokeStyle = marker.entry ? "#fff" : ACCENT;
+  ctx.strokeStyle = "#fff";
   ctx.stroke();
   drawMarkerIcon(ctx, marker, unit);
+  if (marker.entry) drawLinkBadge(ctx, marker, unit);
   if (!selected) return;
   ctx.beginPath();
   ctx.arc(marker.x, marker.y, radius + 3 * unit, 0, Math.PI * 2);
   ctx.lineWidth = 1.5 * unit;
-  ctx.strokeStyle = ACCENT;
+  ctx.strokeStyle = marker.color ?? ACCENT;
   ctx.stroke();
 }
 
@@ -231,7 +255,10 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, state: OverlayState) 
   );
   drawLocked(ctx, [...locked.values()], unit, view);
 
-  for (const { marker, selected } of state.markers) drawMarker(ctx, marker, selected, unit);
+  for (const { marker, selected } of state.markers) {
+    drawMarker(ctx, marker, selected, unit);
+    if (state.showMarkerLabels) drawMarkerLabel(ctx, marker, unit);
+  }
 
   for (const shape of state.selected) {
     if (shape.anchors.length < 2) continue;

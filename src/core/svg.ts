@@ -53,14 +53,16 @@ function serializeShape(shape: Shape): string {
     ? ` data-terrain="${escapeText(JSON.stringify(shape.terrain))}"`
     : "";
   const locked = shape.locked ? ' data-locked="true"' : "";
-  return `<path data-id="${escapeText(shape.id)}"${group}${role}${terrain}${locked} d="${pathData(shape)}" fill="${escapeText(fill)}" stroke="${escapeText(stroke)}" stroke-width="${round(shape.strokeWidth)}"${shape.holes?.length ? ' fill-rule="evenodd"' : ""}/>`;
+  const name = shape.name ? ` data-name="${escapeText(shape.name)}"` : "";
+  return `<path data-id="${escapeText(shape.id)}"${name}${group}${role}${terrain}${locked} d="${pathData(shape)}" fill="${escapeText(fill)}" stroke="${escapeText(stroke)}" stroke-width="${round(shape.strokeWidth)}"${shape.holes?.length ? ' fill-rule="evenodd"' : ""}/>`;
 }
 
 function serializeMarker(marker: Marker): string {
   const type = marker.type ? ` data-type="${marker.type}"` : "";
   const entry = marker.entry ? ` data-entry="${escapeText(marker.entry)}"` : "";
   const label = marker.label ? ` data-label="${escapeText(marker.label)}"` : "";
-  return `<circle data-id="${escapeText(marker.id)}" data-x="${round(marker.x)}" data-y="${round(marker.y)}"${type}${entry}${label} r="4"/>`;
+  const color = marker.color ? ` data-color="${escapeText(marker.color)}"` : "";
+  return `<circle data-id="${escapeText(marker.id)}" data-x="${round(marker.x)}" data-y="${round(marker.y)}"${type}${color}${entry}${label} r="4"/>`;
 }
 
 function serializeLayer(layer: Layer): string {
@@ -168,6 +170,7 @@ function parseShape(attributes: Record<string, string>): Shape | null {
     fill: paint(attributes.fill),
     stroke: paint(attributes.stroke),
     strokeWidth: Number.isFinite(width) ? width : DEFAULT_STROKE_WIDTH,
+    ...(attributes["data-name"] && { name: attributes["data-name"] }),
     ...(group && { group }),
     ...(role && { role }),
     ...(terrain && { terrain }),
@@ -184,6 +187,9 @@ function parseMarker(attributes: Record<string, string>): Marker | null {
     x,
     y,
     ...(isMarkerType(attributes["data-type"]) && { type: attributes["data-type"] }),
+    ...(/^#[0-9a-f]{6}$/i.test(attributes["data-color"] ?? "") && {
+      color: attributes["data-color"],
+    }),
     ...(attributes["data-entry"] && { entry: attributes["data-entry"] }),
     ...(attributes["data-label"] && { label: attributes["data-label"] }),
   };

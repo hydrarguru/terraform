@@ -5,6 +5,7 @@ import {
   type MapDocument,
   type Shape,
   emptyDocument,
+  layerColor,
   newId,
 } from "./vector";
 
@@ -200,6 +201,21 @@ export function moveShapesToLayer(doc: MapDocument, ids: string[], layerId: stri
   return moving.reduce((next, shape) => addShape(next, layerId, shape), without);
 }
 
+export function renameShapes(doc: MapDocument, ids: string[], name: string): MapDocument {
+  const trimmed = name.trim();
+  return {
+    ...doc,
+    layers: doc.layers.map((layer) => ({
+      ...layer,
+      shapes: layer.shapes.map((shape) => {
+        if (!ids.includes(shape.id)) return shape;
+        const { name: _previous, ...rest } = shape;
+        return trimmed ? { ...rest, name: trimmed } : rest;
+      }),
+    })),
+  };
+}
+
 export const setLayerColor = (doc: MapDocument, layerId: string, color: string): MapDocument =>
   mapLayer(doc, layerId, (layer) => ({ ...layer, color }));
 
@@ -232,8 +248,8 @@ export const setLayerFlag = (
 
 export function reorderLayer(doc: MapDocument, layerId: string, toIndex: number): MapDocument {
   const from = doc.layers.findIndex((layer) => layer.id === layerId);
-  if (from === -1) return doc;
-  const layers = doc.layers.slice();
+  if (from === -1 || doc.layers[from]!.locked) return doc;
+  const layers = doc.layers.map((layer, index) => ({ ...layer, color: layerColor(layer, index) }));
   const [moved] = layers.splice(from, 1);
   layers.splice(Math.max(0, Math.min(layers.length, toIndex)), 0, moved!);
   return { ...doc, layers };

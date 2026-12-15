@@ -4,11 +4,8 @@
   import {
     ArrowDown,
     ArrowUp,
-    ChevronDown,
     ChevronRight,
     Contrast,
-    Eye,
-    EyeOff,
     Layers,
     Lock,
     LockOpen,
@@ -18,6 +15,7 @@
     Plus,
     Trash2,
   } from "@lucide/svelte";
+  import EyeIcon from "./EyeIcon.svelte";
   import { type MapDocument, type Shape, layerColor } from "../core/vector";
 
   let {
@@ -37,8 +35,11 @@
     onRename,
     onToggle,
     onMove,
+    onReorder,
     onRemove,
     onPickShape,
+    renamingShapeId = $bindable(),
+    onRenameShapes,
     selectedIds,
   }: {
     open: boolean;
@@ -57,13 +58,72 @@
     onRename: (id: string, name: string) => void;
     onToggle: (id: string, flag: "visible" | "locked", value: boolean) => void;
     onMove: (id: string, delta: 1 | -1) => void;
+    onReorder: (id: string, toIndex: number) => void;
     onRemove: (id: string) => void;
     onPickShape: (id: string) => void;
     selectedIds: string[];
+    renamingShapeId: string | null;
+    onRenameShapes: (ids: string[], name: string) => void;
   } = $props();
 
   let expanded = $state<Record<string, boolean>>({});
   let editing = $state<string | null>(null);
+  let editingObject = $state<string | null>(null);
+
+  $effect(() => {
+    if (!renamingShapeId) return;
+    const layer = doc.layers.find((candidate) => candidate.shapes.some((shape) => shape.id === renamingShapeId));
+    const object = layer && objectsOf(layer.shapes).find(({ members }) => members.some((member) => member.id === renamingShapeId));
+    if (layer && object) {
+      expanded[layer.id] = true;
+      editingObject = object.shape.id;
+    }
+    renamingShapeId = null;
+  });
+
+  const DRAG_THRESHOLD = 4;
+  let pressed: { id: string; x: number; y: number } | null = null;
+  let dragId = $state<string | null>(null);
+  let dropAt = $state<{ id: string; above: boolean } | null>(null);
+  let swallowClick = false;
+
+  function pressLayer(event: PointerEvent, layer: { id: string; locked: boolean }) {
+    const onField = (event.target as Element).closest("input");
+    if (event.button !== 0 || layer.locked || editing === layer.id || onField) return;
+    pressed = { id: layer.id, x: event.clientX, y: event.clientY };
+  }
+
+  function dragLayer(event: PointerEvent) {
+    if (!pressed) return;
+    if (!dragId && Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) < DRAG_THRESHOLD) return;
+    dragId = pressed.id;
+    const row = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>("[data-layer-id]");
+    if (!row) {
+      dropAt = null;
+      return;
+    }
+    const rect = row.getBoundingClientRect();
+    dropAt = { id: row.dataset.layerId!, above: event.clientY < rect.top + rect.height / 2 };
+  }
+
+  function releaseLayer() {
+    if (dragId) {
+      swallowClick = true;
+      setTimeout(() => (swallowClick = false));
+      finishDrag();
+    }
+    pressed = dragId = dropAt = null;
+  }
+
+  function finishDrag() {
+    const target = dropAt;
+    const id = dragId;
+    if (!id || !target || id === target.id) return;
+    const from = doc.layers.findIndex((layer) => layer.id === id);
+    const targetIndex = doc.layers.findIndex((layer) => layer.id === target.id);
+    const toIndex = targetIndex - (from < targetIndex ? 1 : 0) + (target.above ? 1 : 0);
+    if (toIndex !== from) onReorder(id, toIndex);
+  }
 
   const topFirst = $derived(doc.layers.map((layer, index) => ({ layer, index })).reverse());
 
@@ -87,11 +147,21 @@
     });
   }
 
-  function shapeLabel(shape: Shape, position: number) {
+  function finishObjectRename(members: Shape[], name: string, current: string) {
+    if (editingObject === null) return;
+    editingObject = null;
+    onRenameShapes(members.map((member) => member.id), name.trim() === current ? "" : name);
+  }
+
+  function autoLabel(shape: Shape, position: number) {
     const kind = shape.role === "sea" ? "Sea" : shape.role === "lake" ? "Lake" : shape.closed ? "Land" : "Path";
     return `${kind} ${position + 1}`;
   }
+
+  const shapeLabel = (shape: Shape, position: number) => shape.name ?? autoLabel(shape, position);
 </script>
+
+<svelte:window onpointermove={dragLayer} onpointerup={releaseLayer} onpointercancel={releaseLayer} />
 
 {#if !open}
   <button class="layers-reopen" transition:fade={{ duration: 120 }} aria-label="Show layers" title="Show layers (L)" onclick={onToggleOpen}>
@@ -135,18 +205,27 @@
         </button>
       </span>
     </header>
-    <ul class="layer-list">
+    <ul class="layer-list" onclickcapture={(event) => swallowClick && event.stopPropagation()}>
       {#each topFirst as { layer, index } (layer.id)}
         {@const active = layer.id === activeLayerId}
-        <li class="layer" class:active class:hidden={!layer.visible} style:--layer-color={layerColor(layer, index)}>
-          <div class="main">
+        <li
+          class="layer"
+          class:active
+          class:hidden={!layer.visible}
+          class:dragging={dragId === layer.id}
+          class:drop-above={dropAt?.id === layer.id && dropAt.above}
+          class:drop-below={dropAt?.id === layer.id && !dropAt.above}
+          style:--layer-color={layerColor(layer, index)}
+          data-layer-id={layer.id}
+        >
+          <div class="main" role="group" onpointerdown={(event) => pressLayer(event, layer)}>
             <button
               class="chevron"
               aria-label={expanded[layer.id] ? "Hide layer objects" : "Show layer objects"}
               aria-expanded={!!expanded[layer.id]}
               onclick={() => (expanded[layer.id] = !expanded[layer.id])}
             >
-              {#if expanded[layer.id]}<ChevronDown size={14} aria-hidden="true" />{:else}<ChevronRight size={14} aria-hidden="true" />{/if}
+              <ChevronRight size={14} aria-hidden="true" />
             </button>
             <input
               type="color"
@@ -185,7 +264,7 @@
               aria-pressed={!layer.visible}
               onclick={() => onToggle(layer.id, "visible", !layer.visible)}
             >
-              {#if layer.visible}<Eye size={14} aria-hidden="true" />{:else}<EyeOff size={14} aria-hidden="true" />{/if}
+              <EyeIcon open={layer.visible} />
             </button>
             <button
               aria-label={layer.locked ? "Unlock layer" : "Lock layer"}
@@ -200,10 +279,10 @@
               <button aria-label="Rename layer" title="Rename layer" onclick={() => (editing = layer.id)}>
                 <Pencil size={14} aria-hidden="true" />
               </button>
-              <button aria-label="Move layer up" title="Move up" disabled={index === doc.layers.length - 1} onclick={() => onMove(layer.id, 1)}>
+              <button aria-label="Move layer up" title="Move up" disabled={layer.locked || index === doc.layers.length - 1} onclick={() => onMove(layer.id, 1)}>
                 <ArrowUp size={14} aria-hidden="true" />
               </button>
-              <button aria-label="Move layer down" title="Move down" disabled={index === 0} onclick={() => onMove(layer.id, -1)}>
+              <button aria-label="Move layer down" title="Move down" disabled={layer.locked || index === 0} onclick={() => onMove(layer.id, -1)}>
                 <ArrowDown size={14} aria-hidden="true" />
               </button>
               <button class="remove" aria-label="Delete layer" title="Delete layer" onclick={() => onRemove(layer.id)}>
@@ -215,7 +294,26 @@
             <ul class="objects">
               {#each objectsOf(layer.shapes) as { shape, members }, position (shape.id)}
                 <li class:picked={members.some((member) => selectedIds.includes(member.id))}>
-                  <button class="object" onclick={() => onPickShape(shape.id)}>{shapeLabel(shape, position)}</button>
+                  {#if editingObject === shape.id}
+                    <input
+                      class="rename"
+                      aria-label="Object name"
+                      value={shapeLabel(shape, position)}
+                      use:focusAndSelect
+                      onblur={(e) => finishObjectRename(members, e.currentTarget.value, autoLabel(shape, position))}
+                      onkeydown={(e) => {
+                        if (e.key === "Enter") e.currentTarget.blur();
+                        else if (e.key === "Escape") editingObject = null;
+                      }}
+                    />
+                  {:else}
+                    <button class="object" onclick={() => onPickShape(shape.id)} ondblclick={() => (editingObject = shape.id)}>
+                      {shapeLabel(shape, position)}
+                    </button>
+                    <button class="object-rename" aria-label="Rename object" title="Rename object" onclick={() => (editingObject = shape.id)}>
+                      <Pencil size={12} aria-hidden="true" />
+                    </button>
+                  {/if}
                 </li>
               {:else}
                 <li class="empty">No objects</li>
@@ -230,12 +328,9 @@
 
 <style>
   .layers {
-    position: absolute;
-    top: var(--space-sm);
-    right: var(--space-sm);
-    width: 264px;
-    max-height: calc(100% - 2 * var(--space-sm));
+    min-height: 0;
     overflow-y: auto;
+    pointer-events: auto;
     padding: var(--space-xs);
     border: var(--rule-hair) solid var(--color-rule);
     border-radius: var(--radius-card);
@@ -243,10 +338,9 @@
   }
 
   .layers-reopen {
-    position: absolute;
-    top: var(--space-sm);
-    right: var(--space-sm);
+    align-self: flex-end;
     width: 36px;
+    pointer-events: auto;
     padding: 0;
     background: var(--color-paper);
   }
@@ -284,8 +378,40 @@
     border-radius: var(--radius-card);
   }
 
+  .layer {
+    position: relative;
+  }
+
+  .main {
+    user-select: none;
+  }
+
+  .layer.dragging {
+    opacity: 0.4;
+  }
+
+  .layer.drop-above::before,
+  .layer.drop-below::after {
+    content: "";
+    position: absolute;
+    left: 4px;
+    right: 4px;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--color-ink);
+    pointer-events: none;
+  }
+
+  .layer.drop-above::before {
+    top: -2px;
+  }
+
+  .layer.drop-below::after {
+    bottom: -2px;
+  }
+
   .layer.active {
-    background: var(--color-accent-soft);
+    background: color-mix(in srgb, var(--layer-color) 20%, var(--color-paper));
   }
 
   .layer.hidden .name {
@@ -348,6 +474,18 @@
     font-weight: 700;
   }
 
+  .chevron:hover {
+    background: color-mix(in srgb, var(--layer-color) 14%, transparent);
+  }
+
+  .chevron :global(svg) {
+    transition: transform 150ms ease;
+  }
+
+  .chevron[aria-expanded="true"] :global(svg) {
+    transform: rotate(90deg);
+  }
+
   .count {
     min-width: 1.5ch;
     text-align: right;
@@ -376,15 +514,48 @@
     overflow-y: auto;
   }
 
+  .objects li {
+    display: flex;
+    align-items: center;
+  }
+
+  .objects .rename {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .object-rename {
+    flex: none;
+    opacity: 0;
+    transition: opacity 120ms ease;
+  }
+
+  .objects li:hover .object-rename,
+  .object-rename:focus-visible {
+    opacity: 1;
+  }
+
+  .object,
+  .object-rename {
+    border-radius: 8px;
+  }
+
   .object {
+    flex: 1;
+    min-width: 0;
     width: 100%;
     justify-content: flex-start;
+    border-color: transparent;
     font-size: var(--text-sm);
   }
 
+  .object:hover {
+    background: color-mix(in srgb, var(--layer-color) 14%, transparent);
+  }
+
   .picked {
-    border-radius: var(--radius-card);
-    background: var(--color-paper);
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--layer-color) 24%, transparent);
     font-weight: 700;
   }
 

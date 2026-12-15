@@ -25,6 +25,7 @@
     replaceShapes,
     setLayerColor,
     renameLayer,
+    renameShapes,
     reorderLayer,
     selectionCenter,
     setLayerFlag,
@@ -37,6 +38,7 @@
   import { parseSvg, serializeSvg } from "../core/svg";
   import { type Camera, type Viewport, MAX_ZOOM, centerOn, panBy, screenToWorld, viewBounds, zoomAt } from "../core/viewCamera";
   import { Dices, Merge, Trash2 } from "@lucide/svelte";
+  import { cubicInOut } from "svelte/easing";
   import ContextMenu, { type MenuGroup, type MenuItem } from "./ContextMenu.svelte";
   import { api } from "./api";
   import { createDebouncedSaver } from "./debounce";
@@ -47,6 +49,7 @@
   import GenerateDialog from "./GenerateDialog.svelte";
   import MarkerBar from "./MarkerBar.svelte";
   import MarkerDialog from "./MarkerDialog.svelte";
+  import MarkersPanel from "./MarkersPanel.svelte";
   import MergeLayerDialog, { NEW_LAYER } from "./MergeLayerDialog.svelte";
   import { type GenerateParams, generateInWorker } from "./generateWorker";
   import { ignoresGlobalShortcuts } from "./keyboard";
@@ -101,6 +104,8 @@
   };
   const DEFAULT_TOOL: Tool = "hand";
   const RECENTER_ZOOM = 1.25;
+  const FLY_MS = 600;
+  const FLY_ZOOM = 1.5;
   const SNAP_RADIANS = Math.PI / 12;
   const MIN_SCALE = 0.01;
 
@@ -121,8 +126,11 @@
   let generating = $state<Point | null>(null);
   let mergeChoice = $state(false);
   let layersOpen = $state(true);
+  let renamingShapeId = $state<string | null>(null);
   let showLayerColors = $state(false);
   let dimOthers = $state(false);
+  let showMarkers = $state(true);
+  let showMarkerLabels = $state(true);
   let showLocked = $state(false);
   let menu = $state<(Point & { groups: MenuGroup[] }) | null>(null);
   let actionError = $state<string | null>(null);
@@ -140,6 +148,8 @@
   let panning = $state(false);
   let spacePanned = false;
   let frame = 0;
+  let flight = 0;
+  let flightZooms: { from: number; to: number } | null = null;
   let sceneDirty = false;
   let overlayDirty = false;
 
@@ -179,6 +189,7 @@
   }
 
   function visibleMarkers() {
+    if (!showMarkers) return [];
     return doc.layers.flatMap((layer) =>
       layer.visible ? (layer.markers ?? []).map((marker) => ({ marker, selected: marker.id === selectedMarkerId })) : [],
     );
@@ -206,6 +217,7 @@
         layerOutlines: layerOutlines(),
         lockedShapes: lockedInView(),
         markers: visibleMarkers(),
+        showMarkerLabels,
         selected: selectedIds.flatMap((id) => findShape(doc, id)?.shape ?? []),
         showSelectionOutline: !showLayerColors,
         emphasizeSelection: tool === "select",
@@ -374,6 +386,17 @@
     return cursorStyle(panning ? "hand" : tool, activeColor, cursorFill === "filled", markerType);
   });
 
+  const singleObjectSelected = $derived(
+    selectedShapes.length > 0 &&
+      (selectedShapes.length === 1 ||
+        selectedShapes.every((shape) => shape.group && shape.group === selectedShapes[0]!.group)),
+  );
+
+  function renameSelection() {
+    layersOpen = true;
+    renamingShapeId = selectedIds[0] ?? null;
+  }
+
   const moveTargets = $derived(
     doc.layers
       .map((layer, index) => ({ layer, index }))
@@ -402,6 +425,7 @@
         { label: "Regenerate terrain", disabled: !canRegenerate, run: regenerateSelection },
         { label: "Merge", hint: shortcut(["Mod", "J"]), disabled: !canMerge, run: mergeSelection },
         { label: allLocked ? "Unlock" : "Lock", hint: shortcut(["Mod", "L"]), run: toggleLock },
+        { label: "Rename", disabled: !singleObjectSelected, run: renameSelection },
       ],
       ...(moveTargets.length > 0
         ? [
@@ -459,7 +483,7 @@
   }
 
   $effect(() => {
-    void [showLayerColors, showLocked];
+    void [showLayerColors, showLocked, showMarkers, showMarkerLabels];
     invalidate(false);
   });
 
@@ -551,6 +575,7 @@
   }
 
   function markerAt(point: Point): string | null {
+    if (!showMarkers) return null;
     return pickMarker(doc, point.x, point.y, MARKER_PIXELS / camera.zoom);
   }
 
@@ -648,7 +673,38 @@
     apply(transformShapes(base, ids, { angle: snap ? Math.round(angle / SNAP_RADIANS) * SNAP_RADIANS : angle }));
   }
 
+  function flyTo(target: Point) {
+    cancelAnimationFrame(flight);
+    const from = screenToWorld(camera, viewport.width / 2, viewport.height / 2);
+    const zoomFrom = camera.zoom;
+    const continuing = flightZooms && zoomFrom >= flightZooms.from - 1e-6 && zoomFrom <= flightZooms.to + 1e-6;
+    const zoomTo = continuing ? flightZooms!.to : Math.min(MAX_ZOOM, zoomFrom * FLY_ZOOM);
+    if (!continuing) flightZooms = { from: zoomFrom, to: zoomTo };
+    const startedAt = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, (now - startedAt) / FLY_MS);
+      const eased = cubicInOut(t);
+      camera = centerOn({ ...camera, zoom: zoomFrom * (zoomTo / zoomFrom) ** eased }, viewport, {
+        x: from.x + (target.x - from.x) * eased,
+        y: from.y + (target.y - from.y) * eased,
+      });
+      invalidate(true);
+      flight = t < 1 ? requestAnimationFrame(step) : 0;
+    };
+    flight = requestAnimationFrame(step);
+  }
+
+  function goToMarker(id: string) {
+    const found = findMarker(doc, id);
+    if (!found) return;
+    selectedMarkerId = id;
+    selectedIds = [];
+    selectedAnchor = null;
+    flyTo(found.marker);
+  }
+
   function onPointerDown(event: PointerEvent) {
+    cancelAnimationFrame(flight);
     if (event.button === 2) return;
     overlayCanvas.setPointerCapture(event.pointerId);
     if (tool === "hand" || spaceHeld || event.button === 1) {
@@ -730,6 +786,7 @@
 
   function onWheel(event: WheelEvent) {
     event.preventDefault();
+    cancelAnimationFrame(flight);
     const screen = screenPoint(event);
     camera = zoomAt(camera, screen.x, screen.y, Math.exp(-event.deltaY * WHEEL_SENSITIVITY));
     invalidate(true);
@@ -806,6 +863,7 @@
   }
 
   function recenter() {
+    cancelAnimationFrame(flight);
     const target = nearestShapeCenter(doc, screenToWorld(camera, viewport.width / 2, viewport.height / 2));
     const zoom = Math.min(MAX_ZOOM, camera.zoom * RECENTER_ZOOM);
     camera = centerOn({ ...camera, zoom }, viewport, target ?? { x: 0, y: 0 });
@@ -851,6 +909,7 @@
       observer.disconnect();
       themeObserver.disconnect();
       cancelAnimationFrame(frame);
+      cancelAnimationFrame(flight);
     };
   });
 </script>
@@ -926,6 +985,7 @@
       onScale={(factor) => commit(transformShapes(doc, selectedIds, { scale: factor }))}
     />
   {/if}
+  <div class="side-stack">
   <LayersPanel
     open={layersOpen}
     onToggleOpen={() => (layersOpen = !layersOpen)}
@@ -943,6 +1003,7 @@
     onRename={(id, name) => commit(renameLayer(doc, id, name))}
     onToggle={(id, flag, value) => commit(setLayerFlag(doc, id, flag, value))}
     onMove={moveLayer}
+    onReorder={(id, toIndex) => commit(reorderLayer(doc, id, toIndex))}
     onRemove={removeLayerAndActivateNeighbour}
     onPickShape={(id) => {
       activeLayerId = findShape(doc, id)?.layer.id ?? activeLayerId;
@@ -951,7 +1012,21 @@
       invalidate(false);
     }}
     {selectedIds}
+    bind:renamingShapeId
+    onRenameShapes={(ids, name) => commit(renameShapes(doc, ids, name))}
   />
+  <MarkersPanel
+    {doc}
+    selectedId={selectedMarkerId}
+    {showMarkers}
+    onToggleMarkers={() => (showMarkers = !showMarkers)}
+    {showMarkerLabels}
+    onToggleLabels={() => (showMarkerLabels = !showMarkerLabels)}
+    onGoTo={goToMarker}
+    onColor={(id, color) => commit(updateMarker(doc, id, { color }))}
+    onRemove={(id) => commit(removeMarker(doc, id))}
+  />
+  </div>
   {#if loading}<p class="hint map-loading">Loading map</p>{/if}
 </div>
 {#if menu}
@@ -1028,6 +1103,18 @@
     flex: 1;
     min-height: 0;
     overflow: hidden;
+  }
+
+  .side-stack {
+    position: absolute;
+    top: var(--space-sm);
+    right: var(--space-sm);
+    bottom: var(--space-sm);
+    width: 264px;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    pointer-events: none;
   }
 
   canvas {
