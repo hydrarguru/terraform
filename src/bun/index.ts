@@ -6,6 +6,7 @@ import type { TerraRPC } from "../shared/rpc";
 import { createCloseGuard } from "./closeGuard";
 import { openWorld } from "./files";
 import { createService } from "./service";
+import { createUpdates } from "./updates";
 
 const DEV_SERVER_URL = "http://localhost:5173";
 const CONFIG_PATH = join(Utils.paths.userData, "config.json");
@@ -83,12 +84,18 @@ const handlers: Api = {
   toggleMaximizeWindow: async () =>
     mainWindow.isMaximized() ? mainWindow.unmaximize() : mainWindow.maximize(),
   closeWindow: async () => void closeGuard.requestClose(),
+  appVersion: () => updates.appVersion(),
+  checkForUpdate: () => updates.check(),
+  downloadUpdate: () => updates.download(),
+  applyUpdate: async () => void closeGuard.requestClose(() => Updater.applyUpdate()),
 };
 
 const rpc = BrowserView.defineRPC<TerraRPC>({
   maxRequestTime: 30000,
   handlers: { requests: handlers, messages: {} },
 });
+
+const updates = createUpdates(Updater, (version) => rpc.send.updateReady({ version }));
 
 const closeGuard = createCloseGuard(
   () => rpc.request.saveBeforeClose({}),
@@ -145,6 +152,8 @@ const mainWindow = new BrowserWindow({
   rpc,
   frame: { width: 1200, height: 800, x: 120, y: 80 },
 });
+
+void updates.checkInBackground();
 
 mainWindow.on("will-close", (event) =>
   closeGuard.onWillClose(event as { response?: { allow: boolean } }),

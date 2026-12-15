@@ -28,4 +28,8 @@ export type Api = {
   minimizeWindow(params: Record<string, never>): Promise<void>;
   toggleMaximizeWindow(params: Record<string, never>): Promise<void>;
   closeWindow(params: Record<string, never>): Promise<void>;
+  appVersion(params: {}): Promise<{ version: string; updatesEnabled: boolean }>;
+  checkForUpdate(params: {}): Promise<UpdateCheck>;
+  downloadUpdate(params: {}): Promise<{ ok: true } | Failure>;
+  applyUpdate(params: {}): Promise<void>;
 };

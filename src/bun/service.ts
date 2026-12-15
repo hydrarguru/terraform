@@ -25,6 +25,10 @@ export function createService(
   | "minimizeWindow"
   | "toggleMaximizeWindow"
   | "closeWindow"
+  | "appVersion"
+  | "checkForUpdate"
+  | "downloadUpdate"
+  | "applyUpdate"
 > {
   const index = async () => buildIndex(await world.listEntries());
 

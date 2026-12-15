@@ -6,6 +6,9 @@ export default {
     identifier: "dev.terra.editor",
     version: "1.15.0",
   },
+  release: {
+    baseUrl: "https://github.com/hydrarguru/terraform/releases/latest/download",
+  },
   build: {
     mainProcess: "bun",
     bun: {

@@ -6,9 +6,16 @@ let saveOpenWork = async () => true;
 
 export const onBeforeClose = (save: () => Promise<boolean>) => (saveOpenWork = save);
 
+let notifyUpdateReady = (_version: string) => {};
+
+export const onUpdateReady = (listener: (version: string) => void) => (notifyUpdateReady = listener);
+
 const rpc = Electroview.defineRPC<TerraRPC>({
   maxRequestTime: 30000,
-  handlers: { requests: { saveBeforeClose: () => saveOpenWork() }, messages: {} },
+  handlers: {
+    requests: { saveBeforeClose: () => saveOpenWork() },
+    messages: { updateReady: ({ version }) => notifyUpdateReady(version) },
+  },
 });
 
 const electrobun = new Electrobun.Electroview({ rpc });

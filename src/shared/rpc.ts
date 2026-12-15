@@ -11,6 +11,6 @@ export type TerraRPC = {
   bun: RPCSchema<{ requests: RequestsOf<Api>; messages: {} }>;
   webview: RPCSchema<{
     requests: { saveBeforeClose: { params: {}; response: boolean } };
-    messages: {};
+    messages: { updateReady: { version: string } };
   }>;
 };
