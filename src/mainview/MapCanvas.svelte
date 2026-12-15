@@ -48,6 +48,7 @@
   import { cursorStyle } from "./cursors";
   import GenerateDialog from "./GenerateDialog.svelte";
   import MarkerBar from "./MarkerBar.svelte";
+  import DeleteMarkerDialog from "./DeleteMarkerDialog.svelte";
   import MarkerDialog from "./MarkerDialog.svelte";
   import MarkersPanel from "./MarkersPanel.svelte";
   import MergeLayerDialog, { NEW_LAYER } from "./MergeLayerDialog.svelte";
@@ -120,6 +121,7 @@
   let selectedMarkerId = $state<string | null>(null);
   let markerType = $state<MarkerType>(DEFAULT_MARKER_TYPE);
   let editingMarkerId = $state<string | null>(null);
+  let deletingMarkerId = $state<string | null>(null);
   let pen = $state.raw<PenState>(null);
   let activeLayerId = $state(initial.layers[0]!.id);
   let style = $state({ fill: "#6a9a55", stroke: "#2d4a28", strokeWidth: 2 });
@@ -870,7 +872,7 @@
     invalidate(true);
   }
 
-  const dialogOpen = $derived(generating !== null || mergeChoice || editingMarkerId !== null);
+  const dialogOpen = $derived(generating !== null || mergeChoice || editingMarkerId !== null || deletingMarkerId !== null);
 
   function setTool(next: Tool) {
     if (tool === "pen" && next !== "pen" && pen) finishPen();
@@ -1025,7 +1027,7 @@
     onGoTo={goToMarker}
     onEdit={(id) => (editingMarkerId = id)}
     onColor={(id, color) => commit(updateMarker(doc, id, { color }))}
-    onRemove={(id) => commit(removeMarker(doc, id))}
+    onRemove={(id) => (deletingMarkerId = id)}
   />
   </div>
   {#if loading}<p class="hint map-loading">Loading map</p>{/if}
@@ -1038,6 +1040,19 @@
     cursor={cursorMode === "custom" ? cursorStyle("select", activeColor, cursorFill === "filled") : undefined}
     onClose={() => (menu = null)}
   />
+{/if}
+{#if deletingMarkerId}
+  {@const deleting = findMarker(doc, deletingMarkerId)?.marker}
+  {#if deleting}
+    <DeleteMarkerDialog
+      name={deleting.label ?? deleting.entry ?? deleting.type ?? DEFAULT_MARKER_TYPE}
+      onCancel={() => (deletingMarkerId = null)}
+      onConfirm={() => {
+        commit(removeMarker(doc, deleting.id));
+        deletingMarkerId = null;
+      }}
+    />
+  {/if}
 {/if}
 {#if editingMarkerId}
   {@const editing = findMarker(doc, editingMarkerId)?.marker}
