@@ -902,6 +902,11 @@ input:focus-visible {
   transition: grid-template-columns 240ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
+.pane.dragging,
+.page:has(.pane.dragging) {
+  transition: none;
+}
+
 .pane > * {
   min-width: 0;
 }
@@ -919,7 +924,7 @@ input:focus-visible {
 }
 
 .pane.split textarea {
-  width: calc(100% - var(--space-md));
+  width: calc(100% - var(--space-xl));
 }
 
 .pane.split.over-split-edge textarea {
@@ -1192,6 +1197,15 @@ input:focus-visible {
 
 .settings .setting .accents {
   padding: 0;
+}
+
+.settings .segmented::before {
+  display: none;
+}
+
+.settings .segmented button[aria-pressed="true"] {
+  background: var(--color-paper);
+  border-color: var(--color-rule);
 }
 
 .settings .zoom-level {

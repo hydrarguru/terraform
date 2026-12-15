@@ -34,7 +34,7 @@
   const THEME_LABELS: Record<Theme, string> = { system: "System", light: "Light", dark: "Dark" };
   const CURSOR_LABELS: Record<CursorMode, string> = { custom: "Custom", native: "Native" };
   const FILL_LABELS: Record<CursorFill, string> = { outline: "Outline", filled: "Filled" };
-  const MODE_LABELS: Record<EntryMode, string> = { preview: "Read", write: "Write" };
+  const MODE_LABELS: Record<EntryMode, string> = { preview: "Read", write: "Write", split: "Split" };
   const SHORTCUTS: [string, string[]][] = [
     ["Open settings", ["Mod", ","]],
     ["Toggle sidebar", ["Mod", "B"]],

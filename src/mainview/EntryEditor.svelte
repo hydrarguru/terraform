@@ -539,6 +539,7 @@
             class:over-split-edge={overSplitEdge || (mode === "split" && draggingColumn)}
             style:grid-template-columns={paneColumns}
             class:on-edge={overPaneEdge || draggingColumn}
+            class:dragging={draggingColumn}
             bind:this={pane}
             onpointermove={hoverPane}
             onpointerleave={() => {

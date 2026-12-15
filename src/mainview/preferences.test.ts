@@ -75,6 +75,12 @@ describe("entry mode", () => {
     expect(readEntryMode(storage)).toBe("write");
   });
 
+  test("returns a saved split mode", () => {
+    const storage = memory();
+    saveEntryMode(storage, "split");
+    expect(readEntryMode(storage)).toBe("split");
+  });
+
   test("falls back to read for an unknown stored value", () => {
     const storage = memory();
     storage.setItem("terra.entry.mode", "edit");

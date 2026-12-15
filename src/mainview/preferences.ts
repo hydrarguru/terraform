@@ -5,7 +5,7 @@ type KeyValueStorage = Pick<Storage, "getItem" | "setItem">;
 export const THEMES = ["system", "light", "dark"] as const;
 export type Theme = (typeof THEMES)[number];
 
-export const ENTRY_MODES = ["preview", "write"] as const;
+export const ENTRY_MODES = ["preview", "write", "split"] as const;
 export type EntryMode = (typeof ENTRY_MODES)[number];
 
 export const CURSOR_MODES = ["custom", "native"] as const;
