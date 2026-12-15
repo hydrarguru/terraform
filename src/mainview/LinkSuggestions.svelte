@@ -4,11 +4,15 @@
     selected,
     position,
     onAccept,
+    label,
+    id,
   }: {
     names: string[];
     selected: number;
     position: { left: number; top: number };
     onAccept: (name: string) => void;
+    label: string;
+    id?: string;
   } = $props();
 </script>
 
@@ -16,7 +20,8 @@
   <ul
     class="suggestions"
     role="listbox"
-    aria-label="Link suggestions"
+    {id}
+    aria-label={label}
     style:left="{position.left}px"
     style:top="{position.top}px"
   >

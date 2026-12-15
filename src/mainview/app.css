@@ -822,7 +822,7 @@ input:focus-visible {
 }
 
 .tag,
-.tags input {
+.tag-field input {
   display: inline-flex;
   align-items: center;
   min-height: 24px;
@@ -846,12 +846,25 @@ input:focus-visible {
   color: var(--color-muted);
 }
 
-.tags input {
-  min-width: 12rem;
+.tag-remove {
+  min-height: 0;
+  margin-right: calc(var(--space-2xs) * -1);
+  padding: 2px;
+  border: none;
+  border-radius: var(--radius-pill);
+  color: var(--color-muted);
+}
+
+.tag-field {
+  position: relative;
+}
+
+.tag-field input {
+  min-width: 6rem;
   field-sizing: content;
 }
 
-.tags input:hover {
+.tag-field input:hover {
   border-color: var(--color-rule);
 }
 

@@ -1,21 +1,40 @@
 import { describe, expect, test } from "bun:test";
 import { makeResolver } from "../core/index";
-import { createAutosave, describeError, addTag, linkAction, runAfterFlush, suggestTags } from "./editing";
+import {
+  createAutosave,
+  describeError,
+  addTag,
+  linkAction,
+  runAfterFlush,
+  suggestTags,
+} from "./editing";
 
 describe("addTag", () => {
   test("adds trimmed text", () => expect(addTag(["a"], "  coast ", [])).toEqual(["a", "coast"]));
-  test("splits on commas", () => expect(addTag([], "coast, trade,,", [])).toEqual(["coast", "trade"]));
-  test("reuses the known spelling ignoring case", () => expect(addTag([], "elves", ["Elves"])).toEqual(["Elves"]));
-  test("skips a tag the entry already has, ignoring case", () => expect(addTag(["Elves"], "ELVES", [])).toEqual(["Elves"]));
+  test("splits on commas", () =>
+    expect(addTag([], "coast, trade,,", [])).toEqual(["coast", "trade"]));
+  test("reuses the known spelling ignoring case", () =>
+    expect(addTag([], "elves", ["Elves"])).toEqual(["Elves"]));
+  test("skips a tag the entry already has, ignoring case", () =>
+    expect(addTag(["Elves"], "ELVES", [])).toEqual(["Elves"]));
   test("blank text changes nothing", () => expect(addTag(["a"], "  ", [])).toEqual(["a"]));
 });
 
 describe("suggestTags", () => {
   const known = ["coast", "Elves", "trade", "east"];
-  test("matches text anywhere, ignoring case, keeping order", () => expect(suggestTags(known, "AS", [])).toEqual(["coast", "east"]));
-  test("leaves out tags the entry has, ignoring case", () => expect(suggestTags(known, "e", ["elves"])).toEqual(["trade", "east"]));
+  test("matches text anywhere, ignoring case, keeping order", () =>
+    expect(suggestTags(known, "AS", [])).toEqual(["coast", "east"]));
+  test("leaves out tags the entry has, ignoring case", () =>
+    expect(suggestTags(known, "e", ["elves"])).toEqual(["trade", "east"]));
   test("blank text suggests nothing", () => expect(suggestTags(known, " ", [])).toEqual([]));
-  test("suggests at most 8", () => expect(suggestTags(Array.from({ length: 10 }, (_, i) => `t${i}`), "t", [])).toHaveLength(8));
+  test("suggests at most 8", () =>
+    expect(
+      suggestTags(
+        Array.from({ length: 10 }, (_, i) => `t${i}`),
+        "t",
+        [],
+      ),
+    ).toHaveLength(8));
 });
 
 describe("createAutosave", () => {

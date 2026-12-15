@@ -26,7 +26,8 @@
   import { api } from "./api";
   import { caretPoint } from "./caret";
   import SidebarToggle from "./SidebarToggle.svelte";
-  import { createAutosave, describeError, linkAction, parseTags } from "./editing";
+  import TagInput from "./TagInput.svelte";
+  import { createAutosave, describeError, linkAction } from "./editing";
   import {
     continueList,
     indentList,
@@ -58,6 +59,7 @@
   let {
     name,
     names,
+    known,
     onNavigate,
     onChanged,
     onRenamed,
@@ -67,6 +69,7 @@
   }: {
     name: string;
     names: string[];
+    known: string[];
     onNavigate: (target: string) => void;
     onChanged: () => void;
     onRenamed: (newName: string) => void;
@@ -76,7 +79,6 @@
   } = $props();
 
   let entry = $state<Entry | null>(null);
-  let tagText = $state("");
   let renaming = $state(false);
   let newName = $state("");
   let message = $state<string | null>(null);
@@ -247,7 +249,6 @@
 
   onMount(async () => {
     entry = await api.read({ name });
-    tagText = entry.tags.join(", ");
     mode = entry.body.trim() === "" ? "write" : readEntryMode(localStorage);
   });
 
@@ -435,12 +436,6 @@
     autosave.schedule($state.snapshot(entry));
   }
 
-  function commitTags() {
-    if (!entry) return;
-    entry.tags = parseTags(tagText);
-    changed();
-  }
-
   function followLink(event: MouseEvent) {
     const anchor = (event.target as HTMLElement).closest<HTMLElement>("a");
     if (!anchor) return;
@@ -542,12 +537,13 @@
             <div class="tags">
               <span class="tag tag-type"><TypeIcon type={entry.type} size={13} />{entry.type}</span>
               <Tag size={14} class="tags-icon" aria-hidden="true" />
-              <input
-                aria-label="Tags"
-                placeholder="add tags, separated by commas"
-                bind:value={tagText}
-                onblur={commitTags}
-                onkeydown={(e) => e.key === "Enter" && commitTags()}
+              <TagInput
+                tags={entry.tags}
+                {known}
+                onchange={(next) => {
+                  entry!.tags = next;
+                  changed();
+                }}
               />
             </div>
           </header>
@@ -604,6 +600,7 @@
                 selected={suggestionIndex}
                 position={dropdown}
                 onAccept={acceptSuggestion}
+                label="Link suggestions"
               />
             {/if}
             {#if mode !== "write"}

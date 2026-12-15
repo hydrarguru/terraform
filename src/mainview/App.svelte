@@ -347,6 +347,7 @@
             onToggleSidebar={toggleSidebar}
             name={selected}
             names={entries.map((e) => e.name)}
+            known={tags.map((t) => t.tag)}
             onNavigate={navigate}
             onChanged={reload}
             onCreateRequested={(requested) => {
