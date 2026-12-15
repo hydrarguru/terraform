@@ -29,9 +29,9 @@ Clustering, marker categories or colours, labels drawn on the map, 3D view, entr
 ## Design
 
 - Model: `Marker = { id, x, y, entry?: string, label?: string }`; `Layer.markers: Marker[]`.
-- SVG: `<g data-markers>` inside the layer group, one `<circle>` per marker carrying `data-id`, `data-x`, `data-y`, `data-entry`, `data-label`.
+- SVG: one `<circle>` per marker directly inside the layer `<g>` (a nested `<g>` would break the non-greedy layer regex in `parseSvg`), carrying `data-id`, `data-x`, `data-y`, `data-entry`, `data-label`.
 - Tool: Marker (key `M`); click drops a plain marker on the active layer.
-- Rendering: fixed screen size. Linked markers show the entry type icon, plain ones a dot.
+- Rendering: fixed screen size, drawn on the overlay canvas. Linked markers are a filled pin, plain ones a hollow dot. Entry type icons are deferred (lucide icons are Svelte components, not canvas paths).
 - Select tool picks and drags markers; Delete removes them.
 - Double-click a marker: open its linked entry, or, if plain, pick or create an entry to link.
 
