@@ -1,4 +1,4 @@
-import { contourShapes, shapeBounds } from "../core/bezier";
+import { type Bounds, contourShapes, shapeBounds } from "../core/bezier";
 import type { AnchorPart } from "../core/ops";
 import type { PenState } from "../core/pen";
 import type { Anchor, Marker, Shape } from "../core/vector";
@@ -98,8 +98,18 @@ type View = { minX: number; minY: number; maxX: number; maxY: number };
 const visibleCenter = (low: number, high: number, viewLow: number, viewHigh: number) =>
   (Math.max(low, viewLow) + Math.min(high, viewHigh)) / 2;
 
-function drawLockIcon(ctx: CanvasRenderingContext2D, shape: Shape, unit: number, view: View) {
-  const { minX, minY, maxX, maxY } = shapeBounds(shape);
+function mergedBounds(shapes: Shape[]): Bounds {
+  const all = shapes.map(shapeBounds);
+  return {
+    minX: Math.min(...all.map((b) => b.minX)),
+    minY: Math.min(...all.map((b) => b.minY)),
+    maxX: Math.max(...all.map((b) => b.maxX)),
+    maxY: Math.max(...all.map((b) => b.maxY)),
+  };
+}
+
+function drawLockIcon(ctx: CanvasRenderingContext2D, bounds: Bounds, unit: number, view: View) {
+  const { minX, minY, maxX, maxY } = bounds;
   const x = visibleCenter(minX, maxX, view.minX, view.maxX);
   const y = visibleCenter(minY, maxY, view.minY, view.maxY);
   const width = 14 * unit;
@@ -123,11 +133,21 @@ function drawLockIcon(ctx: CanvasRenderingContext2D, shape: Shape, unit: number,
   ctx.stroke();
 }
 
-function strokeLocked(ctx: CanvasRenderingContext2D, shape: Shape, unit: number, view: View) {
+function drawLocked(ctx: CanvasRenderingContext2D, shapes: Shape[], unit: number, view: View) {
+  const landmasses = new Map<string, Shape[]>();
+  for (const shape of shapes) {
+    if (shape.anchors.length < 2) continue;
+    const key = shape.group ?? shape.id;
+    landmasses.set(key, [...(landmasses.get(key) ?? []), shape]);
+  }
   ctx.setLineDash([6 * unit, 4 * unit]);
-  strokeContours(ctx, shape, LOCKED, 2 * unit);
+  for (const members of landmasses.values()) {
+    for (const shape of members) strokeContours(ctx, shape, LOCKED, 2 * unit);
+  }
   ctx.setLineDash([]);
-  drawLockIcon(ctx, shape, unit, view);
+  for (const members of landmasses.values()) {
+    drawLockIcon(ctx, mergedBounds(members), unit, view);
+  }
 }
 
 const iconCache = new Map<string, Path2D[]>();
@@ -205,16 +225,17 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, state: OverlayState) 
   }
   ctx.globalAlpha = 1;
 
-  for (const shape of state.lockedShapes) strokeLocked(ctx, shape, unit, view);
+  const lockedSelected = state.selected.filter((shape) => shape.locked);
+  const locked = new Map(
+    [...state.lockedShapes, ...lockedSelected].map((shape) => [shape.id, shape]),
+  );
+  drawLocked(ctx, [...locked.values()], unit, view);
 
   for (const { marker, selected } of state.markers) drawMarker(ctx, marker, selected, unit);
 
   for (const shape of state.selected) {
     if (shape.anchors.length < 2) continue;
-    if (shape.locked) {
-      strokeLocked(ctx, shape, unit, view);
-      continue;
-    }
+    if (shape.locked) continue;
     if (state.emphasizeSelection) {
       strokeContours(ctx, shape, ACCENT, 2 * unit);
     } else if (state.showSelectionOutline) {
