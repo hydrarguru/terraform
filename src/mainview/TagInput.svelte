@@ -38,6 +38,7 @@
   }
 
   function onkeydown(event: KeyboardEvent) {
+    if (event.isComposing) return;
     if (event.key === "Enter" || event.key === ",") {
       event.preventDefault();
       commit(selected >= 0 ? suggestions[selected] : draft);
