@@ -6,6 +6,12 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 
 ## [Unreleased]
 
+## [1.16.0] - 2026-12-15
+
+### Added
+
+- Stable builds check GitHub Releases for updates on launch and offer a restart once one is downloaded; Settings has a Check for updates button.
+
 ## [1.15.0] - 2026-12-15
 
 ### Fixed
@@ -131,7 +137,8 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 - The write caret is tracked, so toggling preview does not reset it.
 - The stored type is kept when saving an entry whose read fails.
 
-[Unreleased]: https://github.com/hydrarguru/terraform/compare/v1.15.0...HEAD
+[Unreleased]: https://github.com/hydrarguru/terraform/compare/v1.16.0...HEAD
+[1.16.0]: https://github.com/hydrarguru/terraform/compare/v1.15.0...v1.16.0
 [1.15.0]: https://github.com/hydrarguru/terraform/compare/v1.8.0...v1.15.0
 [1.8.0]: https://github.com/hydrarguru/terraform/compare/v1.5.0...v1.8.0
 [1.5.0]: https://github.com/hydrarguru/terraform/compare/v1.4.0...v1.5.0
