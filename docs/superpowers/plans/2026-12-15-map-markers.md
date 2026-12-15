@@ -31,10 +31,12 @@
 ### Task 1: Marker model and SVG round-trip
 
 **Files:**
+
 - Modify: `src/core/vector.ts`, `src/core/svg.ts`
 - Test: `src/core/svg.test.ts`
 
 **Interfaces:**
+
 - Produces: `type Marker = { id: string; x: number; y: number; entry?: string; label?: string }`; `Layer.markers?: Marker[]`.
 
 - [ ] **Step 1: Write failing tests in `svg.test.ts`**
@@ -50,10 +52,12 @@
 ### Task 2: Marker operations and picking
 
 **Files:**
+
 - Create: `src/core/markers.ts`
 - Test: `src/core/markers.test.ts`
 
 **Interfaces:**
+
 - Consumes: `MapDocument`, `Marker`, `Layer` from `vector.ts`; `newId`.
 - Produces (all pure, return a new `MapDocument`):
   - `addMarker(doc: MapDocument, layerId: string, x: number, y: number): { doc: MapDocument; id: string }`
@@ -72,9 +76,11 @@
 ### Task 3: Draw markers on the overlay
 
 **Files:**
+
 - Modify: `src/mainview/overlayRenderer.ts`
 
 **Interfaces:**
+
 - Consumes: `Marker`, `Layer`.
 - Produces: `OverlayState.markers: { marker: Marker; selected: boolean }[]` (visible layers only; the caller filters).
 
@@ -85,9 +91,11 @@
 ### Task 4: Marker tool, select, drag and delete in MapCanvas
 
 **Files:**
+
 - Modify: `src/mainview/Toolbar.svelte`, `src/mainview/MapCanvas.svelte`
 
 **Interfaces:**
+
 - Consumes: Task 2 functions; Task 3 `OverlayState.markers`.
 - Produces: `Tool` gains `"marker"`; `MapCanvas` state `selectedMarkerId: string | null`.
 
@@ -106,10 +114,12 @@
 ### Task 5: Link a marker to an entry
 
 **Files:**
+
 - Create: `src/mainview/MarkerDialog.svelte`
 - Modify: `src/mainview/MapCanvas.svelte`, `src/mainview/App.svelte`
 
 **Interfaces:**
+
 - Consumes: `updateMarker`, `findMarker`; `EntrySummary` from `src/shared/api.ts`; `Select` and the `modal` action as `NewEntryDialog.svelte` does.
 - Produces: `MapCanvas` props `entries: EntrySummary[]` and `onOpenEntry: (name: string) => void`; `MarkerDialog` props `{ entries: EntrySummary[]; entry: string | undefined; label: string; onSave: (patch: { entry?: string; label?: string }) => void; onCancel: () => void }`.
 
@@ -122,6 +132,7 @@
 ### Task 6: Lint, changelog, version
 
 **Files:**
+
 - Modify: `package.json`, `CHANGELOG.md`, `TODO.md`
 
 - [ ] **Step 1:** Run `npx oxlint --fix`, `npx oxfmt`, `npx oxlint --deny-warnings --format=agent`, `bun test`. Expected: no warnings, all tests pass.
