@@ -2,6 +2,8 @@ import { contourShapes, shapeBounds } from "../core/bezier";
 import type { AnchorPart } from "../core/ops";
 import type { PenState } from "../core/pen";
 import type { Anchor, Marker, Shape } from "../core/vector";
+import { DEFAULT_MARKER_TYPE } from "../core/markerTypes";
+import { markerIconPaths } from "./markerIcons";
 
 export type LayerOutline = { color: string; active: boolean; shapes: Shape[] };
 import type { Camera, Viewport } from "../core/viewCamera";
@@ -10,7 +12,8 @@ const ACCENT = "#2f7cf6";
 const LOCKED = "#f2a900";
 const HANDLE_PIXELS = 4;
 const ANCHOR_PIXELS = 4;
-const MARKER_PIXELS = 8;
+const MARKER_PIXELS = 12;
+const MARKER_ICON_PIXELS = 16;
 
 export type OverlayState = {
   camera: Camera;
@@ -127,6 +130,30 @@ function strokeLocked(ctx: CanvasRenderingContext2D, shape: Shape, unit: number,
   drawLockIcon(ctx, shape, unit, view);
 }
 
+const iconCache = new Map<string, Path2D[]>();
+
+function iconShapes(type: string, paths: string[]): Path2D[] {
+  const cached = iconCache.get(type);
+  if (cached) return cached;
+  const shapes = paths.map((d) => new Path2D(d));
+  iconCache.set(type, shapes);
+  return shapes;
+}
+
+function drawMarkerIcon(ctx: CanvasRenderingContext2D, marker: Marker, unit: number) {
+  const type = marker.type ?? DEFAULT_MARKER_TYPE;
+  const scale = (MARKER_ICON_PIXELS * unit) / 24;
+  ctx.save();
+  ctx.translate(marker.x - 12 * scale, marker.y - 12 * scale);
+  ctx.scale(scale, scale);
+  ctx.lineWidth = 2;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = marker.entry ? "#fff" : ACCENT;
+  for (const shape of iconShapes(type, markerIconPaths(type))) ctx.stroke(shape);
+  ctx.restore();
+}
+
 function drawMarker(
   ctx: CanvasRenderingContext2D,
   marker: Marker,
@@ -141,6 +168,7 @@ function drawMarker(
   ctx.lineWidth = 2 * unit;
   ctx.strokeStyle = marker.entry ? "#fff" : ACCENT;
   ctx.stroke();
+  drawMarkerIcon(ctx, marker, unit);
   if (!selected) return;
   ctx.beginPath();
   ctx.arc(marker.x, marker.y, radius + 3 * unit, 0, Math.PI * 2);

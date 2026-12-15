@@ -3,24 +3,29 @@
   import { fade, fly } from "svelte/transition";
   import { modal } from "./keyboard";
   import type { EntrySummary } from "../shared/api";
+  import { DEFAULT_MARKER_TYPE, MARKER_TYPES, type MarkerType } from "../core/markerTypes";
   import Select from "./Select.svelte";
 
   let {
     entries,
     entry,
     label,
+    type,
     onSave,
     onCancel,
   }: {
     entries: EntrySummary[];
     entry: string | undefined;
     label: string;
-    onSave: (patch: { entry?: string; label?: string }) => void;
+    type: MarkerType | undefined;
+    onSave: (patch: { entry?: string; label?: string; type: MarkerType }) => void;
     onCancel: () => void;
   } = $props();
 
   let chosen = $state(entry ?? "");
   let text = $state(label);
+  let chosenType = $state<MarkerType>(type ?? DEFAULT_MARKER_TYPE);
+  const typeOptions = MARKER_TYPES.map((value) => ({ value, label: value[0]!.toUpperCase() + value.slice(1) }));
 
   const options = $derived([
     { value: "", label: "No entry" },
@@ -30,7 +35,7 @@
 
   function submit(event: SubmitEvent) {
     event.preventDefault();
-    onSave({ entry: chosen || undefined, label: text.trim() || undefined });
+    onSave({ entry: chosen || undefined, label: text.trim() || undefined, type: chosenType });
   }
 </script>
 
@@ -43,6 +48,10 @@
       <label>
         Label
         <input bind:value={text} data-autofocus placeholder="Optional" />
+      </label>
+      <label>
+        Type
+        <Select bind:value={chosenType} label="Type" options={typeOptions} />
       </label>
       <label>
         Entry

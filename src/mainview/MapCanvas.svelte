@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import type { Anchor, MapDocument, Shape } from "../core/vector";
+  import { DEFAULT_MARKER_TYPE, type MarkerType, nextMarkerType } from "../core/markerTypes";
   import { addMarker, findMarker, moveMarker, pickMarker, removeMarker, updateMarker } from "../core/markers";
   import type { EntrySummary } from "../shared/api";
   import { emptyDocument, layerColor, newId } from "../core/vector";
@@ -88,14 +89,13 @@
   const WHEEL_SENSITIVITY = 0.0015;
   const PICK_PIXELS = 6;
   const PEN_CLOSE_PIXELS = 8;
-  const MARKER_PIXELS = 10;
+  const MARKER_PIXELS = 14;
   const TOOL_KEYS: Record<string, Tool> = {
     v: "select",
     a: "direct",
     p: "pen",
     r: "rotate",
     s: "scale",
-    m: "marker",
     h: "hand",
   };
   const DEFAULT_TOOL: Tool = "hand";
@@ -112,6 +112,7 @@
   let selectedIds = $state.raw<string[]>([]);
   let selectedAnchor = $state.raw<AnchorRef | null>(null);
   let selectedMarkerId = $state<string | null>(null);
+  let markerType = $state<MarkerType>(DEFAULT_MARKER_TYPE);
   let editingMarkerId = $state<string | null>(null);
   let pen = $state.raw<PenState>(null);
   let activeLayerId = $state(initial.layers[0]!.id);
@@ -369,7 +370,7 @@
 
   const overlayCursor = $derived.by(() => {
     if (cursorMode !== "custom") return panning ? "grabbing" : undefined;
-    return cursorStyle(panning ? "hand" : tool, activeColor, cursorFill === "filled");
+    return cursorStyle(panning ? "hand" : tool, activeColor, cursorFill === "filled", markerType);
   });
 
   const moveTargets = $derived(
@@ -542,7 +543,7 @@
   function pressMarkerTool(point: Point) {
     const layer = doc.layers.find((candidate) => candidate.id === activeLayerId);
     if (!layer || layer.locked || !layer.visible) return;
-    const added = addMarker(doc, layer.id, point.x, point.y);
+    const added = addMarker(doc, layer.id, point.x, point.y, markerType);
     selectedMarkerId = added.id;
     selectedIds = [];
     commit(added.doc);
@@ -787,6 +788,9 @@
       finishPen();
     } else if (key === "l") {
       layersOpen = !layersOpen;
+    } else if (key === "m") {
+      if (tool === "marker") markerType = nextMarkerType(markerType, event.shiftKey ? -1 : 1);
+      else setTool("marker");
     } else if (TOOL_KEYS[key]) {
       setTool(TOOL_KEYS[key] === tool ? DEFAULT_TOOL : TOOL_KEYS[key]);
     }
@@ -901,7 +905,7 @@
     onpointercancel={onPointerUp}
     ondblclick={onDoubleClick}
   ></canvas>
-  <Toolbar {tool} onChange={setTool} />
+  <Toolbar {tool} onChange={setTool} {markerType} onMarkerType={(type) => (markerType = type)} />
   {#if firstSelected}
     <PropertiesBar
       shape={firstSelected}
@@ -960,6 +964,7 @@
       {entries}
       entry={editing.entry}
       label={editing.label ?? ""}
+      type={editing.type}
       onCancel={() => (editingMarkerId = null)}
       onSave={(patch) => {
         commit(updateMarker(doc, editing.id, patch));
