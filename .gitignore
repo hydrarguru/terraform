@@ -6,4 +6,5 @@ dist/
 artifacts/
 *.tsbuildinfo
 .superpowers/
+.hallmark/
 .DS_Store
