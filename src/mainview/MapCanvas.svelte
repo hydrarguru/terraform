@@ -780,11 +780,12 @@
       if (!event.repeat) spacePanned = false;
       spaceHeld = true;
     } else if (key === "escape") {
+      if (dialogOpen) return;
       pen = null;
       selectedMarkerId = null;
       selectedIds = [];
       selectedAnchor = null;
-      invalidate(false);
+      setTool("select");
     } else if (key === "enter" && pen) {
       finishPen();
     } else if (key === "l") {
@@ -809,6 +810,8 @@
     camera = centerOn({ ...camera, zoom }, viewport, target ?? { x: 0, y: 0 });
     invalidate(true);
   }
+
+  const dialogOpen = $derived(generating !== null || mergeChoice || editingMarkerId !== null);
 
   function setTool(next: Tool) {
     if (tool === "pen" && next !== "pen" && pen) finishPen();

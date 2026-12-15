@@ -27,7 +27,7 @@ my-world/
   maps/map.svg
 ```
 
-The Map view (map button in the sidebar footer) is a vector canvas stored as plain `maps/map.svg`, which opens in Illustrator or Inkscape. Tools: select (`V`), direct select (`A`), pen (`P`), marker (`M`, press again to cycle the marker type) and hand (`H`, or hold `Space`). `Delete` removes the selection, `Enter` or double click finishes a pen path, `Escape` cancels, `Cmd/Ctrl+Z` and `Cmd/Ctrl+Shift+Z` undo and redo. Use **Generate island** to add a generated landmass to the active layer. Saves are debounced by one second.
+The Map view (map button in the sidebar footer) is a vector canvas stored as plain `maps/map.svg`, which opens in Illustrator or Inkscape. Tools: select (`V`), direct select (`A`), pen (`P`), marker (`M`, press again to cycle the marker type) and hand (`H`, or hold `Space`). `Delete` removes the selection, `Enter` or double click finishes a pen path, `Escape` cancels the selection and any pen path and returns to select, `Cmd/Ctrl+Z` and `Cmd/Ctrl+Shift+Z` undo and redo. Use **Generate island** to add a generated landmass to the active layer. Saves are debounced by one second.
 
 ## Develop
 
