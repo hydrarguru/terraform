@@ -23,6 +23,16 @@ describe("marker operations", () => {
     expect(doc.layers[0]!.markers).toEqual([]);
   });
 
+  test("addMarker stores the given type", () => {
+    const { doc, id } = addMarker(docWith(), "a", 0, 0, "port");
+    expect(findMarker(doc, id)!.marker.type).toBe("port");
+  });
+
+  test("updateMarker sets the type", () => {
+    const { doc, id } = addMarker(docWith(), "a", 0, 0);
+    expect(findMarker(updateMarker(doc, id, { type: "ruins" }), id)!.marker.type).toBe("ruins");
+  });
+
   test("moveMarker changes only the targeted marker", () => {
     const first = addMarker(docWith(), "a", 1, 1);
     const second = addMarker(first.doc, "a", 2, 2);

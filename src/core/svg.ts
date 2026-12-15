@@ -10,6 +10,7 @@ import {
   newId,
 } from "./vector";
 import { PRESETS } from "./terrain";
+import { isMarkerType } from "./markerTypes";
 
 const DEFAULT_STROKE_WIDTH = 1;
 const TOKEN = /[MLCZ]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g;
@@ -56,9 +57,10 @@ function serializeShape(shape: Shape): string {
 }
 
 function serializeMarker(marker: Marker): string {
+  const type = marker.type ? ` data-type="${marker.type}"` : "";
   const entry = marker.entry ? ` data-entry="${escapeText(marker.entry)}"` : "";
   const label = marker.label ? ` data-label="${escapeText(marker.label)}"` : "";
-  return `<circle data-id="${escapeText(marker.id)}" data-x="${round(marker.x)}" data-y="${round(marker.y)}"${entry}${label} r="4"/>`;
+  return `<circle data-id="${escapeText(marker.id)}" data-x="${round(marker.x)}" data-y="${round(marker.y)}"${type}${entry}${label} r="4"/>`;
 }
 
 function serializeLayer(layer: Layer): string {
@@ -181,6 +183,7 @@ function parseMarker(attributes: Record<string, string>): Marker | null {
     id: attributes["data-id"] || newId(),
     x,
     y,
+    ...(isMarkerType(attributes["data-type"]) && { type: attributes["data-type"] }),
     ...(attributes["data-entry"] && { entry: attributes["data-entry"] }),
     ...(attributes["data-label"] && { label: attributes["data-label"] }),
   };

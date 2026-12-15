@@ -1,6 +1,7 @@
+import type { MarkerType } from "./markerTypes";
 import { type Layer, type MapDocument, type Marker, newId } from "./vector";
 
-type MarkerPatch = Partial<Pick<Marker, "entry" | "label">>;
+type MarkerPatch = Partial<Pick<Marker, "entry" | "label" | "type">>;
 
 const markersOf = (layer: Layer): Marker[] => layer.markers ?? [];
 
@@ -25,10 +26,13 @@ export function addMarker(
   layerId: string,
   x: number,
   y: number,
+  type?: MarkerType,
 ): { doc: MapDocument; id: string } {
   const id = newId();
   const next = mapLayers(doc, (layer) =>
-    layer.id === layerId ? { ...layer, markers: [...markersOf(layer), { id, x, y }] } : layer,
+    layer.id === layerId
+      ? { ...layer, markers: [...markersOf(layer), { id, x, y, ...(type && { type }) }] }
+      : layer,
   );
   return { doc: next, id };
 }

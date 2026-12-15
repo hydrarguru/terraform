@@ -238,4 +238,12 @@ describe("markers", () => {
     expect(parsed.layers[0]!.shapes.length).toBe(2);
     expect(parsed.layers[0]!.markers?.length).toBe(1);
   });
+
+  test("round-trips marker types and ignores unknown ones", () => {
+    const doc = sample();
+    doc.layers[0]!.markers = [{ id: "m1", x: 1, y: 2, type: "castle" }];
+    expect(parseSvg(serializeSvg(doc))).toEqual(doc);
+    const text = wrap(layerWith(`<circle data-id="m" data-x="1" data-y="2" data-type="idea"/>`));
+    expect(parseSvg(text).layers[0]!.markers).toEqual([{ id: "m", x: 1, y: 2 }]);
+  });
 });

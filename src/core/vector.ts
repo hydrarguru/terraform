@@ -1,3 +1,4 @@
+import type { MarkerType } from "./markerTypes";
 import type { Preset, TerrainStyle } from "./terrain";
 
 export type Anchor = {
@@ -36,6 +37,7 @@ export type Marker = {
   id: string;
   x: number;
   y: number;
+  type?: MarkerType;
   entry?: string;
   label?: string;
 };
