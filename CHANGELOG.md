@@ -8,6 +8,7 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 
 ### Added
 
+- Markers sitting on an object move with it when the object is dragged.
 - Marker types: place, character, faction, event, city, castle, port and ruins. A pill bar at the top center lists them while the Marker tool is active, `M` again cycles (`Shift+M` goes back), and the custom cursor and map pins show the chosen type's icon. The marker dialog can change a marker's type.
 - Markers on the map: a Marker tool (M) drops pins on the active layer. Select, drag and delete them, link a marker to an entry or leave it plain, and double-click a linked marker to open its entry.
 - Lock shapes with Cmd/Ctrl+L or the context menu. Locked shapes get a dashed outline and a lock icon, and an option keeps locked outlines always visible.
@@ -28,6 +29,7 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 
 ### Added
 
+- Markers sitting on an object move with it when the object is dragged.
 - Map editing tools, terrain presets, lakes, sea and layer colours.
 - Marquee select, a globe splash, and the sidebar closing when the map opens.
 - Rotate and scale tools with custom cursors, a per-tool top pill for their controls, and a rotation snap toggle.
@@ -53,12 +55,14 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 
 ### Added
 
+- Markers sitting on an object move with it when the object is dragged.
 - Settings window, zoom shortcuts and saved tabs.
 
 ## [1.4.0] - 2026-12-11
 
 ### Added
 
+- Markers sitting on an object move with it when the object is dragged.
 - Tabs for switching between open entries.
 - Icons, an accent colour picker, and a fix for line formatting selection.
 
@@ -74,6 +78,7 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 
 ### Added
 
+- Markers sitting on an object move with it when the object is dragged.
 - Entry parsing and serialization, a world file module, a world index with rename planning, and a service and RPC bridge.
 - Entry list with search and filters.
 - Editor, preview and writing prompts.
