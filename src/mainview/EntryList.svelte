@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Plus } from "@lucide/svelte";
   import type { EntrySummary } from "../shared/api";
-  import { TYPE_ICONS } from "./icons";
+  import TypeIcon from "./TypeIcon.svelte";
   import { arrowNav } from "./keyboard";
 
   let {
@@ -25,12 +25,10 @@
 {:else}
   <ul class="entry-list" use:arrowNav={{ selector: "button", orientation: "vertical" }}>
     {#each entries as entry (entry.name)}
-      {@const Icon = TYPE_ICONS[entry.type]}
       <li>
-        <button class:active={entry.name === selected} onclick={() => onSelect(entry.name)}>
-          <Icon size={16} class="type-icon" aria-hidden="true" />
+        <button class:active={entry.name === selected} title={entry.type} onclick={() => onSelect(entry.name)}>
+          <TypeIcon type={entry.type} class="type-icon" />
           <span class="name">{entry.name}</span>
-          <span class="type type-{entry.type}">{entry.type}</span>
         </button>
       </li>
     {/each}

@@ -1,6 +1,6 @@
 import type { EntryType } from "../core/entry";
 
-const PROMPTS: Record<EntryType, string[]> = {
+const PROMPTS = {
   place: [
     "Who lives here?",
     "What is its history?",
@@ -36,7 +36,11 @@ type KeyValueStorage = Pick<Storage, "getItem" | "setItem">;
 
 const hiddenKey = (type: EntryType) => `terra.prompts.hidden.${type}`;
 
-export const promptsFor = (type: EntryType): string[] => PROMPTS[type];
+const PROMPT_FALLBACK = { battle: "event" } as const;
+
+export const promptsFor = (type: EntryType): string[] =>
+  PROMPTS[type as keyof typeof PROMPTS] ??
+  PROMPTS[PROMPT_FALLBACK[type as keyof typeof PROMPT_FALLBACK] ?? "place"];
 
 export const arePromptsHidden = (storage: KeyValueStorage, type: EntryType): boolean =>
   storage.getItem(hiddenKey(type)) === "true";

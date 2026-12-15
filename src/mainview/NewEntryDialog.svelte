@@ -2,8 +2,10 @@
   import { cubicOut } from "svelte/easing";
   import { fade, fly } from "svelte/transition";
   import { modal } from "./keyboard";
-  import { ENTRY_TYPES, type EntryType } from "../core/entry";
+  import type { EntryType } from "../core/entry";
   import Select from "./Select.svelte";
+  import TypeIcon from "./TypeIcon.svelte";
+  import { typeOptions } from "./typeOptions";
 
   let {
     onCreate,
@@ -37,7 +39,9 @@
     </label>
     <label>
       Type
-      <Select bind:value={type} label="Type" options={ENTRY_TYPES.map((value) => ({ value, label: value }))} />
+      <Select bind:value={type} label="Type" options={typeOptions}>
+        {#snippet icon(value)}<TypeIcon type={value} size={14} />{/snippet}
+      </Select>
     </label>
     {#if error}<p class="error">{error}</p>{/if}
     <div class="row">

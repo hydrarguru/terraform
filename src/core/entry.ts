@@ -1,6 +1,7 @@
 import { parse, stringify } from "yaml";
+import { MARKER_TYPES } from "./markerTypes";
 
-export const ENTRY_TYPES = ["place", "character", "faction", "event", "idea"] as const;
+export const ENTRY_TYPES = [...MARKER_TYPES, "idea"] as const;
 
 export type EntryType = (typeof ENTRY_TYPES)[number];
 

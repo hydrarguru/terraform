@@ -381,13 +381,6 @@ input:focus-visible {
   font-weight: 600;
 }
 
-.entry-list .type {
-  flex: none;
-  font-size: var(--text-xs);
-  font-weight: 400;
-  color: var(--color-muted);
-}
-
 .entry-list button.active {
   background: var(--color-accent-soft);
   color: var(--color-accent-soft-ink);
@@ -398,8 +391,7 @@ input:focus-visible {
   color: var(--color-muted);
 }
 
-.entry-list button.active .type-icon,
-.entry-list button.active .type {
+.entry-list button.active .type-icon {
   color: var(--color-accent-soft-ink);
 }
 

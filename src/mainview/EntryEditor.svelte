@@ -30,7 +30,7 @@
   import SidebarToggle from "./SidebarToggle.svelte";
   import { createAutosave, describeError, linkAction, parseTags } from "./editing";
   import { linePrefix, link, wrap, type Edit } from "./formatting";
-  import { TYPE_ICONS } from "./icons";
+  import TypeIcon from "./TypeIcon.svelte";
   import { imageFileName, insertImageMarkdown, isImageFile, safeImageName } from "./images";
   import LinkSuggestions from "./LinkSuggestions.svelte";
   import { renderMarkdown } from "./markdown";
@@ -118,7 +118,6 @@
 
   const article = (word: string) => (/^[aeiou]/.test(word) ? "an" : "a");
 
-  const TypeIcon = $derived(TYPE_ICONS[entry!.type]);
   const html = $derived(entry ? renderMarkdown(entry.body, makeResolver(names)) : "");
 
   $effect(() => {
@@ -411,7 +410,7 @@
           <header class="entry-title">
             <h1>{entry.name}</h1>
             <div class="tags">
-              <span class="tag tag-type"><TypeIcon size={13} aria-hidden="true" />{entry.type}</span>
+              <span class="tag tag-type"><TypeIcon type={entry.type} size={13} />{entry.type}</span>
               <Tag size={14} class="tags-icon" aria-hidden="true" />
               <input
                 aria-label="Tags"
