@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { nearestShapeCenter, pickAnchorPart, pickShape, selectableIds } from "./pick";
+import {
+  anchorsInRect,
+  nearestShapeCenter,
+  pickAnchorPart,
+  pickShape,
+  selectableIds,
+} from "./pick";
 import { type MapDocument, type Shape, corner } from "./vector";
 
 const square = (id: string): Shape => ({
@@ -100,5 +106,22 @@ describe("nearestShapeCenter", () => {
     d.layers[1]!.shapes = [{ ...far("sea"), role: "sea" }];
     d.layers[0]!.visible = false;
     expect(nearestShapeCenter(d, { x: 0, y: 0 })).toBeNull();
+  });
+});
+
+describe("anchorsInRect", () => {
+  const shape: Shape = { ...square("r"), anchors: [corner(0, 0), corner(5, 5), corner(10, 10)] };
+
+  test("returns the indices of anchors inside the rectangle", () => {
+    expect(anchorsInRect(shape, { minX: -1, minY: -1, maxX: 6, maxY: 6 })).toEqual([0, 1]);
+  });
+
+  test("ignores handles that lie inside while their anchor is outside", () => {
+    const handled = { ...shape, anchors: [{ ...corner(20, 20), outX: -18, outY: -18 }] };
+    expect(anchorsInRect(handled, { minX: 0, minY: 0, maxX: 5, maxY: 5 })).toEqual([]);
+  });
+
+  test("returns nothing when the rectangle is empty of anchors", () => {
+    expect(anchorsInRect(shape, { minX: 20, minY: 20, maxX: 30, maxY: 30 })).toEqual([]);
   });
 });
