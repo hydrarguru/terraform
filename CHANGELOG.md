@@ -6,6 +6,13 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 
 ## [Unreleased]
 
+## [1.18.0] - 2026-12-16
+
+### Added
+
+- Map: Generate interior creates a seeded floor plan (tavern, house, shop, keep or city block, in three sizes) as editable floor and wall shapes plus door, stairs, hearth and bar markers on three new layers.
+- Map: each entry can have its own interior map, opened from Open interior map on the entry's world marker and stored as `maps/interiors/<entry>.svg`. Renaming the entry renames its interior map.
+
 ## [1.16.0] - 2026-12-15
 
 ### Added

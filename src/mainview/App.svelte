@@ -1,7 +1,7 @@
 <script lang="ts">
   import { arrowNav } from "./ui/keyboard";
   import { FolderOpen, Map as MapIcon, Plus, Settings, X } from "@lucide/svelte";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import type { EntryType } from "../core/entries/entry";
   import type { EntrySummary } from "../shared/api";
   import { readAccentHue, saveAccentHue } from "./ui/accent";
@@ -61,6 +61,7 @@
   let tabsWorld = $state<string | null>(null);
   let creating = $state(false);
   let mapOpen = $state(false);
+  let openMap = $state<string | null>(null);
   let pendingName = $state<string | null>(null);
   let editor = $state<{ flush(): Promise<void> }>();
   let sidebarOpen = $state(isSidebarOpen(localStorage));
@@ -146,6 +147,7 @@
     selected = null;
     tabs = [];
     mapOpen = false;
+    openMap = null;
     if (!path) return;
     await reload(report);
     report(0.95, "Restoring open tabs");
@@ -188,8 +190,15 @@
     });
   }
 
+  async function leaveInterior(name: string) {
+    if (openMap !== name) return;
+    openMap = null;
+    await tick();
+  }
+
   async function renameEntry(oldName: string, newName: string): Promise<string | null> {
     if (!(await afterSave(() => {}))) return "Save the open entry first (see the error above it).";
+    await leaveInterior(oldName);
     const result = await api.rename({ oldName, newName });
     if ("error" in result) return describeError(result.error);
     await reload();
@@ -200,6 +209,7 @@
 
   async function deleteEntry(name: string) {
     if (!(await afterSave(() => {}))) return;
+    await leaveInterior(name);
     await api.remove({ name });
     ({ tabs, selected } = closeTab(tabs, name, selected));
     await reload();
@@ -322,7 +332,19 @@
     {/if}
     <section class="content">
       {#if mapOpen}
-        <MapCanvas {sidebarOpen} onToggleSidebar={toggleSidebar} {cursorMode} {cursorFill} {gridSize} {entries} onOpenEntry={(name) => afterSave(() => show(name))} />
+        {#key openMap}
+          <MapCanvas
+            {sidebarOpen}
+            onToggleSidebar={toggleSidebar}
+            {cursorMode}
+            {cursorFill}
+            {gridSize}
+            {entries}
+            onOpenEntry={(name) => afterSave(() => show(name))}
+            mapName={openMap}
+            onOpenMap={(name) => afterSave(() => (openMap = name))}
+          />
+        {/key}
       {:else}
       {#if tabs.length > 0}
         <div class="tabs" role="tablist" aria-label="Open entries" use:arrowNav={{ selector: 'button[role="tab"]', orientation: "horizontal" }}>

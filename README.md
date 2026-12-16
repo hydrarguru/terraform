@@ -11,6 +11,7 @@ A desktop editor for building a fictional world. Each entry (place, character, f
 - Images pasted or dropped into an entry, stored in the world's `images/` folder
 - Renaming an entry rewrites the links that point to it
 - A vector world map: draw with a pen, edit anchors and handles, organise shapes in layers, or generate islands, archipelagos, continents and lakes as editable shapes
+- Interior maps: generate a tavern, house, shop, keep or city block floor plan from a seed, one map per entry, opened from the entry's marker on the world map
 
 ## Run
 
@@ -25,9 +26,12 @@ my-world/
   entries/Aldermere.md
   images/aldermere-1.png
   maps/map.svg
+  maps/interiors/Aldermere.svg
 ```
 
 The Map view (map button in the sidebar footer) is a vector canvas stored as plain `maps/map.svg`, which opens in Illustrator or Inkscape. Tools: select (`V`), direct select (`A`), pen (`P`), marker (`M`, press again to cycle the marker type) and hand (`H`, or hold `Space`). `Delete` removes the selection, `Enter` or double click finishes a pen path, `Escape` cancels the selection and any pen path and returns to select, `Cmd/Ctrl+Z` and `Cmd/Ctrl+Shift+Z` undo and redo. Use **Generate island** to add a generated landmass to the active layer. Saves are debounced by one second.
+
+Right-click a world marker linked to an entry and choose **Open interior map** to open that entry's own map, stored as `maps/interiors/<entry>.svg` and renamed with the entry. **Generate interior** adds a floor plan (kind, size and seed) as three layers: floors, walls, and doors and fixtures as markers. **Back to world map** returns to the world.
 
 ## Develop
 

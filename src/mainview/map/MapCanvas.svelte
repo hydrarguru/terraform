@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import type { Anchor, MapDocument, Shape } from "../../core/map/vector";
   import { DEFAULT_MARKER_TYPE, type MarkerType, nextMarkerType } from "../../core/map/markerTypes";
   import { addMarker, findMarker, markersInShapes, moveMarker, pickMarker, removeMarker, shiftMarkers, updateMarker } from "../../core/map/markers";
@@ -95,6 +95,8 @@
     gridSize,
     entries,
     onOpenEntry,
+    mapName,
+    onOpenMap,
   }: {
     sidebarOpen: boolean;
     onToggleSidebar: () => void;
@@ -103,9 +105,13 @@
     gridSize: GridSize;
     entries: EntrySummary[];
     onOpenEntry: (name: string) => void;
+    mapName: string | null;
+    onOpenMap: (name: string | null) => void;
   } = $props();
 
   const DEFAULT_NAME = "Map";
+  // Fixed at mount: the parent remounts per map, and a flush on destroy must still hit this map's file.
+  const mapFile = untrack(() => mapName) ?? undefined;
   const SAVE_DELAY_MS = 1000;
   const WHEEL_SENSITIVITY = 0.0015;
   const PICK_PIXELS = 6;
@@ -178,7 +184,7 @@
 
   const saver = createDebouncedSaver(async () => {
     try {
-      await api.writeMapSvg({ svg: serializeSvg(doc) });
+      await api.writeMapSvg({ svg: serializeSvg(doc), name: mapFile });
       saveError = null;
     } catch (error) {
       saveError = error instanceof Error ? error.message : String(error);
@@ -390,6 +396,11 @@
     else editingMarkerId = id;
   }
 
+  function interiorEntry(markerId: string): string | null {
+    const entry = findMarker(doc, markerId)?.marker.entry;
+    return !mapFile && entry && entries.some((known) => known.name === entry) ? entry : null;
+  }
+
   function openMenu(event: MouseEvent) {
     event.preventDefault();
     if (pen) {
@@ -406,6 +417,7 @@
         y: event.clientY,
         groups: [[
           { label: "Edit marker", run: () => (editingMarkerId = markerId) },
+          ...(interiorEntry(markerId) ? [{ label: "Open interior map", run: () => onOpenMap(interiorEntry(markerId)!) }] : []),
           { label: "Delete", hint: DELETE_HINT, danger: true, run: deleteSelection },
         ]],
       };
@@ -1026,7 +1038,7 @@
     const themeObserver = new MutationObserver(() => invalidate(true));
     themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     void api
-      .readMapSvg({})
+      .readMapSvg({ name: mapFile })
       .then((text) => {
         const loaded = text === null ? emptyDocument() : parseSvg(text);
         history = createHistory(loaded);
@@ -1056,6 +1068,7 @@
 <div class="entry-bar map-bar">
   <div class="bar-side">
     <SidebarToggle open={sidebarOpen} onToggle={onToggleSidebar} />
+    {#if mapFile}<button onclick={() => onOpenMap(null)}>Back to world map</button>{/if}
     <button onclick={() => (generating = screenToWorld(camera, viewport.width / 2, viewport.height / 2))}>
       Generate terrain
     </button>
@@ -1065,7 +1078,7 @@
     class="map-title"
     aria-label="Map name"
     title="Rename the map"
-    value={doc.name ?? DEFAULT_NAME}
+    value={doc.name ?? mapFile ?? DEFAULT_NAME}
     onchange={(event) => commit(renameMap(doc, event.currentTarget.value.trim() || DEFAULT_NAME))}
     onkeydown={(event) => event.key === "Enter" && event.currentTarget.blur()}
   />
