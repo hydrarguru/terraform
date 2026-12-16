@@ -33,6 +33,7 @@
     setShapesLocked,
     updateShape,
   } from "../../core/map/ops";
+  import { PRIMITIVE_KINDS, type PrimitiveKind, nextPrimitiveKind, primitiveAnchors } from "../../core/map/primitives";
   import { type PenState, penDrag, penFinish, penPress, penUndo } from "../../core/map/pen";
   import { nearestShapeCenter, pickAnchorPart, pickShape, selectableIds } from "../../core/map/pick";
   import { parseSvg, serializeSvg } from "../../core/map/svg";
@@ -59,6 +60,7 @@
   import PropertiesBar, { type StylePatch } from "./PropertiesBar.svelte";
   import { IS_MAC, shortcut } from "../state/shortcuts";
   import SidebarToggle from "../shell/SidebarToggle.svelte";
+  import ShapeBar from "./ShapeBar.svelte";
   import Toolbar, { type Tool } from "./Toolbar.svelte";
 
   type Point = { x: number; y: number };
@@ -71,6 +73,7 @@
     | { kind: "rotate"; base: MapDocument; ids: string[]; pivot: Point; from: number }
     | { kind: "scale"; base: MapDocument; ids: string[]; pivot: Point; from: number }
     | { kind: "marker"; base: MapDocument; id: string; grab: Point }
+    | { kind: "shape"; base: MapDocument; start: Point; shape: Shape }
     | { kind: "pen" };
 
   let {
@@ -122,6 +125,7 @@
   let markerType = $state<MarkerType>(DEFAULT_MARKER_TYPE);
   let editingMarkerId = $state<string | null>(null);
   let deletingMarkerId = $state<string | null>(null);
+  let primitiveKind = $state<PrimitiveKind>(PRIMITIVE_KINDS[0]);
   let pen = $state.raw<PenState>(null);
   let activeLayerId = $state(initial.layers[0]!.id);
   let style = $state({ fill: "#6a9a55", stroke: "#2d4a28", strokeWidth: 2 });
@@ -651,6 +655,20 @@
     invalidate(false);
   }
 
+  function pressShape(point: Point) {
+    const layer = activeLayer();
+    if (!layer || layer.locked || !layer.visible) return;
+    const shape: Shape = {
+      id: newId(),
+      anchors: [],
+      closed: true,
+      fill: style.fill,
+      stroke: style.stroke,
+      strokeWidth: style.strokeWidth,
+    };
+    drag = { kind: "shape", base: doc, start: point, shape };
+  }
+
   function pressTransform(point: Point, kind: "rotate" | "scale") {
     const id = pickAt(point);
     if (id && !selectedIds.includes(id)) selectedIds = expandToGroups(doc, [id]);
@@ -721,6 +739,7 @@
     else if (tool === "select") pressSelect(point, event.shiftKey);
     else if (tool === "direct") pressDirect(point);
     else if (tool === "rotate" || tool === "scale") pressTransform(point, tool);
+    else if (tool === "shape") pressShape(point);
     else pressPen(point);
   }
 
@@ -759,6 +778,10 @@
       apply(moveMarker(drag.base, drag.id, point.x + drag.grab.x, point.y + drag.grab.y));
     } else if (drag.kind === "rotate" || drag.kind === "scale") {
       dragTransform(drag, point, event.shiftKey || snapRotation);
+    } else if (drag.kind === "shape") {
+      const { base, start, shape } = drag;
+      apply(addShape(base, activeLayerId, { ...shape, anchors: primitiveAnchors(primitiveKind, start, point) }));
+      selectedIds = [shape.id];
     } else if (drag.kind === "marquee") {
       drag = { ...drag, end: point };
       selectedIds = marqueeSelection(drag);
@@ -777,9 +800,10 @@
   }
 
   function onPointerUp() {
-    const transforming = drag?.kind === "move" || drag?.kind === "marker" || drag?.kind === "anchor" || drag?.kind === "rotate" || drag?.kind === "scale";
+    const transforming = drag?.kind === "move" || drag?.kind === "marker" || drag?.kind === "anchor" || drag?.kind === "rotate" || drag?.kind === "scale" || drag?.kind === "shape";
     if (drag && transforming && doc !== (drag as { base: MapDocument }).base) {
       history.commit(doc);
+      if (drag.kind === "shape") setTool("select");
     }
     const wasMarquee = drag?.kind === "marquee";
     drag = null;
@@ -854,6 +878,9 @@
     } else if (key === "m") {
       if (tool === "marker") markerType = nextMarkerType(markerType, event.shiftKey ? -1 : 1);
       else setTool("marker");
+    } else if (key === "u") {
+      if (tool === "shape") primitiveKind = nextPrimitiveKind(primitiveKind, event.shiftKey ? -1 : 1);
+      else setTool("shape");
     } else if (TOOL_KEYS[key]) {
       setTool(TOOL_KEYS[key] === tool ? DEFAULT_TOOL : TOOL_KEYS[key]);
     }
@@ -972,8 +999,9 @@
     onpointercancel={onPointerUp}
     ondblclick={onDoubleClick}
   ></canvas>
-  <Toolbar {tool} onChange={setTool} {markerType} />
+  <Toolbar {tool} onChange={setTool} {markerType} {primitiveKind} />
   {#if tool === "marker"}<MarkerBar type={markerType} onChange={(type) => (markerType = type)} />{/if}
+  {#if tool === "shape"}<ShapeBar kind={primitiveKind} onChange={(kind) => (primitiveKind = kind)} />{/if}
   {#if firstSelected}
     <PropertiesBar
       shape={firstSelected}
@@ -1152,6 +1180,7 @@
   }
 
   .tool-pen,
+  .tool-shape,
   .tool-marker,
   .tool-rotate,
   .tool-scale {
