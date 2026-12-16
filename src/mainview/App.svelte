@@ -25,6 +25,7 @@
   import {
     EDITOR_FONT_STACKS,
     readCursorFill,
+    readGridSize,
     readCursorMode,
     readReadingFont,
     readTheme,
@@ -33,6 +34,7 @@
     readZoom,
     resolveTheme,
     saveCursorFill,
+    saveGridSize,
     saveCursorMode,
     saveReadingFont,
     saveTheme,
@@ -68,6 +70,7 @@
   let zoomLevel = $state(readZoom(localStorage));
   let cursorMode = $state(readCursorMode(localStorage));
   let cursorFill = $state(readCursorFill(localStorage));
+  let gridSize = $state(readGridSize(localStorage));
   let uiFont = $state(readUiFont(localStorage));
   let writingFont = $state(readWritingFont(localStorage));
   let readingFont = $state(readReadingFont(localStorage));
@@ -82,6 +85,7 @@
 
   $effect(() => saveCursorMode(localStorage, cursorMode));
   $effect(() => saveCursorFill(localStorage, cursorFill));
+  $effect(() => saveGridSize(localStorage, gridSize));
   $effect(() => {
     document.documentElement.style.setProperty("--font-ui", EDITOR_FONT_STACKS[uiFont]);
     saveUiFont(localStorage, uiFont);
@@ -318,7 +322,7 @@
     {/if}
     <section class="content">
       {#if mapOpen}
-        <MapCanvas {sidebarOpen} onToggleSidebar={toggleSidebar} {cursorMode} {cursorFill} {entries} onOpenEntry={(name) => afterSave(() => show(name))} />
+        <MapCanvas {sidebarOpen} onToggleSidebar={toggleSidebar} {cursorMode} {cursorFill} {gridSize} {entries} onOpenEntry={(name) => afterSave(() => show(name))} />
       {:else}
       {#if tabs.length > 0}
         <div class="tabs" role="tablist" aria-label="Open entries" use:arrowNav={{ selector: 'button[role="tab"]', orientation: "horizontal" }}>
@@ -388,6 +392,7 @@
     bind:zoomLevel
     bind:cursorMode
     bind:cursorFill
+    bind:gridSize
     bind:uiFont
     bind:writingFont
     bind:readingFont

@@ -14,6 +14,9 @@ export type CursorMode = (typeof CURSOR_MODES)[number];
 export const CURSOR_FILLS = ["outline", "filled"] as const;
 export type CursorFill = (typeof CURSOR_FILLS)[number];
 
+export const GRID_SIZES = ["off", "16", "32", "64", "128", "256"] as const;
+export type GridSize = (typeof GRID_SIZES)[number];
+
 export const EDITOR_FONTS = [
   "epilogue",
   "inter",
@@ -32,6 +35,7 @@ export const EDITOR_FONT_STACKS: Record<EditorFont, string> = {
 };
 
 const CURSOR_FILL_KEY = "terra.cursor.fill";
+const GRID_KEY = "terra.grid";
 const CURSOR_KEY = "terra.cursor";
 const THEME_KEY = "terra.theme";
 const ENTRY_MODE_KEY = "terra.entry.mode";
@@ -69,6 +73,12 @@ export const readCursorFill = (storage: KeyValueStorage): CursorFill =>
 
 export const saveCursorFill = (storage: KeyValueStorage, fill: CursorFill): void =>
   storage.setItem(CURSOR_FILL_KEY, fill);
+
+export const readGridSize = (storage: KeyValueStorage): GridSize =>
+  readChoice(storage, GRID_KEY, GRID_SIZES);
+
+export const saveGridSize = (storage: KeyValueStorage, size: GridSize): void =>
+  storage.setItem(GRID_KEY, size);
 
 export const readEntryMode = (storage: KeyValueStorage): EntryMode =>
   readChoice(storage, ENTRY_MODE_KEY, ENTRY_MODES);

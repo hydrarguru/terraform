@@ -2,12 +2,14 @@ import { type Bounds, contourShapes, shapeBounds } from "../../core/geometry/bez
 import type { PenState } from "../../core/map/pen";
 import type { Anchor, Marker, Shape } from "../../core/map/vector";
 import { DEFAULT_MARKER_TYPE } from "../../core/map/markerTypes";
+import { gridLines } from "../../core/geometry/grid";
 import { markerIconPaths } from "./markerIcons";
 
 export type LayerOutline = { color: string; active: boolean; shapes: Shape[] };
 import type { Camera, Viewport } from "../../core/geometry/viewCamera";
 
 const ACCENT = "#2f7cf6";
+const GRID = "rgba(128, 128, 128, 0.35)";
 const LOCKED = "#f2a900";
 const HANDLE_PIXELS = 4;
 const ANCHOR_PIXELS = 4;
@@ -21,6 +23,7 @@ export type OverlayState = {
   camera: Camera;
   viewport: Viewport;
   ratio: number;
+  gridSpacing: number | null;
   layerOutlines: LayerOutline[];
   selected: Shape[];
   lockedShapes: Shape[];
@@ -35,6 +38,22 @@ export type OverlayState = {
   cursor: { x: number; y: number } | null;
   marquee: { start: { x: number; y: number }; end: { x: number; y: number } } | null;
 };
+
+function drawGrid(ctx: CanvasRenderingContext2D, view: View, spacing: number, zoom: number) {
+  const { xs, ys } = gridLines(view, spacing, zoom);
+  ctx.strokeStyle = GRID;
+  ctx.lineWidth = 1 / zoom;
+  ctx.beginPath();
+  for (const x of xs) {
+    ctx.moveTo(x, view.minY);
+    ctx.lineTo(x, view.maxY);
+  }
+  for (const y of ys) {
+    ctx.moveTo(view.minX, y);
+    ctx.lineTo(view.maxX, y);
+  }
+  ctx.stroke();
+}
 
 function tracePath(ctx: CanvasRenderingContext2D, anchors: Anchor[], closed: boolean) {
   ctx.beginPath();
@@ -235,6 +254,8 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, state: OverlayState) 
     maxX: camera.x + viewport.width / camera.zoom,
     maxY: camera.y + viewport.height / camera.zoom,
   };
+
+  if (state.gridSpacing) drawGrid(ctx, view, state.gridSpacing, camera.zoom);
 
   for (const { color, active, shapes } of state.layerOutlines) {
     ctx.strokeStyle = color;

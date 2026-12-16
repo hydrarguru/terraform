@@ -14,6 +14,8 @@
     type CursorMode,
     type EditorFont,
     type EntryMode,
+    type GridSize,
+    GRID_SIZES,
     type Theme,
   } from "../state/preferences";
   import Select from "../ui/Select.svelte";
@@ -26,6 +28,7 @@
     zoomLevel = $bindable(),
     cursorMode = $bindable(),
     cursorFill = $bindable(),
+    gridSize = $bindable(),
     uiFont = $bindable(),
     writingFont = $bindable(),
     readingFont = $bindable(),
@@ -39,6 +42,7 @@
     zoomLevel: number;
     cursorMode: CursorMode;
     cursorFill: CursorFill;
+    gridSize: GridSize;
     uiFont: EditorFont;
     writingFont: EditorFont;
     readingFont: EditorFont;
@@ -88,6 +92,7 @@
   const THEME_LABELS: Record<Theme, string> = { system: "System", light: "Light", dark: "Dark" };
   const CURSOR_LABELS: Record<CursorMode, string> = { custom: "Custom", native: "Native" };
   const FILL_LABELS: Record<CursorFill, string> = { outline: "Outline", filled: "Filled" };
+  const gridLabel = (size: GridSize) => (size === "off" ? "Off" : size);
   const FONT_LABELS: Record<EditorFont, string> = {
     epilogue: "Epilogue",
     inter: "Inter",
@@ -204,6 +209,17 @@
         <div class="segmented" role="group" aria-labelledby="cursor-fill-label">
           {#each Object.entries(FILL_LABELS) as [value, label] (value)}
             <button aria-pressed={cursorFill === value} disabled={cursorMode === "native"} onclick={() => (cursorFill = value as CursorFill)}>{label}</button>
+          {/each}
+        </div>
+      </div>
+      <div class="setting">
+        <div>
+          <span id="grid-label">Grid</span>
+          <p class="note">Helper lines every N map px. Hidden when zoomed out too far.</p>
+        </div>
+        <div class="segmented" role="group" aria-labelledby="grid-label">
+          {#each GRID_SIZES as size (size)}
+            <button aria-pressed={gridSize === size} onclick={() => (gridSize = size)}>{gridLabel(size)}</button>
           {/each}
         </div>
       </div>
