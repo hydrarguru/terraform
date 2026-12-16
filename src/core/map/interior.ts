@@ -10,6 +10,14 @@ export type Room = { x: number; y: number; w: number; h: number };
 export type Opening = { x: number; y: number; horizontal: boolean };
 export type FixtureType = "bar" | "hearth" | "stairs";
 export type Fixture = { type: FixtureType; x: number; y: number };
+export const FURNITURE_TYPES = ["table", "chair", "bed", "chest", "shelf", "barrel"] as const;
+export type FurnitureType = (typeof FURNITURE_TYPES)[number];
+export const DEFAULT_FURNITURE_TYPE: FurnitureType = FURNITURE_TYPES[0];
+export const nextFurnitureType = (type: FurnitureType, step: 1 | -1): FurnitureType =>
+  FURNITURE_TYPES[
+    (FURNITURE_TYPES.indexOf(type) + step + FURNITURE_TYPES.length) % FURNITURE_TYPES.length
+  ]!;
+export type Furniture = { type: FurnitureType; x: number; y: number };
 export type Layout = {
   width: number;
   height: number;
@@ -17,6 +25,7 @@ export type Layout = {
   doors: Opening[];
   windows: Opening[];
   fixtures: Fixture[];
+  furniture: Furniture[];
 };
 
 export type InteriorOptions = {
@@ -165,6 +174,68 @@ function placeFixture(type: FixtureType, largest: Room, corner: Room): Fixture {
 }
 
 const OPTION_SEED = 0x9e3779b9;
+const FURNITURE_SEED = 0x85ebca6b;
+
+const FURNISHINGS: Record<InteriorKind, FurnitureType[]> = {
+  tavern: ["table", "barrel", "table", "chest", "table"],
+  house: ["bed", "chest", "table", "shelf"],
+  shop: ["shelf", "shelf", "chest", "barrel", "table"],
+  keep: ["chest", "barrel", "table", "shelf"],
+  "city block": [],
+};
+
+const TILES_PER_ITEM = 8;
+
+const tileKey = (x: number, y: number) => `${x},${y}`;
+
+function openingTiles({ x, y, horizontal }: Opening): Array<[number, number]> {
+  return horizontal
+    ? [
+        [x, y - 1],
+        [x, y],
+      ]
+    : [
+        [x - 1, y],
+        [x, y],
+      ];
+}
+
+function furnish(layout: Layout, kind: InteriorKind, seed: number): void {
+  const rng = mulberry32(seed ^ FURNITURE_SEED);
+  const used = new Set<string>();
+  for (const { type, x, y } of layout.fixtures) {
+    used.add(tileKey(x, y));
+    if (type === "bar") used.add(tileKey(x + 1, y));
+  }
+  for (const door of layout.doors) for (const [x, y] of openingTiles(door)) used.add(tileKey(x, y));
+
+  const place = (type: FurnitureType, x: number, y: number) => {
+    used.add(tileKey(x, y));
+    layout.furniture.push({ type, x, y });
+  };
+
+  for (const room of layout.rooms) {
+    const count = Math.max(1, Math.floor((room.w * room.h) / TILES_PER_ITEM));
+    for (const type of FURNISHINGS[kind].slice(0, count)) {
+      const wanted = type === "table" ? "inside" : "edge";
+      const tiles = Array.from({ length: room.w * room.h }, (_, i) => ({
+        x: room.x + (i % room.w),
+        y: room.y + Math.floor(i / room.w),
+      })).filter(({ x, y }) => {
+        const onEdge =
+          x === room.x || y === room.y || x === room.x + room.w - 1 || y === room.y + room.h - 1;
+        return !used.has(tileKey(x, y)) && onEdge === (wanted === "edge");
+      });
+      if (tiles.length === 0) continue;
+      const { x, y } = shuffled(tiles, rng)[0]!;
+      place(type, x, y);
+      if (type === "table")
+        for (const seat of [x - 1, x + 1])
+          if (contains(room, { x: seat, y }) && !used.has(tileKey(seat, y)))
+            place("chair", seat, y);
+    }
+  }
+}
 
 function sharedWalls(rooms: Room[]): Opening[] {
   const walls: Opening[] = [];
@@ -265,6 +336,7 @@ export function layoutInterior(
     doors: [],
     windows: [],
     fixtures: [],
+    furniture: [],
   };
   const isBlock = params.kind === "city block";
   const whole = { x: 0, y: 0, w: layout.width, h: layout.height };
@@ -283,6 +355,7 @@ export function layoutInterior(
     placeFixture(type, largest, layout.rooms[0]!),
   );
   applyOptions(layout, params, false, params.seed);
+  furnish(layout, params.kind, params.seed);
   return layout;
 }
 
@@ -299,6 +372,14 @@ const BAR_FILL = "#8a5a3b";
 const HEARTH_FILL = "#7a6f66";
 const EMBER_FILL = "#d9622b";
 const STAIRS_FILL = "#cbb994";
+const TABLE_FILL = "#a87c4f";
+const CHAIR_FILL = "#7b5a3a";
+const BED_FILL = "#a9503f";
+const PILLOW_FILL = "#ece4d2";
+const CHEST_FILL = "#6e4a2b";
+const SHELF_FILL = "#8f6a45";
+const BARREL_FILL = "#9a6b3c";
+const BARREL_SIDES = 8;
 const DOOR_INSET = 0.15;
 const STEPS = 4;
 const WINDOW_FILL = "#a9c7d8";
@@ -310,6 +391,41 @@ type Style = Pick<Shape, "fill" | "stroke" | "strokeWidth">;
 const WALL: Style = { fill: null, stroke: WALL_STROKE, strokeWidth: WALL_WIDTH };
 const LINE: Style = { fill: null, stroke: WALL_STROKE, strokeWidth: DETAIL_WIDTH };
 const solid = (fill: string): Style => ({ fill, stroke: WALL_STROKE, strokeWidth: DETAIL_WIDTH });
+
+export function furnitureShapes(
+  type: FurnitureType,
+  topLeft: Point,
+  group: string = newId(),
+): Shape[] {
+  const at = (dx: number, dy: number): Point => ({
+    x: topLeft.x + dx * TILE_SIZE,
+    y: topLeft.y + dy * TILE_SIZE,
+  });
+  const name = type[0]!.toUpperCase() + type.slice(1);
+  const shape = (points: Point[], closed: boolean, style: Style): Shape => ({
+    id: newId(),
+    anchors: points.map((point) => corner(point.x, point.y)),
+    closed,
+    group,
+    name,
+    ...style,
+  });
+  const box = (x1: number, y1: number, x2: number, y2: number, fill: string) =>
+    shape([at(x1, y1), at(x2, y1), at(x2, y2), at(x1, y2)], true, solid(fill));
+  const line = (x1: number, y1: number, x2: number, y2: number) =>
+    shape([at(x1, y1), at(x2, y2)], false, LINE);
+  if (type === "table") return [box(0.15, 0.15, 0.85, 0.85, TABLE_FILL)];
+  if (type === "chair") return [box(0.3, 0.3, 0.7, 0.7, CHAIR_FILL)];
+  if (type === "bed")
+    return [box(0.1, 0.1, 0.9, 0.9, BED_FILL), box(0.2, 0.15, 0.8, 0.4, PILLOW_FILL)];
+  if (type === "chest") return [box(0.15, 0.3, 0.85, 0.7, CHEST_FILL), line(0.15, 0.5, 0.85, 0.5)];
+  if (type === "shelf") return [box(0.1, 0.2, 0.9, 0.8, SHELF_FILL), line(0.5, 0.2, 0.5, 0.8)];
+  const rim = Array.from({ length: BARREL_SIDES }, (_, i) => {
+    const angle = (i * 2 * Math.PI) / BARREL_SIDES;
+    return at(0.5 + 0.35 * Math.cos(angle), 0.5 + 0.35 * Math.sin(angle));
+  });
+  return [shape(rim, true, solid(BARREL_FILL))];
+}
 
 export function generateInterior(
   params: {
@@ -399,6 +515,7 @@ export function generateInterior(
       ...layout.doors.flatMap(door),
       ...layout.windows.flatMap(window),
       ...layout.fixtures.flatMap(fixture),
+      ...layout.furniture.flatMap(({ type, x, y }) => furnitureShapes(type, at(x, y), group)),
     ],
   };
 }

@@ -1,29 +1,36 @@
 <script lang="ts" module>
-  export type Tool = "select" | "direct" | "pen" | "shape" | "rotate" | "scale" | "marker" | "hand";
+  export type Tool = "select" | "direct" | "pen" | "shape" | "rotate" | "scale" | "marker" | "furniture" | "hand";
 </script>
 
 <script lang="ts">
   import { arrowNav } from "../ui/keyboard";
   import type { MarkerType } from "../../core/map/markerTypes";
+  import type { FurnitureType } from "../../core/map/interior";
   import type { PrimitiveKind } from "../../core/map/primitives";
   import MarkerGlyph from "./MarkerGlyph.svelte";
-  import { Circle, Hand, MousePointer2, PenTool, RotateCw, Scaling, Square, SquareDashedMousePointer, Triangle } from "@lucide/svelte";
+  import { Armchair, BedDouble, Circle, Cylinder, Hand, Library, Package, RectangleHorizontal, MousePointer2, PenTool, RotateCw, Scaling, Square, SquareDashedMousePointer, Triangle } from "@lucide/svelte";
 
   let {
     tool,
     onChange,
     markerType,
     primitiveKind,
+    furnitureType,
+    interior = false,
   }: {
     tool: Tool;
     onChange: (tool: Tool) => void;
     markerType: MarkerType;
     primitiveKind: PrimitiveKind;
+    furnitureType: FurnitureType;
+    interior?: boolean;
   } = $props();
 
   const PRIMITIVE_ICONS = { circle: Circle, triangle: Triangle, square: Square };
 
-  const tools = [
+  const FURNITURE_ICONS = { table: RectangleHorizontal, chair: Armchair, bed: BedDouble, chest: Package, shelf: Library, barrel: Cylinder };
+
+  const allTools = [
     { id: "select", label: "Select", key: "V", icon: MousePointer2 },
     { id: "direct", label: "Direct select", key: "A", icon: SquareDashedMousePointer },
     { id: "pen", label: "Pen", key: "P", icon: PenTool },
@@ -31,26 +38,32 @@
     { id: "rotate", label: "Rotate", key: "R", icon: RotateCw },
     { id: "scale", label: "Scale", key: "S", icon: Scaling },
     { id: "marker", label: "Marker", key: "M", icon: null },
+    { id: "furniture", label: "Furniture", key: "F", icon: null },
     { id: "hand", label: "Hand", key: "H", icon: Hand },
   ] as const;
+  const tools = $derived(allTools.filter((item) => interior || item.id !== "furniture"));
 
   const label = (type: string) => type[0]!.toUpperCase() + type.slice(1);
+
+  function describe(item: (typeof allTools)[number]) {
+    const choice =
+      item.id === "marker" ? markerType : item.id === "shape" ? primitiveKind : item.id === "furniture" ? furnitureType : null;
+    if (choice === null) return { name: item.label, title: `${item.label} (${item.key})` };
+    const name = `${item.label}: ${label(choice)}`;
+    return { name, title: `${name} (${item.key}, again to cycle)` };
+  }
 </script>
 
 <div class="toolbar" role="toolbar" aria-label="Map tools" use:arrowNav={{ selector: "button.tool", orientation: "vertical" }}>
   {#each tools as item (item.id)}
-    {@const Icon = item.id === "shape" ? PRIMITIVE_ICONS[primitiveKind] : item.icon}
+    {@const Icon = item.id === "shape" ? PRIMITIVE_ICONS[primitiveKind] : item.id === "furniture" ? FURNITURE_ICONS[furnitureType] : item.icon}
     <div class="slot">
       <button
         class="tool"
         class:active={tool === item.id}
         aria-pressed={tool === item.id}
-        aria-label={item.id === "marker" ? `Marker: ${label(markerType)}` : item.id === "shape" ? `Shape: ${label(primitiveKind)}` : item.label}
-        title={item.id === "marker"
-          ? `Marker: ${label(markerType)} (M, again to cycle)`
-          : item.id === "shape"
-            ? `Shape: ${label(primitiveKind)} (U, again to cycle)`
-            : `${item.label} (${item.key})`}
+        aria-label={describe(item).name}
+        title={describe(item).title}
         onclick={() => onChange(item.id)}
       >
         {#if Icon}<Icon size={16} aria-hidden="true" />{:else}<MarkerGlyph type={markerType} />{/if}

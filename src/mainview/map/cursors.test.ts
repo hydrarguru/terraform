@@ -1,7 +1,16 @@
 import { describe, expect, test } from "bun:test";
 import { cursorStyle } from "./cursors";
 
-const TOOLS = ["select", "direct", "pen", "hand", "rotate", "scale", "marker"] as const;
+const TOOLS = [
+  "select",
+  "direct",
+  "pen",
+  "hand",
+  "rotate",
+  "scale",
+  "marker",
+  "furniture",
+] as const;
 
 describe("cursorStyle", () => {
   test("embeds the layer colour", () => {
@@ -30,5 +39,13 @@ describe("marker cursor", () => {
 
   test("centres the hotspot", () => {
     expect(cursorStyle("marker", "#000", false, "castle")).toContain(" 12 12,");
+  });
+});
+
+describe("furniture cursor", () => {
+  test("uses the selected furniture type's icon", () => {
+    const types = ["table", "chair", "bed", "chest", "shelf", "barrel"] as const;
+    const styles = types.map((type) => cursorStyle("furniture", "#000", false, "castle", type));
+    expect(new Set(styles).size).toBe(types.length);
   });
 });

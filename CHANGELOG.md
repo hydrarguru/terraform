@@ -10,6 +10,8 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 
 - Map: interior maps open in their own view with a fixed Floors, Walls and Doors & fixtures layers pane. The world map toolbar has an Interior maps button to open any entry's interior map.
 - Map: the Generate interior dialog is laid out like Generate terrain, with a live preview and sliders for room size, number of rooms, outside doors, extra doors and windows. Windows are new.
+- Map: Generate interior furnishes each room with tables and chairs, beds, chests, shelves and barrels, drawn as shapes on the Doors & fixtures layer. Furniture avoids doors and fixtures, and city blocks stay empty.
+- Map: the interior view has a Furniture tool (F, again to cycle) for placing tables, chairs, beds, chests, shelves and barrels by clicking. Pieces go on the Doors & fixtures layer, one group each.
 - Map: the marker dialog can create a new entry named after the label and link it to the marker. Removing a marker with a linked entry asks whether to delete the entry too, and the Delete key now asks first.
 
 ### Fixed
