@@ -7,6 +7,8 @@ import {
   readWritingFont,
   readEntryMode,
   readGridSize,
+  readShowGrid,
+  saveShowGrid,
   saveGridSize,
   readTheme,
   readZoom,
@@ -59,6 +61,17 @@ describe("grid size", () => {
     const storage = memory();
     storage.setItem("terra.grid", "7");
     expect(readGridSize(storage)).toBe("off");
+  });
+});
+
+describe("grid visibility", () => {
+  test("defaults to shown and returns the saved choice", () => {
+    const storage = memory();
+    expect(readShowGrid(storage)).toBe(true);
+    saveShowGrid(storage, false);
+    expect(readShowGrid(storage)).toBe(false);
+    saveShowGrid(storage, true);
+    expect(readShowGrid(storage)).toBe(true);
   });
 });
 

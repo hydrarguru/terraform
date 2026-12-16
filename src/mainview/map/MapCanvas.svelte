@@ -40,14 +40,14 @@
   import { anchorsInRect, nearestShapeCenter, pickAnchorPart, pickShape, selectableIds } from "../../core/map/pick";
   import { parseSvg, serializeSvg } from "../../core/map/svg";
   import { type Camera, type Viewport, MAX_ZOOM, centerOn, panBy, screenToWorld, viewBounds, zoomAt } from "../../core/geometry/viewCamera";
-  import { Dices, Merge, Trash2 } from "@lucide/svelte";
+  import { Dices, Grid3x3, Merge, Trash2 } from "@lucide/svelte";
   import { cubicInOut } from "svelte/easing";
   import ContextMenu, { type MenuGroup, type MenuItem } from "../ui/ContextMenu.svelte";
   import { api } from "../state/api";
   import { createDebouncedSaver } from "../state/debounce";
   import { drawOverlay } from "./overlayRenderer";
   import { createSceneRenderer } from "./sceneRenderer";
-  import { type CursorFill, type CursorMode, type GridSize } from "../state/preferences";
+  import { type CursorFill, type CursorMode, type GridSize, readShowGrid, saveShowGrid } from "../state/preferences";
   import { cursorStyle } from "./cursors";
   import GenerateDialog from "../dialogs/GenerateDialog.svelte";
   import MarkerBar from "./MarkerBar.svelte";
@@ -142,6 +142,7 @@
   let showLayerColors = $state(false);
   let dimOthers = $state(false);
   let showMarkers = $state(true);
+  let showGrid = $state(readShowGrid(localStorage));
   let showMarkerLabels = $state(true);
   let showLocked = $state(false);
   let menu = $state<(Point & { groups: MenuGroup[] }) | null>(null);
@@ -226,7 +227,7 @@
         camera,
         viewport,
         ratio,
-        gridSpacing: gridSize === "off" ? null : Number(gridSize),
+        gridSpacing: showGrid && gridSize !== "off" ? Number(gridSize) : null,
         layerOutlines: layerOutlines(),
         lockedShapes: lockedInView(),
         markers: visibleMarkers(),
@@ -496,7 +497,7 @@
   }
 
   $effect(() => {
-    void [showLayerColors, showLocked, showMarkers, showMarkerLabels, gridSize];
+    void [showLayerColors, showLocked, showMarkers, showMarkerLabels, showGrid, gridSize];
     invalidate(false);
   });
 
@@ -1043,6 +1044,14 @@
   <div class="bar-side end">
     {#if actionError}<span class="error" role="alert">{actionError}</span>{/if}
     {#if saveError}<span class="error" role="alert">Could not save the map: {saveError}</span>{/if}
+    <button
+      aria-pressed={showGrid}
+      disabled={gridSize === "off"}
+      onclick={() => saveShowGrid(localStorage, (showGrid = !showGrid))}
+      title={gridSize === "off" ? "Choose a grid size in Settings" : showGrid ? "Hide grid" : "Show grid"}
+    >
+      <Grid3x3 size={16} aria-hidden="true" />Grid
+    </button>
     <button
       disabled={!canRegenerate}
       onclick={regenerateSelection}
