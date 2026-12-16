@@ -1,5 +1,6 @@
 import { type Entry, isValidEntryName, parseEntry } from "../core/entries/entry";
 import { buildIndex, planRename } from "../core/entries/index";
+import { parseSvg, serializeSvg } from "../core/map/svg";
 import type { Api } from "../shared/api";
 import type { World } from "./files";
 
@@ -31,6 +32,16 @@ export function createService(
   | "applyUpdate"
 > {
   const index = async () => buildIndex(await world.listEntries());
+
+  async function relinkMarkers(mapName: string | undefined, oldName: string, newName: string) {
+    const svg = await world.readMapSvg(mapName);
+    if (svg === null) return;
+    const doc = parseSvg(svg);
+    const markers = doc.layers.flatMap((layer) => layer.markers ?? []);
+    if (!markers.some((marker) => marker.entry === oldName)) return;
+    for (const marker of markers) if (marker.entry === oldName) marker.entry = newName;
+    await world.writeMapSvg(serializeSvg(doc), mapName);
+  }
 
   return {
     async list() {
@@ -64,6 +75,10 @@ export function createService(
       const [renamed, ...linking] = plan;
       // Moved first: a retry after a later failure finds the map already in place.
       await world.renameMapSvg(oldName, newName);
+      const mapNames = entries.map((e) => (e.name === oldName ? newName : e.name));
+      for (const mapName of [undefined, ...mapNames]) {
+        await relinkMarkers(mapName, oldName, newName);
+      }
       for (const entry of linking) await world.writeEntry(entry);
       await world.writeEntry(renamed!);
       await world.deleteEntry(oldName);

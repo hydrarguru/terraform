@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Entry, parseEntry } from "../core/entries/entry";
+import { parseSvg, serializeSvg } from "../core/map/svg";
 import { openWorld } from "./files";
 import { createService } from "./service";
 
@@ -145,6 +146,44 @@ describe("rename", () => {
     expect(await service.rename({ oldName: "Old", newName: "New" })).toEqual({ ok: true });
     expect(await service.readMapSvg({ name: "Old" })).toBeNull();
     expect(await service.readMapSvg({ name: "New" })).toBe("<svg>inn</svg>");
+  });
+
+  test("relinks markers in the world map and every interior map", async () => {
+    const { service } = await setup();
+    await service.save({ entry: withBody("Old", "me") });
+    await service.save({ entry: withBody("Inn", "i") });
+    const markedMap = (entries: string[]) =>
+      serializeSvg({
+        layers: [
+          {
+            id: "l",
+            name: "Layer",
+            visible: true,
+            locked: false,
+            shapes: [],
+            markers: entries.map((entry, i) => ({ id: `m${i}`, x: i, y: i, entry })),
+          },
+        ],
+      });
+    const linkedEntries = async (name?: string) =>
+      parseSvg((await service.readMapSvg({ name }))!).layers.flatMap((layer) =>
+        (layer.markers ?? []).map((marker) => marker.entry),
+      );
+    await service.writeMapSvg({ svg: markedMap(["Old", "Inn"]) });
+    await service.writeMapSvg({ svg: markedMap(["Old"]), name: "Inn" });
+    await service.writeMapSvg({ svg: markedMap(["Old"]), name: "Old" });
+    expect(await service.rename({ oldName: "Old", newName: "New" })).toEqual({ ok: true });
+    expect(await linkedEntries()).toEqual(["New", "Inn"]);
+    expect(await linkedEntries("Inn")).toEqual(["New"]);
+    expect(await linkedEntries("New")).toEqual(["New"]);
+  });
+
+  test("leaves maps without a marker for the renamed entry untouched", async () => {
+    const { service } = await setup();
+    await service.save({ entry: withBody("Old", "me") });
+    await service.writeMapSvg({ svg: "<svg>world</svg>" });
+    expect(await service.rename({ oldName: "Old", newName: "New" })).toEqual({ ok: true });
+    expect(await service.readMapSvg({})).toBe("<svg>world</svg>");
   });
 
   test("an entry without an interior map still renames", async () => {

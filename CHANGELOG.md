@@ -6,6 +6,10 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 
 ## [Unreleased]
 
+### Fixed
+
+- Renaming an entry now relinks the markers that point to it in the world map and in every interior map, so they keep opening the entry and its interior map.
+
 ## [1.18.0] - 2026-12-16
 
 ### Added
