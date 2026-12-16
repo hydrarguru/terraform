@@ -62,6 +62,7 @@
   let creating = $state(false);
   let mapOpen = $state(false);
   let openMap = $state<string | null>(null);
+  let mapRevision = $state(0);
   let pendingName = $state<string | null>(null);
   let editor = $state<{ flush(): Promise<void> }>();
   let mapCanvas = $state<{ flush(): Promise<void> }>();
@@ -204,9 +205,11 @@
   async function renameEntry(oldName: string, newName: string): Promise<string | null> {
     if (!(await afterSave(() => {}))) return "Save the open entry first (see the error above it).";
     await leaveInterior(oldName);
+    await mapCanvas?.flush();
     const result = await api.rename({ oldName, newName });
     if ("error" in result) return describeError(result.error);
     await reload();
+    mapRevision++;
     tabs = renameTab(tabs, oldName, newName);
     if (selected === oldName) selected = newName;
     return null;
@@ -337,7 +340,7 @@
     {/if}
     <section class="content">
       {#if mapOpen}
-        {#key openMap}
+        {#key `${openMap}:${mapRevision}`}
           <MapCanvas
             {sidebarOpen}
             onToggleSidebar={toggleSidebar}
