@@ -474,8 +474,8 @@ describe("addInterior", () => {
     const [floors, walls, fixtures] = next.layers.slice(2);
     expect(floors!.shapes).toEqual(interior.floors);
     expect(walls!.shapes).toEqual(interior.walls);
-    expect(fixtures!.shapes).toEqual([]);
-    expect(fixtures!.markers).toEqual(interior.markers);
+    expect(fixtures!.shapes).toEqual(interior.details);
+    expect(fixtures!.markers ?? []).toEqual([]);
     expect(next.layers[0]).toBe(original.layers[0]!);
     expect(new Set(next.layers.map((layer) => layer.id)).size).toBe(5);
   });

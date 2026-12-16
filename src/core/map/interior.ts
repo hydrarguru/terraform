@@ -1,4 +1,4 @@
-import { type Marker, type Shape, corner, newId } from "./vector";
+import { type Shape, corner, newId } from "./vector";
 
 export const INTERIOR_KINDS = ["tavern", "house", "shop", "keep", "city block"] as const;
 export type InteriorKind = (typeof INTERIOR_KINDS)[number];
@@ -148,12 +148,26 @@ export function layoutInterior(params: {
 
 export const TILE_SIZE = 8;
 
-export type Interior = { floors: Shape[]; walls: Shape[]; markers: Marker[] };
+export type Interior = { floors: Shape[]; walls: Shape[]; details: Shape[] };
 
 const FLOOR_FILL = "#d8c7a4";
 const LOT_FILL = "#b9b2a4";
 const WALL_STROKE = "#3b2f26";
 const WALL_WIDTH = 2;
+const DETAIL_WIDTH = 1;
+const BAR_FILL = "#8a5a3b";
+const HEARTH_FILL = "#7a6f66";
+const EMBER_FILL = "#d9622b";
+const STAIRS_FILL = "#cbb994";
+const DOOR_INSET = 0.15;
+const STEPS = 4;
+
+type Point = { x: number; y: number };
+type Style = Pick<Shape, "fill" | "stroke" | "strokeWidth">;
+
+const WALL: Style = { fill: null, stroke: WALL_STROKE, strokeWidth: WALL_WIDTH };
+const LINE: Style = { fill: null, stroke: WALL_STROKE, strokeWidth: DETAIL_WIDTH };
+const solid = (fill: string): Style => ({ fill, stroke: WALL_STROKE, strokeWidth: DETAIL_WIDTH });
 
 export function generateInterior(params: {
   kind: InteriorKind;
@@ -164,40 +178,65 @@ export function generateInterior(params: {
   const layout = layoutInterior(params);
   const left = params.origin.x - (layout.width * TILE_SIZE) / 2;
   const top = params.origin.y - (layout.height * TILE_SIZE) / 2;
-  const at = (x: number, y: number) => ({ x: left + x * TILE_SIZE, y: top + y * TILE_SIZE });
+  const at = (x: number, y: number): Point => ({
+    x: left + x * TILE_SIZE,
+    y: top + y * TILE_SIZE,
+  });
   const group = newId();
-  const outline = (room: Room) =>
-    [
-      at(room.x, room.y),
-      at(room.x + room.w, room.y),
-      at(room.x + room.w, room.y + room.h),
-      at(room.x, room.y + room.h),
-    ].map((point) => corner(point.x, point.y));
-  const roomShape = (room: Room, style: Pick<Shape, "fill" | "stroke" | "strokeWidth">): Shape => ({
+  const shape = (points: Point[], closed: boolean, style: Style, name?: string): Shape => ({
     id: newId(),
-    anchors: outline(room),
-    closed: true,
+    anchors: points.map((point) => corner(point.x, point.y)),
+    closed,
     group,
+    ...(name && { name }),
     ...style,
   });
-  const floorFill = params.kind === "city block" ? LOT_FILL : FLOOR_FILL;
-  const doorMarkers = layout.doors.map((door) => ({
-    id: newId(),
-    type: "door" as const,
-    ...(door.horizontal ? at(door.x + 0.5, door.y) : at(door.x, door.y + 0.5)),
-  }));
-  const fixtureMarkers = layout.fixtures.map((fixture) => ({
-    id: newId(),
-    type: fixture.type,
-    ...at(fixture.x + 0.5, fixture.y + 0.5),
-  }));
+  const box = (a: Point, b: Point, style: Style, name?: string) =>
+    shape([a, { x: b.x, y: a.y }, b, { x: a.x, y: b.y }], true, style, name);
+  const roomBox = (room: Room, style: Style) =>
+    box(at(room.x, room.y), at(room.x + room.w, room.y + room.h), style);
+  const floor: Style = {
+    fill: params.kind === "city block" ? LOT_FILL : FLOOR_FILL,
+    stroke: null,
+    strokeWidth: 0,
+  };
+
+  const door = (opening: Opening): Shape[] => {
+    // Swap axes so one drawing works for walls running along x or along y.
+    const point = (along: number, across: number) => {
+      const tile = opening.horizontal
+        ? at(opening.x + along, opening.y)
+        : at(opening.x, opening.y + along);
+      return opening.horizontal
+        ? { x: tile.x, y: tile.y + across }
+        : { x: tile.x + across, y: tile.y };
+    };
+    const [start, end, half] = [DOOR_INSET, 1 - DOOR_INSET, WALL_WIDTH];
+    const jamb = (along: number) =>
+      shape([point(along, -half), point(along, half)], false, WALL, "Door");
+    return [box(point(start, -half), point(end, half), floor, "Door"), jamb(start), jamb(end)];
+  };
+
+  const fixture = ({ type, x, y }: Fixture): Shape[] => {
+    if (type === "bar") return [box(at(x, y + 0.55), at(x + 2, y + 0.95), solid(BAR_FILL), "Bar")];
+    if (type === "hearth")
+      return [
+        box(at(x + 0.1, y + 0.1), at(x + 0.9, y + 0.9), solid(HEARTH_FILL), "Hearth"),
+        box(at(x + 0.3, y + 0.3), at(x + 0.7, y + 0.7), solid(EMBER_FILL), "Hearth"),
+      ];
+    const steps = Array.from({ length: STEPS - 1 }, (_, i) => {
+      const along = y + 0.1 + ((i + 1) * 0.8) / STEPS;
+      return shape([at(x + 0.1, along), at(x + 0.9, along)], false, LINE, "Stairs");
+    });
+    return [
+      box(at(x + 0.1, y + 0.1), at(x + 0.9, y + 0.9), solid(STAIRS_FILL), "Stairs"),
+      ...steps,
+    ];
+  };
+
   return {
-    floors: layout.rooms.map((room) =>
-      roomShape(room, { fill: floorFill, stroke: null, strokeWidth: 0 }),
-    ),
-    walls: layout.rooms.map((room) =>
-      roomShape(room, { fill: null, stroke: WALL_STROKE, strokeWidth: WALL_WIDTH }),
-    ),
-    markers: [...doorMarkers, ...fixtureMarkers],
+    floors: layout.rooms.map((room) => roomBox(room, floor)),
+    walls: layout.rooms.map((room) => roomBox(room, WALL)),
+    details: [...layout.doors.flatMap(door), ...layout.fixtures.flatMap(fixture)],
   };
 }

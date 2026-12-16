@@ -31,7 +31,7 @@ my-world/
 
 The Map view (map button in the sidebar footer) is a vector canvas stored as plain `maps/map.svg`, which opens in Illustrator or Inkscape. Tools: select (`V`), direct select (`A`), pen (`P`), marker (`M`, press again to cycle the marker type) and hand (`H`, or hold `Space`). `Delete` removes the selection, `Enter` or double click finishes a pen path, `Escape` cancels the selection and any pen path and returns to select, `Cmd/Ctrl+Z` and `Cmd/Ctrl+Shift+Z` undo and redo. Use **Generate island** to add a generated landmass to the active layer. Saves are debounced by one second.
 
-Right-click a world marker linked to an entry and choose **Open interior map** to open that entry's own map, stored as `maps/interiors/<entry>.svg` and renamed with the entry. **Generate interior** adds a floor plan (kind, size and seed) as three layers: floors, walls, and doors and fixtures as markers. **Back to world map** returns to the world.
+Right-click a world marker linked to an entry and choose **Open interior map** to open that entry's own map, stored as `maps/interiors/<entry>.svg` and renamed with the entry. **Generate interior** adds a floor plan (kind, size and seed) as three layers: floors, walls, and doors and fixtures. Doors are drawn as door frames in the walls; the bar, hearth and stairs are drawn as small shapes. **Back to world map** returns to the world.
 
 ## Develop
 

@@ -195,26 +195,58 @@ describe("generateInterior", () => {
     });
   });
 
-  test("markers sit on door midpoints and fixture tiles", () => {
-    const doors = layout.doors.map((door) => ({
-      type: "door" as const,
-      x: left + (door.x + (door.horizontal ? 0.5 : 0)) * TILE_SIZE,
-      y: top + (door.y + (door.horizontal ? 0 : 0.5)) * TILE_SIZE,
-    }));
-    const fixtures = layout.fixtures.map((fixture) => ({
-      type: fixture.type,
-      x: left + (fixture.x + 0.5) * TILE_SIZE,
-      y: top + (fixture.y + 0.5) * TILE_SIZE,
-    }));
-    expect(interior.markers.map(({ type, x, y }) => ({ type, x, y }))).toEqual([
-      ...doors,
-      ...fixtures,
-    ]);
-    expect(new Set(interior.markers.map((marker) => marker.id)).size).toBe(interior.markers.length);
+  const named = (name: string) => interior.details.filter((shape) => shape.name === name);
+  const centre = (shape: Shape) => {
+    const box = bounds(shape);
+    return { x: (box.x + box.x2) / 2, y: (box.y + box.y2) / 2 };
+  };
+
+  test("there are no markers, only shapes", () => {
+    expect(Object.keys(interior).sort()).toEqual(["details", "floors", "walls"]);
+  });
+
+  test("each door is a floor-coloured gap in the wall framed by two jambs", () => {
+    const gaps = named("Door").filter((shape) => shape.closed);
+    const jambs = named("Door").filter((shape) => !shape.closed);
+    expect(gaps.map(centre)).toEqual(
+      layout.doors.map((door) => ({
+        x: left + (door.x + (door.horizontal ? 0.5 : 0)) * TILE_SIZE,
+        y: top + (door.y + (door.horizontal ? 0 : 0.5)) * TILE_SIZE,
+      })),
+    );
+    for (const gap of gaps) {
+      expect(gap.fill).toBe(interior.floors[0]!.fill);
+      expect(gap.stroke).toBeNull();
+    }
+    expect(jambs).toHaveLength(layout.doors.length * 2);
+    for (const jamb of jambs) expect(jamb.stroke).not.toBeNull();
+  });
+
+  test("fixtures are drawn inside their tiles", () => {
+    expect(layout.fixtures.map((fixture) => fixture.type).sort()).toEqual(["bar", "hearth"]);
+    for (const fixture of layout.fixtures) {
+      const shapes = named(fixture.type[0]!.toUpperCase() + fixture.type.slice(1));
+      expect(shapes.length).toBeGreaterThan(0);
+      const span = fixture.type === "bar" ? 2 : 1;
+      for (const box of shapes.map(bounds)) {
+        expect(box.x).toBeGreaterThanOrEqual(left + fixture.x * TILE_SIZE);
+        expect(box.x2).toBeLessThanOrEqual(left + (fixture.x + span) * TILE_SIZE);
+        expect(box.y).toBeGreaterThanOrEqual(top + fixture.y * TILE_SIZE);
+        expect(box.y2).toBeLessThanOrEqual(top + (fixture.y + 1) * TILE_SIZE);
+      }
+    }
+  });
+
+  test("a keep's stairs are drawn as a flight of steps", () => {
+    const keep = generateInterior({ kind: "keep", size: "small", seed: 2, origin });
+    const stairs = keep.details.filter((shape) => shape.name === "Stairs");
+    expect(stairs.filter((shape) => shape.closed)).toHaveLength(1);
+    expect(stairs.filter((shape) => !shape.closed).length).toBeGreaterThan(1);
   });
 
   test("all shapes share one group so the plan moves as a unit", () => {
-    const groups = new Set([...interior.floors, ...interior.walls].map((shape) => shape.group));
+    const shapes = [...interior.floors, ...interior.walls, ...interior.details];
+    const groups = new Set(shapes.map((shape) => shape.group));
     expect(groups.size).toBe(1);
     expect([...groups][0]).toBeString();
   });

@@ -398,7 +398,7 @@ export function addInterior(doc: MapDocument, interior: Interior): MapDocument {
   const layers: [string, Partial<Layer>][] = [
     ["Floors", { shapes: interior.floors }],
     ["Walls", { shapes: interior.walls }],
-    ["Doors & fixtures", { markers: interior.markers }],
+    ["Doors & fixtures", { shapes: interior.details }],
   ];
   return layers.reduce((next, [name, content]) => addFilledLayer(next, name, content), doc);
 }
