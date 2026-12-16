@@ -1,6 +1,6 @@
 import { hitShape } from "../geometry/bezier";
 import type { MarkerType } from "./markerTypes";
-import { type Layer, type MapDocument, type Marker, newId } from "./vector";
+import { type Layer, type MapDocument, type Marker, type Shape, newId } from "./vector";
 
 type MarkerPatch = Partial<Pick<Marker, "entry" | "label" | "type" | "color">>;
 
@@ -69,12 +69,22 @@ export function pickMarker(doc: MapDocument, x: number, y: number, radius: numbe
 }
 
 export function markersInShapes(doc: MapDocument, shapeIds: string[]): string[] {
-  const shapes = doc.layers
-    .flatMap((layer) => layer.shapes)
-    .filter((shape) => shapeIds.includes(shape.id));
+  const all = doc.layers.flatMap((layer) => layer.shapes);
+  const selected = all.filter((shape) => shapeIds.includes(shape.id));
+  const seas = selected.filter((shape) => shape.role === "sea");
+  const lands = all.filter((shape) => shape.closed && !shape.role);
+  const covers = (shapes: Shape[], marker: Marker) =>
+    shapes.some((shape) => hitShape(shape, marker.x, marker.y, 0));
   return doc.layers
     .flatMap(markersOf)
-    .filter((marker) => shapes.some((shape) => hitShape(shape, marker.x, marker.y, 0)))
+    .filter(
+      (marker) =>
+        covers(
+          selected.filter((shape) => shape.role !== "sea"),
+          marker,
+        ) ||
+        (covers(seas, marker) && !covers(lands, marker)),
+    )
     .map((marker) => marker.id);
 }
 

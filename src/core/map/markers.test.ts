@@ -119,6 +119,18 @@ describe("markers on shapes", () => {
     expect(markersInShapes(docOn(), [])).toEqual([]);
   });
 
+  test("moving the sea carries markers over open water but not markers on land", () => {
+    const doc = docOn();
+    const sea = { ...square, id: "sea", role: "sea" as const };
+    const bigSea = {
+      ...sea,
+      anchors: [corner(-100, -100), corner(100, -100), corner(100, 100), corner(-100, 100)],
+    };
+    doc.layers[0]!.shapes = [bigSea, square];
+    expect(markersInShapes(doc, ["sea"])).toEqual(["out"]);
+    expect(markersInShapes(doc, ["sea", "s"])).toEqual(["in", "out"]);
+  });
+
   test("shiftMarkers moves only the listed markers", () => {
     const moved = shiftMarkers(docOn(), ["in"], 2, 3);
     expect(findMarker(moved, "in")!.marker).toMatchObject({ x: 7, y: 8 });
