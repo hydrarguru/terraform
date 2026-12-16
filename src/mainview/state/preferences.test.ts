@@ -6,6 +6,8 @@ import {
   readUiFont,
   readWritingFont,
   readEntryMode,
+  readGridSize,
+  saveGridSize,
   readTheme,
   readZoom,
   resolveTheme,
@@ -42,6 +44,21 @@ describe("cursor fill", () => {
     expect(readCursorFill(storage)).toBe("outline");
     saveCursorFill(storage, "filled");
     expect(readCursorFill(storage)).toBe("filled");
+  });
+});
+
+describe("grid size", () => {
+  test("defaults to off and returns a saved choice", () => {
+    const storage = memory();
+    expect(readGridSize(storage)).toBe("off");
+    saveGridSize(storage, "64");
+    expect(readGridSize(storage)).toBe("64");
+  });
+
+  test("falls back to off for an unknown stored value", () => {
+    const storage = memory();
+    storage.setItem("terra.grid", "7");
+    expect(readGridSize(storage)).toBe("off");
   });
 });
 

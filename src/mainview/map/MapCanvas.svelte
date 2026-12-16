@@ -47,7 +47,7 @@
   import { createDebouncedSaver } from "../state/debounce";
   import { drawOverlay } from "./overlayRenderer";
   import { createSceneRenderer } from "./sceneRenderer";
-  import { type CursorFill, type CursorMode } from "../state/preferences";
+  import { type CursorFill, type CursorMode, type GridSize } from "../state/preferences";
   import { cursorStyle } from "./cursors";
   import GenerateDialog from "../dialogs/GenerateDialog.svelte";
   import MarkerBar from "./MarkerBar.svelte";
@@ -86,6 +86,7 @@
     onToggleSidebar,
     cursorMode,
     cursorFill,
+    gridSize,
     entries,
     onOpenEntry,
   }: {
@@ -93,6 +94,7 @@
     onToggleSidebar: () => void;
     cursorMode: CursorMode;
     cursorFill: CursorFill;
+    gridSize: GridSize;
     entries: EntrySummary[];
     onOpenEntry: (name: string) => void;
   } = $props();
@@ -224,6 +226,7 @@
         camera,
         viewport,
         ratio,
+        gridSpacing: gridSize === "off" ? null : Number(gridSize),
         layerOutlines: layerOutlines(),
         lockedShapes: lockedInView(),
         markers: visibleMarkers(),
@@ -493,7 +496,7 @@
   }
 
   $effect(() => {
-    void [showLayerColors, showLocked, showMarkers, showMarkerLabels];
+    void [showLayerColors, showLocked, showMarkers, showMarkerLabels, gridSize];
     invalidate(false);
   });
 
