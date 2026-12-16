@@ -6,6 +6,11 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 
 ## [Unreleased]
 
+### Added
+
+- Map: interior maps open in their own view with a fixed Floors, Walls and Doors & fixtures layers pane. The world map toolbar has an Interior maps button to open any entry's interior map.
+- Map: the Generate interior dialog is laid out like Generate terrain, with a live preview and sliders for room size, number of rooms, outside doors, extra doors and windows. Windows are new.
+
 ### Fixed
 
 - Renaming an entry now relinks the markers that point to it in the world map and in every interior map, so they keep opening the entry and its interior map.

@@ -402,3 +402,6 @@ export function addInterior(doc: MapDocument, interior: Interior): MapDocument {
   ];
   return layers.reduce((next, [name, content]) => addFilledLayer(next, name, content), doc);
 }
+
+export const replaceWithInterior = (doc: MapDocument, interior: Interior): MapDocument =>
+  addInterior({ ...doc, layers: [] }, interior);

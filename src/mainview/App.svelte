@@ -15,6 +15,7 @@
   import SidebarToggle from "./shell/SidebarToggle.svelte";
   import WindowControls from "./shell/WindowControls.svelte";
   import { IS_WINDOWS } from "./state/shortcuts";
+  import InteriorView from "./map/InteriorView.svelte";
   import MapCanvas from "./map/MapCanvas.svelte";
   import NewEntryDialog from "./dialogs/NewEntryDialog.svelte";
   import SettingsDialog from "./dialogs/SettingsDialog.svelte";
@@ -234,6 +235,13 @@
     return null;
   }
 
+  async function createLinkedEntry(name: string, newType: EntryType): Promise<string | null> {
+    const result = await api.create({ name, type: newType });
+    if ("error" in result) return describeError(result.error);
+    await reload();
+    return null;
+  }
+
   onMount(() => {
     const onKeydown = (event: KeyboardEvent) => {
       const modifier = event.metaKey || event.ctrlKey;
@@ -341,18 +349,38 @@
     <section class="content">
       {#if mapOpen}
         {#key `${openMap}:${mapRevision}`}
-          <MapCanvas
-            {sidebarOpen}
-            onToggleSidebar={toggleSidebar}
-            {cursorMode}
-            {cursorFill}
-            {gridSize}
-            {entries}
-            onOpenEntry={(name) => afterSave(() => show(name))}
-            mapName={openMap}
-            onOpenMap={(name) => afterSave(() => switchMap(name))}
-            bind:this={mapCanvas}
-          />
+          {#if openMap}
+            <InteriorView
+              {sidebarOpen}
+              onToggleSidebar={toggleSidebar}
+              {cursorMode}
+              {cursorFill}
+              {gridSize}
+              {entries}
+              onOpenEntry={(name) => afterSave(() => show(name))}
+              onCreateEntry={createLinkedEntry}
+              onDeleteEntry={deleteEntry}
+              mapName={openMap}
+              onOpenMap={(name) => afterSave(() => switchMap(name))}
+              onBackToWorld={() => afterSave(() => switchMap(null))}
+              bind:this={mapCanvas}
+            />
+          {:else}
+            <MapCanvas
+              {sidebarOpen}
+              onToggleSidebar={toggleSidebar}
+              {cursorMode}
+              {cursorFill}
+              {gridSize}
+              {entries}
+              onOpenEntry={(name) => afterSave(() => show(name))}
+              onCreateEntry={createLinkedEntry}
+              onDeleteEntry={deleteEntry}
+              mapName={null}
+              onOpenMap={(name) => afterSave(() => switchMap(name))}
+              bind:this={mapCanvas}
+            />
+          {/if}
         {/key}
       {:else}
       {#if tabs.length > 0}

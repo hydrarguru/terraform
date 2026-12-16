@@ -3,7 +3,14 @@
   import { fade, fly } from "svelte/transition";
   import { modal } from "../ui/keyboard";
 
-  let { name, onConfirm, onCancel }: { name: string; onConfirm: () => void; onCancel: () => void } = $props();
+  let {
+    name,
+    entry,
+    onConfirm,
+    onCancel,
+  }: { name: string; entry: string | null; onConfirm: (deleteEntry: boolean) => void; onCancel: () => void } = $props();
+
+  let deleteEntry = $state(false);
 </script>
 
 <svelte:window onkeydown={(event) => event.key === "Escape" && onCancel()} />
@@ -12,9 +19,15 @@
   <div class="dialog" role="alertdialog" transition:fly|global={{ y: 12, duration: 200, easing: cubicOut }} aria-modal="true" aria-labelledby="delete-marker-title" use:modal>
     <h2 id="delete-marker-title">Delete marker</h2>
     <p>Delete “{name}”? You can undo this afterwards.</p>
+    {#if entry}
+      <label class="check">
+        <input type="checkbox" bind:checked={deleteEntry} />
+        Also delete the entry “{entry}” (cannot be undone)
+      </label>
+    {/if}
     <div class="row">
       <button data-autofocus onclick={onCancel}>Cancel</button>
-      <button class="danger" onclick={onConfirm}>Delete</button>
+      <button class="danger" onclick={() => onConfirm(deleteEntry)}>Delete</button>
     </div>
   </div>
 </div>

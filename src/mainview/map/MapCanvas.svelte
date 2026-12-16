@@ -1,18 +1,30 @@
+<script lang="ts" module>
+  import type { MapDocument as HostDocument } from "../../core/map/vector";
+
+  export type MapHost = {
+    doc: HostDocument;
+    activeLayerId: string;
+    commit: (next: HostDocument) => void;
+    setActiveLayer: (id: string) => void;
+    select: (ids: string[]) => void;
+    center: () => { x: number; y: number };
+  };
+</script>
+
 <script lang="ts">
-  import { onMount, untrack } from "svelte";
+  import { type Snippet, onMount, untrack } from "svelte";
   import type { Anchor, MapDocument, Shape } from "../../core/map/vector";
   import { DEFAULT_MARKER_TYPE, type MarkerType, nextMarkerType } from "../../core/map/markerTypes";
   import { addMarker, findMarker, markersInShapes, moveMarker, pickMarker, removeMarker, shiftMarkers, updateMarker } from "../../core/map/markers";
+  import type { EntryType } from "../../core/entries/entry";
   import type { EntrySummary } from "../../shared/api";
   import { emptyDocument, layerColor, newId } from "../../core/map/vector";
   import { createHistory } from "../../core/map/history";
   import { rollSeed } from "../../core/map/generate";
-  import { type InteriorKind, type InteriorSize, generateInterior as buildInterior } from "../../core/map/interior";
   import { unionShapes } from "../../core/map/merge";
   import { createSea } from "../../core/map/sea";
   import {
     type AnchorPart,
-    addInterior,
     addLayer,
     addShape,
     deleteAnchors,
@@ -54,12 +66,12 @@
   import { type CursorFill, type CursorMode, type GridSize, readShowGrid, saveShowGrid } from "../state/preferences";
   import { cursorStyle } from "./cursors";
   import GenerateDialog from "../dialogs/GenerateDialog.svelte";
-  import InteriorDialog from "../dialogs/InteriorDialog.svelte";
   import MarkerBar from "./MarkerBar.svelte";
   import DeleteMarkerDialog from "../dialogs/DeleteMarkerDialog.svelte";
   import TopographyDialog from "../dialogs/TopographyDialog.svelte";
   import MarkerDialog from "../dialogs/MarkerDialog.svelte";
   import MarkersPanel from "./MarkersPanel.svelte";
+  import OpenInteriorDialog from "../dialogs/OpenInteriorDialog.svelte";
   import MergeLayerDialog, { NEW_LAYER } from "../dialogs/MergeLayerDialog.svelte";
   import { type GenerateParams, generateInWorker } from "./generateWorker";
   import { ignoresGlobalShortcuts } from "../ui/keyboard";
@@ -95,8 +107,13 @@
     gridSize,
     entries,
     onOpenEntry,
+    onCreateEntry,
+    onDeleteEntry,
     mapName,
     onOpenMap,
+    barStart,
+    layersPane,
+    hostDialogOpen = false,
   }: {
     sidebarOpen: boolean;
     onToggleSidebar: () => void;
@@ -105,8 +122,13 @@
     gridSize: GridSize;
     entries: EntrySummary[];
     onOpenEntry: (name: string) => void;
+    onCreateEntry: (name: string, type: EntryType) => Promise<string | null>;
+    onDeleteEntry: (name: string) => Promise<void>;
     mapName: string | null;
     onOpenMap: (name: string | null) => void;
+    barStart?: Snippet<[MapHost]>;
+    layersPane?: Snippet<[MapHost]>;
+    hostDialogOpen?: boolean;
   } = $props();
 
   const DEFAULT_NAME = "Map";
@@ -148,8 +170,8 @@
   let activeLayerId = $state(initial.layers[0]!.id);
   let style = $state({ fill: "#6a9a55", stroke: "#2d4a28", strokeWidth: 2 });
   let generating = $state<Point | null>(null);
-  let generatingInterior = $state(false);
   let mergeChoice = $state(false);
+  let choosingInterior = $state(false);
   let choosingLevels = $state(false);
   let layersOpen = $state(true);
   let renamingShapeId = $state<string | null>(null);
@@ -328,12 +350,14 @@
     selectedIds = shapes.map((shape) => shape.id);
   }
 
-  function generateInterior(params: { kind: InteriorKind; size: InteriorSize; seed: number }) {
-    const origin = screenToWorld(camera, viewport.width / 2, viewport.height / 2);
-    const interior = buildInterior({ ...params, origin });
-    commit(addInterior(doc, interior));
-    selectedIds = interior.floors.map((shape) => shape.id);
-  }
+  const host = $derived<MapHost>({
+    doc,
+    activeLayerId,
+    commit,
+    setActiveLayer: (id) => (activeLayerId = id),
+    select: (ids) => (selectedIds = ids),
+    center: () => screenToWorld(camera, viewport.width / 2, viewport.height / 2),
+  });
 
   const selectedShapes = $derived(selectedIds.flatMap((id) => findShape(doc, id)?.shape ?? []));
   const lands = $derived(selectedShapes.filter((shape) => shape.closed && !shape.role));
@@ -396,6 +420,10 @@
     if (!id || !marker) return;
     if (marker.entry && entries.some((entry) => entry.name === marker.entry)) onOpenEntry(marker.entry);
     else editingMarkerId = id;
+  }
+
+  function linkedEntry(entry: string | undefined): string | null {
+    return entry && entries.some((known) => known.name === entry) ? entry : null;
   }
 
   function interiorEntry(markerId: string): string | null {
@@ -953,7 +981,7 @@
       return;
     }
     if (selectedMarkerId) {
-      commit(removeMarker(doc, selectedMarkerId));
+      deletingMarkerId = selectedMarkerId;
       return;
     }
     if (selectedIds.length === 0) return;
@@ -1023,7 +1051,7 @@
     invalidate(true);
   }
 
-  const dialogOpen = $derived(generating !== null || generatingInterior || mergeChoice || choosingLevels || editingMarkerId !== null || deletingMarkerId !== null);
+  const dialogOpen = $derived(generating !== null || hostDialogOpen || choosingInterior || mergeChoice || choosingLevels || editingMarkerId !== null || deletingMarkerId !== null);
 
   function setTool(next: Tool) {
     if (tool === "pen" && next !== "pen" && pen) finishPen();
@@ -1070,11 +1098,17 @@
 <div class="entry-bar map-bar">
   <div class="bar-side">
     <SidebarToggle open={sidebarOpen} onToggle={onToggleSidebar} />
-    {#if mapFile}<button onclick={() => onOpenMap(null)}>Back to world map</button>{/if}
-    <button onclick={() => (generating = screenToWorld(camera, viewport.width / 2, viewport.height / 2))}>
-      Generate terrain
-    </button>
-    <button onclick={() => (generatingInterior = true)}>Generate interior</button>
+    {#if barStart}
+      {@render barStart(host)}
+    {:else}
+      <button onclick={() => (generating = screenToWorld(camera, viewport.width / 2, viewport.height / 2))}>
+        Generate terrain
+      </button>
+      <button disabled={entries.length === 0} title={entries.length === 0 ? "Create an entry first" : "Open an entry's interior map"} onclick={() => (choosingInterior = true)}>
+        Interior maps
+      </button>
+    {/if}
+
   </div>
   <input
     class="map-title"
@@ -1150,6 +1184,9 @@
     />
   {/if}
   <div class="side-stack">
+  {#if layersPane}
+    {@render layersPane(host)}
+  {:else}
   <LayersPanel
     open={layersOpen}
     onToggleOpen={() => (layersOpen = !layersOpen)}
@@ -1179,6 +1216,7 @@
     bind:renamingShapeId
     onRenameShapes={(ids, name) => commit(renameShapes(doc, ids, name))}
   />
+  {/if}
   <MarkersPanel
     {doc}
     selectedId={selectedMarkerId}
@@ -1208,10 +1246,12 @@
   {#if deleting}
     <DeleteMarkerDialog
       name={deleting.label ?? deleting.entry ?? deleting.type ?? DEFAULT_MARKER_TYPE}
+      entry={linkedEntry(deleting.entry)}
       onCancel={() => (deletingMarkerId = null)}
-      onConfirm={() => {
+      onConfirm={(deleteEntry) => {
         commit(removeMarker(doc, deleting.id));
         deletingMarkerId = null;
+        if (deleteEntry && deleting.entry) void onDeleteEntry(deleting.entry);
       }}
     />
   {/if}
@@ -1224,6 +1264,7 @@
       entry={editing.entry}
       label={editing.label ?? ""}
       type={editing.type}
+      {onCreateEntry}
       onCancel={() => (editingMarkerId = null)}
       onSave={(patch) => {
         commit(updateMarker(doc, editing.id, patch));
@@ -1233,7 +1274,9 @@
   {/if}
 {/if}
 {#if generating}<GenerateDialog onGenerate={generate} onClose={() => (generating = null)} />{/if}
-{#if generatingInterior}<InteriorDialog onGenerate={generateInterior} onClose={() => (generatingInterior = false)} />{/if}
+{#if choosingInterior}
+  <OpenInteriorDialog {entries} onChoose={onOpenMap} onClose={() => (choosingInterior = false)} />
+{/if}
 {#if choosingLevels}
   <TopographyDialog onChoose={addTopographyToSelection} onClose={() => (choosingLevels = false)} />
 {/if}

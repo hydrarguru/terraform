@@ -13,6 +13,7 @@ import {
   moveAnchors,
   moveShape,
   removeLayer,
+  replaceWithInterior,
   removeShape,
   renameLayer,
   moveShapesToLayer,
@@ -486,5 +487,19 @@ describe("addInterior", () => {
     const twice = addInterior(addInterior(original, interior), interior);
     expect(original).toEqual(snapshot);
     expect(twice.layers).toHaveLength(8);
+  });
+});
+
+describe("replaceWithInterior", () => {
+  test("leaves only the interior layers and keeps the map name", () => {
+    const interior = generateInterior({
+      kind: "house",
+      size: "small",
+      seed: 4,
+      origin: { x: 0, y: 0 },
+    });
+    const next = replaceWithInterior({ ...doc(), name: "Cellar" }, interior);
+    expect(next.name).toBe("Cellar");
+    expect(next.layers.map((layer) => layer.name)).toEqual(["Floors", "Walls", "Doors & fixtures"]);
   });
 });
