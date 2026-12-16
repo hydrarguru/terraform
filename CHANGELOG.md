@@ -6,7 +6,7 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 
 ## [Unreleased]
 
-## [1.19.0] - 2026-12-16
+## [1.17.0] - 2026-12-16
 
 ### Added
 
@@ -15,17 +15,12 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 - Map: Generate interior furnishes each room with tables and chairs, beds, chests, shelves and barrels, drawn as shapes on the Doors & fixtures layer. Furniture avoids doors and fixtures, and city blocks stay empty.
 - Map: the interior view has a Furniture tool (F, again to cycle) for placing tables, chairs, beds, chests, shelves and barrels by clicking. Pieces go on the Doors & fixtures layer, one group each.
 - Map: the marker dialog can create a new entry named after the label and link it to the marker. Removing a marker with a linked entry asks whether to delete the entry too, and the Delete key now asks first.
+- Map: Generate interior creates a seeded floor plan (tavern, house, shop, keep or city block, in three sizes) as editable shapes on three new layers: floors, walls, and doors and fixtures. Doors are door frames cut into the walls; the bar, hearth and stairs are drawn shapes, so the plan carries no markers.
+- Map: each entry can have its own interior map, opened from Open interior map on the entry's world marker and stored as `maps/interiors/<entry>.svg`. Renaming the entry renames its interior map.
 
 ### Fixed
 
 - Renaming an entry now relinks the markers that point to it in the world map and in every interior map, so they keep opening the entry and its interior map.
-
-## [1.18.0] - 2026-12-16
-
-### Added
-
-- Map: Generate interior creates a seeded floor plan (tavern, house, shop, keep or city block, in three sizes) as editable shapes on three new layers: floors, walls, and doors and fixtures. Doors are door frames cut into the walls; the bar, hearth and stairs are drawn shapes, so the plan carries no markers.
-- Map: each entry can have its own interior map, opened from Open interior map on the entry's world marker and stored as `maps/interiors/<entry>.svg`. Renaming the entry renames its interior map.
 
 ## [1.16.0] - 2026-12-15
 
@@ -158,8 +153,8 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 - The write caret is tracked, so toggling preview does not reset it.
 - The stored type is kept when saving an entry whose read fails.
 
-[Unreleased]: https://github.com/hydrarguru/terraform/compare/v1.19.0...HEAD
-[1.19.0]: https://github.com/hydrarguru/terraform/compare/v1.18.0...v1.19.0
+[Unreleased]: https://github.com/hydrarguru/terraform/compare/v1.17.0...HEAD
+[1.17.0]: https://github.com/hydrarguru/terraform/compare/v1.16.0...v1.17.0
 [1.16.0]: https://github.com/hydrarguru/terraform/compare/v1.15.0...v1.16.0
 [1.15.0]: https://github.com/hydrarguru/terraform/compare/v1.8.0...v1.15.0
 [1.8.0]: https://github.com/hydrarguru/terraform/compare/v1.5.0...v1.8.0
