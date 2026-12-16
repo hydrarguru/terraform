@@ -13,10 +13,12 @@
     type AnchorPart,
     addLayer,
     addShape,
-    deleteAnchor,
+    deleteAnchors,
+    insertAnchor,
     expandToGroups,
     findShape,
     moveAnchorPart,
+    moveAnchors,
     moveShape,
     removeLayer,
     removeShape,
@@ -62,13 +64,14 @@
   import SidebarToggle from "../shell/SidebarToggle.svelte";
   import ShapeBar from "./ShapeBar.svelte";
   import Toolbar, { type Tool } from "./Toolbar.svelte";
+  import { PEN_CLOSE_PIXELS } from "./overlayRenderer";
 
   type Point = { x: number; y: number };
-  type AnchorRef = { shapeId: string; index: number; part: AnchorPart };
+  type AnchorSelection = { shapeId: string; indices: number[] };
   type Drag =
     | { kind: "pan"; x: number; y: number }
     | { kind: "move"; start: Point; base: MapDocument; ids: string[]; markerIds: string[] }
-    | { kind: "anchor"; base: MapDocument; ref: AnchorRef; grab: Point }
+    | { kind: "anchor"; base: MapDocument; shapeId: string; indices: number[]; part: AnchorPart; start: Point; grab: Point }
     | { kind: "marquee"; start: Point; end: Point; additive: boolean; base: string[] }
     | { kind: "rotate"; base: MapDocument; ids: string[]; pivot: Point; from: number }
     | { kind: "scale"; base: MapDocument; ids: string[]; pivot: Point; from: number }
@@ -96,7 +99,6 @@
   const SAVE_DELAY_MS = 1000;
   const WHEEL_SENSITIVITY = 0.0015;
   const PICK_PIXELS = 6;
-  const PEN_CLOSE_PIXELS = 8;
   const MARKER_PIXELS = 14;
   const TOOL_KEYS: Record<string, Tool> = {
     v: "select",
@@ -120,7 +122,7 @@
   let doc = $state.raw<MapDocument>(initial);
   let tool = $state<Tool>("select");
   let selectedIds = $state.raw<string[]>([]);
-  let selectedAnchor = $state.raw<AnchorRef | null>(null);
+  let selectedAnchors = $state.raw<AnchorSelection | null>(null);
   let selectedMarkerId = $state<string | null>(null);
   let markerType = $state<MarkerType>(DEFAULT_MARKER_TYPE);
   let editingMarkerId = $state<string | null>(null);
@@ -229,7 +231,7 @@
         emphasizeSelection: tool === "select",
         pivot: tool === "rotate" || tool === "scale" ? selectionCenter(doc, selectedIds) : null,
         showAnchors: tool === "direct",
-        selectedAnchor,
+        selectedAnchors,
         pen,
         cursor: tool === "pen" ? cursor : null,
         marquee: drag?.kind === "marquee" ? drag : null,
@@ -252,7 +254,7 @@
     renderer.setDocument(next);
     selectedIds = selectedIds.filter((id) => findShape(next, id));
     if (selectedMarkerId && !findMarker(next, selectedMarkerId)) selectedMarkerId = null;
-    if (selectedAnchor && !findShape(next, selectedAnchor.shapeId)) selectedAnchor = null;
+    if (selectedAnchors && !findShape(next, selectedAnchors.shapeId)) selectedAnchors = null;
     if (!next.layers.some((layer) => layer.id === activeLayerId)) activeLayerId = next.layers[0]!.id;
     invalidate(true);
     saver.schedule();
@@ -380,7 +382,7 @@
     const id = pickAt(worldPoint(event));
     if (id && !selectedIds.includes(id)) {
       selectedIds = expandToGroups(doc, [id]);
-      selectedAnchor = null;
+      selectedAnchors = null;
       invalidate(false);
     }
     menuWorld = worldPoint(event);
@@ -592,7 +594,7 @@
       const { marker } = findMarker(doc, markerId)!;
       selectedMarkerId = markerId;
       selectedIds = [];
-      selectedAnchor = null;
+      selectedAnchors = null;
       drag = { kind: "marker", base: doc, id: markerId, grab: { x: marker.x - point.x, y: marker.y - point.y } };
       invalidate(false);
       return;
@@ -601,7 +603,7 @@
     const id = pickAt(point);
     if (!id) {
       if (!additive) selectedIds = [];
-      selectedAnchor = null;
+      selectedAnchors = null;
       drag = { kind: "marquee", start: point, end: point, additive, base: selectedIds };
       invalidate(false);
       return;
@@ -614,30 +616,47 @@
     } else if (!selectedIds.includes(id)) {
       selectedIds = group;
     }
-    selectedAnchor = null;
+    selectedAnchors = null;
     drag = { kind: "move", start: point, base: doc, ids: selectedIds, markerIds: markersInShapes(doc, selectedIds) };
     invalidate(false);
   }
 
-  function pressDirect(point: Point) {
+  function pressDirect(point: Point, additive: boolean) {
     for (const shapeId of selectedIds) {
       const shape = findShape(doc, shapeId)?.shape;
       const hit = shape && pickAnchorPart(shape, point.x, point.y, tolerance());
       if (!shape || !hit) continue;
-      const position = partPosition(shape.anchors[hit.index]!, hit.part);
-      selectedAnchor = { shapeId, ...hit };
-      drag = {
-        kind: "anchor",
-        base: doc,
-        ref: selectedAnchor,
-        grab: { x: position.x - point.x, y: position.y - point.y },
-      };
-      invalidate(false);
+      const current = selectedAnchors?.shapeId === shapeId ? selectedAnchors.indices : [];
+      const selected = current.includes(hit.index);
+      if (additive && selected && hit.part === "anchor") {
+        selectedAnchors = { shapeId, indices: current.filter((index) => index !== hit.index) };
+        invalidate(false);
+        return;
+      }
+      const indices = additive ? [...new Set([...current, hit.index])] : selected ? current : [hit.index];
+      selectedAnchors = { shapeId, indices };
+      startAnchorDrag(doc, shapeId, indices, hit.part, hit.index, point);
+      return;
+    }
+    for (const shapeId of selectedIds) {
+      const shape = findShape(doc, shapeId)?.shape;
+      const inserted = shape && !shape.locked && insertAnchor(shape, point, tolerance());
+      if (!inserted) continue;
+      const next = updateShape(doc, shapeId, () => inserted.shape);
+      commit(next);
+      selectedAnchors = { shapeId, indices: [inserted.index] };
+      startAnchorDrag(next, shapeId, [inserted.index], "anchor", inserted.index, point);
       return;
     }
     const id = pickAt(point);
     selectedIds = id ? [id] : [];
-    selectedAnchor = null;
+    selectedAnchors = null;
+    invalidate(false);
+  }
+
+  function startAnchorDrag(base: MapDocument, shapeId: string, indices: number[], part: AnchorPart, index: number, start: Point) {
+    const position = partPosition(findShape(base, shapeId)!.shape.anchors[index]!, part);
+    drag = { kind: "anchor", base, shapeId, indices, part, start, grab: { x: position.x - start.x, y: position.y - start.y } };
     invalidate(false);
   }
 
@@ -720,7 +739,7 @@
     if (!found) return;
     selectedMarkerId = id;
     selectedIds = [];
-    selectedAnchor = null;
+    selectedAnchors = null;
     flyTo(found.marker);
   }
 
@@ -737,7 +756,7 @@
     const point = worldPoint(event);
     if (tool === "marker") pressMarkerTool(point);
     else if (tool === "select") pressSelect(point, event.shiftKey);
-    else if (tool === "direct") pressDirect(point);
+    else if (tool === "direct") pressDirect(point, event.shiftKey);
     else if (tool === "rotate" || tool === "scale") pressTransform(point, tool);
     else if (tool === "shape") pressShape(point);
     else pressPen(point);
@@ -787,10 +806,12 @@
       selectedIds = marqueeSelection(drag);
       invalidate(false);
     } else if (drag.kind === "anchor") {
-      const { base, ref, grab } = drag;
+      const { base, shapeId, indices, part, start, grab } = drag;
       apply(
-        updateShape(base, ref.shapeId, (shape) =>
-          moveAnchorPart(shape, ref.index, ref.part, point.x + grab.x, point.y + grab.y),
+        updateShape(base, shapeId, (shape) =>
+          part === "anchor"
+            ? moveAnchors(shape, indices, point.x - start.x, point.y - start.y)
+            : moveAnchorPart(shape, indices[0]!, part, point.x + grab.x, point.y + grab.y),
         ),
       );
     } else {
@@ -820,12 +841,12 @@
   }
 
   function deleteSelection() {
-    if (selectedAnchor && tool === "direct") {
-      const { shapeId, index } = selectedAnchor;
+    if (selectedAnchors && tool === "direct") {
+      const { shapeId, indices } = selectedAnchors;
       const shape = findShape(doc, shapeId)?.shape;
       if (!shape) return;
-      const trimmed = deleteAnchor(shape, index);
-      selectedAnchor = null;
+      const trimmed = deleteAnchors(shape, indices);
+      selectedAnchors = null;
       commit(trimmed ? updateShape(doc, shapeId, () => trimmed) : removeShape(doc, shapeId));
       return;
     }
@@ -869,7 +890,7 @@
       pen = null;
       selectedMarkerId = null;
       selectedIds = [];
-      selectedAnchor = null;
+      selectedAnchors = null;
       setTool("select");
     } else if (key === "enter" && pen) {
       finishPen();
@@ -1039,7 +1060,7 @@
     onPickShape={(id) => {
       activeLayerId = findShape(doc, id)?.layer.id ?? activeLayerId;
       selectedIds = expandToGroups(doc, [id]);
-      selectedAnchor = null;
+      selectedAnchors = null;
       invalidate(false);
     }}
     {selectedIds}

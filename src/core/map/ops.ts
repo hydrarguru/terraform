@@ -1,5 +1,6 @@
 import { shapeBounds } from "../geometry/bezier";
 import {
+  type Anchor,
   LAYER_COLORS,
   type Layer,
   type MapDocument,
@@ -176,8 +177,79 @@ export function moveAnchorPart(
   return { ...shape, anchors };
 }
 
-export function deleteAnchor(shape: Shape, index: number): Shape | null {
-  const anchors = shape.anchors.filter((_, i) => i !== index);
+export const moveAnchors = (shape: Shape, indices: number[], dx: number, dy: number): Shape => ({
+  ...shape,
+  anchors: shape.anchors.map((anchor, i) =>
+    indices.includes(i) ? { ...anchor, x: anchor.x + dx, y: anchor.y + dy } : anchor,
+  ),
+});
+
+const SPLIT_SAMPLES = 64;
+
+type Pair = readonly [number, number];
+const lerp = ([ax, ay]: Pair, [bx, by]: Pair, t: number): Pair => [
+  ax + (bx - ax) * t,
+  ay + (by - ay) * t,
+];
+
+function splitSegment(from: Anchor, to: Anchor, t: number) {
+  const p0: Pair = [from.x, from.y];
+  const p1: Pair = [from.x + from.outX, from.y + from.outY];
+  const p2: Pair = [to.x + to.inX, to.y + to.inY];
+  const p3: Pair = [to.x, to.y];
+  const q0 = lerp(p0, p1, t);
+  const q1 = lerp(p1, p2, t);
+  const q2 = lerp(p2, p3, t);
+  const r0 = lerp(q0, q1, t);
+  const r1 = lerp(q1, q2, t);
+  const [x, y] = lerp(r0, r1, t);
+  return {
+    from: { ...from, outX: q0[0] - p0[0], outY: q0[1] - p0[1] },
+    middle: { x, y, inX: r0[0] - x, inY: r0[1] - y, outX: r1[0] - x, outY: r1[1] - y },
+    to: { ...to, inX: q2[0] - p3[0], inY: q2[1] - p3[1] },
+  };
+}
+
+function nearestOnSegment(from: Anchor, to: Anchor, point: Point) {
+  let best = { t: 0, distance: Infinity };
+  for (let step = 0; step <= SPLIT_SAMPLES; step++) {
+    const t = step / SPLIT_SAMPLES;
+    const { middle } = splitSegment(from, to, t);
+    const distance = Math.hypot(middle.x - point.x, middle.y - point.y);
+    if (distance < best.distance) best = { t, distance };
+  }
+  return best;
+}
+
+export function insertAnchor(
+  shape: Shape,
+  point: Point,
+  tolerance: number,
+): { shape: Shape; index: number } | null {
+  const { anchors } = shape;
+  const segmentCount = shape.closed ? anchors.length : anchors.length - 1;
+  let best: { segment: number; t: number; distance: number } | null = null;
+  for (let segment = 0; segment < segmentCount; segment++) {
+    const hit = nearestOnSegment(
+      anchors[segment]!,
+      anchors[(segment + 1) % anchors.length]!,
+      point,
+    );
+    if (hit.distance <= tolerance && (!best || hit.distance < best.distance))
+      best = { segment, ...hit };
+  }
+  if (!best || best.t === 0 || best.t === 1) return null;
+  const toIndex = (best.segment + 1) % anchors.length;
+  const split = splitSegment(anchors[best.segment]!, anchors[toIndex]!, best.t);
+  const next = anchors.slice();
+  next[best.segment] = split.from;
+  next[toIndex] = split.to;
+  next.splice(best.segment + 1, 0, split.middle);
+  return { shape: { ...shape, anchors: next }, index: best.segment + 1 };
+}
+
+export function deleteAnchors(shape: Shape, indices: number[]): Shape | null {
+  const anchors = shape.anchors.filter((_, i) => !indices.includes(i));
   if (anchors.length < 2) return null;
   return { ...shape, anchors, closed: shape.closed && anchors.length >= 3 };
 }
