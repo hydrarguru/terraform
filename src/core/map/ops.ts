@@ -1,4 +1,5 @@
 import { shapeBounds } from "../geometry/bezier";
+import { bandsFor } from "./topography";
 import {
   type Anchor,
   LAYER_COLORS,
@@ -156,6 +157,42 @@ export function bandIdsOf(doc: MapDocument, shapes: Shape[]): string[] {
       .filter((shape) => shape.role === "contour" && shape.group && groups.has(shape.group))
       .map((shape) => shape.id),
   );
+}
+
+export function addTopography(doc: MapDocument, ids: string[], levels: number): MapDocument {
+  const all = doc.layers.flatMap((layer) => layer.shapes);
+  const chosen = new Set(expandToGroups(doc, ids));
+  const lands = all.filter((shape) => chosen.has(shape.id) && shape.closed && !shape.role);
+  const objects = Map.groupBy(lands, (shape) => shape.group ?? shape.id);
+  let next = doc;
+  for (const members of objects.values()) {
+    const group = members[0]!.group ?? newId();
+    const terrain = members[0]!.terrain && { ...members[0]!.terrain, topography: levels };
+    const bands = bandsFor(members, levels).map((band) => ({
+      ...band,
+      group,
+      ...(terrain && { terrain }),
+    }));
+    const memberIds = new Set(members.map((shape) => shape.id));
+    const top = next.layers.findLast((layer) => layer.shapes.some((s) => memberIds.has(s.id)))!;
+    next = {
+      ...next,
+      layers: next.layers.map((layer) => {
+        const kept = layer.shapes
+          .filter((shape) => !(shape.group === group && shape.role === "contour"))
+          .map((shape) =>
+            memberIds.has(shape.id) ? { ...shape, group, ...(terrain && { terrain }) } : shape,
+          );
+        if (layer.id !== top.id) return { ...layer, shapes: kept };
+        const last = kept.findLastIndex((shape) => memberIds.has(shape.id));
+        return {
+          ...layer,
+          shapes: [...kept.slice(0, last + 1), ...bands, ...kept.slice(last + 1)],
+        };
+      }),
+    };
+  }
+  return next;
 }
 
 export function moveAnchorPart(

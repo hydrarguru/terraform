@@ -6,7 +6,7 @@
   import type { EntrySummary } from "../../shared/api";
   import { emptyDocument, layerColor, newId } from "../../core/map/vector";
   import { createHistory } from "../../core/map/history";
-  import { rollSeed } from "../../core/map/generate";
+  import { DEFAULT_TOPOGRAPHY_LEVELS, rollSeed } from "../../core/map/generate";
   import { unionShapes } from "../../core/map/merge";
   import { createSea } from "../../core/map/sea";
   import {
@@ -16,6 +16,7 @@
     deleteAnchors,
     insertAnchor,
     expandToGroups,
+    addTopography,
     bandIdsOf,
     findShape,
     moveAnchorPart,
@@ -328,6 +329,17 @@
     commit(setShapesLocked(doc, selectedIds, !allLocked));
   }
 
+  const canAddTopography = $derived(
+    !hasLocked && selectedShapes.some((shape) => shape.closed && !shape.role),
+  );
+
+  function addTopographyToSelection() {
+    if (!canAddTopography) return;
+    const next = addTopography(doc, selectedIds, DEFAULT_TOPOGRAPHY_LEVELS);
+    commit(next);
+    selectedIds = expandToGroups(next, selectedIds);
+  }
+
   async function regenerateSelection() {
     if (!canRegenerate) return;
     const groups = new Set(selectedShapes.map((shape) => shape.group!));
@@ -438,6 +450,7 @@
         generateHere,
         { label: "Generate sea around selection", run: () => addSea(selectedShapes) },
         { label: "Regenerate terrain", disabled: !canRegenerate, run: regenerateSelection },
+        { label: "Add topography", disabled: !canAddTopography, run: addTopographyToSelection },
         { label: "Merge", hint: shortcut(["Mod", "J"]), disabled: !canMerge, run: mergeSelection },
         { label: allLocked ? "Unlock" : "Lock", hint: shortcut(["Mod", "L"]), run: toggleLock },
         { label: "Rename", disabled: !singleObjectSelected, run: renameSelection },

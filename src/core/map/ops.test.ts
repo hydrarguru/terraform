@@ -6,6 +6,7 @@ import {
   insertAnchor,
   expandToGroups,
   bandIdsOf,
+  addTopography,
   findShape,
   moveAnchorPart,
   moveAnchors,
@@ -406,5 +407,46 @@ describe("bandIdsOf", () => {
 
   test("returns nothing for shapes without a group", () => {
     expect(bandIdsOf(withBands, [shape("loose", true)])).toEqual([]);
+  });
+});
+
+describe("addTopography", () => {
+  const terrain = { preset: "island" as const, seed: 1, size: 64, origin: { x: 0, y: 0 } };
+  const land = (id: string, extra: Partial<Shape> = {}): Shape => ({
+    ...shape(id, true),
+    anchors: [corner(0, 0), corner(400, 0), corner(400, 400), corner(0, 400)],
+    ...extra,
+  });
+  const layerOf = (shapes: Shape[]): MapDocument => ({
+    layers: [{ id: "L", name: "L", visible: true, locked: false, shapes }],
+  });
+  const stale: Shape = { ...shape("old", true), group: "g", role: "contour" };
+
+  test("adds bands to a hand-drawn landmass and groups them with it", () => {
+    const shapes = addTopography(layerOf([land("a"), shape("other", true)]), ["a"], 4).layers[0]!
+      .shapes;
+    const bands = shapes.filter((s) => s.role === "contour");
+    expect(bands).toHaveLength(4);
+    expect(shapes[0]!.id).toBe("a");
+    expect(shapes.at(-1)!.id).toBe("other");
+    expect(new Set(shapes.slice(0, 5).map((s) => s.group)).size).toBe(1);
+    expect(shapes[0]!.group).toBeDefined();
+  });
+
+  test("replaces existing bands and records the level count on generated terrain", () => {
+    const doc = layerOf([land("a", { group: "g", terrain }), stale]);
+    const shapes = addTopography(doc, ["a"], 3).layers[0]!.shapes;
+    expect(shapes.some((s) => s.id === "old")).toBe(false);
+    expect(shapes.filter((s) => s.role === "contour")).toHaveLength(3);
+    expect(shapes[0]!.terrain!.topography).toBe(3);
+  });
+
+  test("leaves lakes, sea and open paths alone", () => {
+    const doc = layerOf([
+      land("lake", { role: "lake" }),
+      land("sea", { role: "sea" }),
+      { ...land("path"), closed: false },
+    ]);
+    expect(addTopography(doc, ["lake", "sea", "path"], 4)).toEqual(doc);
   });
 });

@@ -36,10 +36,15 @@ function outline(shape: Shape): Outline {
   };
 }
 
-// Parts that do not touch (islands) stay separate shapes but share a group, so they act as one object.
-// shortcut: the result is resampled on a 256-cell grid, so
-// curves are refitted rather than preserved; upgrade to exact polygon clipping if that shows.
-export function unionShapes(shapes: Shape[], subtract: Shape[] = []): Shape[] {
+export type Raster = {
+  mask: Uint8Array;
+  size: number;
+  originX: number;
+  originY: number;
+  cell: number;
+};
+
+export function rasterise(shapes: Shape[], subtract: Shape[] = []): Raster {
   const outlines = shapes.map(outline);
   const cuts = subtract.map(outline);
   const minX = Math.min(...outlines.map((o) => o.minX));
@@ -67,19 +72,36 @@ export function unionShapes(shapes: Shape[], subtract: Shape[] = []): Shape[] {
       if (outlines.some(covers) && !cuts.some(covers)) mask[y * size + x] = FULL;
     }
   }
-  const { fill, stroke, strokeWidth, role } = shapes[0]!;
-  const regions = assembleRegions(traceContours(mask, size, THRESHOLD));
-  const group = regions.length > 1 ? newId() : undefined;
+  return { mask, size, originX, originY, cell };
+}
+
+export const regionShape = (
+  { outer, holes }: { outer: Point[]; holes: Point[][] },
+  { originX, originY, cell }: Raster,
+): Pick<Shape, "anchors" | "holes" | "closed"> => {
   const toAnchors = (ring: Point[]) =>
     fitClosedCurve(
       ring.map((p) => ({ x: originX + p.x * cell, y: originY + p.y * cell })),
       FIT_ERROR_CELLS * cell,
     );
-  return regions.map(({ outer, holes }) => ({
-    id: newId(),
+  return {
     anchors: toAnchors(outer),
     ...(holes.length > 0 && { holes: holes.map(toAnchors) }),
     closed: true,
+  };
+};
+
+// Parts that do not touch (islands) stay separate shapes but share a group, so they act as one object.
+// shortcut: the result is resampled on a 256-cell grid, so
+// curves are refitted rather than preserved; upgrade to exact polygon clipping if that shows.
+export function unionShapes(shapes: Shape[], subtract: Shape[] = []): Shape[] {
+  const raster = rasterise(shapes, subtract);
+  const { fill, stroke, strokeWidth, role } = shapes[0]!;
+  const regions = assembleRegions(traceContours(raster.mask, raster.size, THRESHOLD));
+  const group = regions.length > 1 ? newId() : undefined;
+  return regions.map((region) => ({
+    id: newId(),
+    ...regionShape(region, raster),
     fill,
     stroke,
     strokeWidth,
