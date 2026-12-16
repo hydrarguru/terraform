@@ -149,6 +149,15 @@ export function expandToGroups(doc: MapDocument, ids: string[]): string[] {
   return [...new Set([...ids, ...members.map((shape) => shape.id)])];
 }
 
+export function bandIdsOf(doc: MapDocument, shapes: Shape[]): string[] {
+  const groups = new Set(shapes.flatMap((shape) => shape.group ?? []));
+  return doc.layers.flatMap((layer) =>
+    layer.shapes
+      .filter((shape) => shape.role === "contour" && shape.group && groups.has(shape.group))
+      .map((shape) => shape.id),
+  );
+}
+
 export function moveAnchorPart(
   shape: Shape,
   index: number,

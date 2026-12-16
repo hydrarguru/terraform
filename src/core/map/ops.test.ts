@@ -5,6 +5,7 @@ import {
   deleteAnchors,
   insertAnchor,
   expandToGroups,
+  bandIdsOf,
   findShape,
   moveAnchorPart,
   moveAnchors,
@@ -373,5 +374,37 @@ describe("insertAnchor", () => {
     const result = insertAnchor(curved, { x: 5, y: 7.5 }, 1)!;
     expect(result.shape.anchors[1]!.x).toBeCloseTo(5, 1);
     expect(result.shape.anchors[1]!.y).toBeCloseTo(7.5, 1);
+  });
+});
+
+describe("bandIdsOf", () => {
+  const band = (id: string, group: string): Shape => ({
+    ...shape(id, true),
+    group,
+    role: "contour",
+  });
+  const withBands: MapDocument = {
+    layers: [
+      {
+        id: "L",
+        name: "L",
+        visible: true,
+        locked: false,
+        shapes: [
+          { ...shape("land1", true), group: "g1" },
+          band("band1", "g1"),
+          { ...shape("land2", true), group: "g2" },
+          band("band2", "g2"),
+        ],
+      },
+    ],
+  };
+
+  test("returns the bands that share a group with the given shapes, even if unselected", () => {
+    expect(bandIdsOf(withBands, [withBands.layers[0]!.shapes[0]!])).toEqual(["band1"]);
+  });
+
+  test("returns nothing for shapes without a group", () => {
+    expect(bandIdsOf(withBands, [shape("loose", true)])).toEqual([]);
   });
 });
