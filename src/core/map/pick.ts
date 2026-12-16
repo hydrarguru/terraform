@@ -1,4 +1,4 @@
-import { hitShape, shapeBounds } from "../geometry/bezier";
+import { type Bounds, hitShape, shapeBounds } from "../geometry/bezier";
 import type { AnchorPart } from "./ops";
 import type { MapDocument, Shape } from "./vector";
 
@@ -64,6 +64,13 @@ export function pickAnchorPart(
   ]);
   return nearest(anchors, x, y, radius) ?? nearest(handles, x, y, radius);
 }
+
+export const anchorsInRect = (shape: Shape, rect: Bounds): number[] =>
+  shape.anchors.flatMap((anchor, index) =>
+    anchor.x >= rect.minX && anchor.x <= rect.maxX && anchor.y >= rect.minY && anchor.y <= rect.maxY
+      ? [index]
+      : [],
+  );
 
 export function selectableIds(doc: MapDocument, candidateIds: string[]): string[] {
   const candidates = new Set(candidateIds);

@@ -30,7 +30,7 @@ export type OverlayState = {
   emphasizeSelection: boolean;
   pivot: { x: number; y: number } | null;
   showAnchors: boolean;
-  selectedAnchors: { shapeId: string; indices: number[] } | null;
+  selectedAnchors: Record<string, number[]>;
   pen: PenState;
   cursor: { x: number; y: number } | null;
   marquee: { start: { x: number; y: number }; end: { x: number; y: number } } | null;
@@ -270,8 +270,7 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, state: OverlayState) 
       strokeContours(ctx, shape, ACCENT, 1.5 * unit);
     }
     if (state.showAnchors) {
-      const selected =
-        state.selectedAnchors?.shapeId === shape.id ? state.selectedAnchors.indices : [];
+      const selected = state.selectedAnchors[shape.id] ?? [];
       drawAnchors(ctx, camera.zoom, shape.anchors, selected);
     }
   }
