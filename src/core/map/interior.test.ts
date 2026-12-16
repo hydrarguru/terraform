@@ -1,0 +1,149 @@
+import { describe, expect, test } from "bun:test";
+import {
+  INTERIOR_KINDS,
+  INTERIOR_SIZES,
+  type InteriorKind,
+  type InteriorSize,
+  type Layout,
+  type Opening,
+  type Room,
+  layoutInterior,
+} from "./interior";
+
+const SEEDS = [0, 1, 7, 42, 2 ** 31];
+const BUILDINGS = INTERIOR_KINDS.filter((kind) => kind !== "city block");
+
+const plan = (kind: InteriorKind, size: InteriorSize, seed: number) =>
+  layoutInterior({ kind, size, seed });
+
+const everyPlan = (check: (layout: Layout, kind: InteriorKind) => void, kinds = INTERIOR_KINDS) => {
+  for (const kind of kinds)
+    for (const size of INTERIOR_SIZES)
+      for (const seed of SEEDS) check(plan(kind, size, seed), kind);
+};
+
+const area = (room: Room) => room.w * room.h;
+
+const overlaps = (a: Room, b: Room) =>
+  a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+const roomAt = (layout: Layout, x: number, y: number): number =>
+  layout.rooms.findIndex(
+    (room) => x >= room.x && x < room.x + room.w && y >= room.y && y < room.y + room.h,
+  );
+
+const sides = (layout: Layout, door: Opening): [number, number] =>
+  door.horizontal
+    ? [roomAt(layout, door.x, door.y - 1), roomAt(layout, door.x, door.y)]
+    : [roomAt(layout, door.x - 1, door.y), roomAt(layout, door.x, door.y)];
+
+const onBoundary = (layout: Layout, door: Opening) =>
+  door.horizontal
+    ? door.y === 0 || door.y === layout.height
+    : door.x === 0 || door.x === layout.width;
+
+describe("layoutInterior", () => {
+  test("same inputs give the same layout", () => {
+    for (const seed of [0, 7, 2 ** 31])
+      expect(plan("tavern", "medium", seed)).toEqual(plan("tavern", "medium", seed));
+  });
+
+  test("different seeds give different layouts", () => {
+    expect(plan("tavern", "medium", 1)).not.toEqual(plan("tavern", "medium", 2));
+  });
+
+  test("rooms tile the footprint", () => {
+    everyPlan((layout) => {
+      expect(layout.rooms.length).toBeGreaterThan(0);
+      expect(layout.rooms.reduce((sum, room) => sum + area(room), 0)).toBe(
+        layout.width * layout.height,
+      );
+      layout.rooms.forEach((a, i) =>
+        layout.rooms.slice(i + 1).forEach((b) => expect(overlaps(a, b)).toBe(false)),
+      );
+    });
+  });
+
+  test("rooms respect the minimum side", () => {
+    everyPlan((layout, kind) => {
+      const min = kind === "city block" ? 5 : 3;
+      for (const room of layout.rooms) expect(Math.min(room.w, room.h)).toBeGreaterThanOrEqual(min);
+    });
+  });
+
+  test("every room is reachable from the entrance", () => {
+    everyPlan((layout) => {
+      const entrance = layout.doors.find((door) => onBoundary(layout, door))!;
+      const start = sides(layout, entrance).find((room) => room >= 0)!;
+      const links = layout.doors.map((door) => sides(layout, door));
+      const seen = new Set([start]);
+      for (let grew = true; grew;) {
+        grew = false;
+        for (const [a, b] of links) {
+          if (seen.has(a) !== seen.has(b) && a >= 0 && b >= 0) {
+            seen.add(a);
+            seen.add(b);
+            grew = true;
+          }
+        }
+      }
+      expect(seen.size).toBe(layout.rooms.length);
+    }, BUILDINGS);
+  });
+
+  test("a building has exactly one entrance on the footprint boundary", () => {
+    everyPlan((layout) => {
+      expect(layout.doors.filter((door) => onBoundary(layout, door))).toHaveLength(1);
+      layout.doors.forEach((door) => {
+        const [a, b] = sides(layout, door);
+        expect(a >= 0 || b >= 0).toBe(true);
+      });
+    }, BUILDINGS);
+  });
+
+  test("every city block lot has one door facing the footprint edge", () => {
+    everyPlan(
+      (layout) => {
+        expect(layout.doors).toHaveLength(layout.rooms.length);
+        const lots = layout.doors.map((door) => {
+          expect(onBoundary(layout, door)).toBe(true);
+          return sides(layout, door).find((room) => room >= 0);
+        });
+        expect(new Set(lots).size).toBe(layout.rooms.length);
+      },
+      ["city block"],
+    );
+  });
+
+  test("fixtures match the kind", () => {
+    const types = (kind: InteriorKind) =>
+      plan(kind, "medium", 3)
+        .fixtures.map((fixture) => fixture.type)
+        .sort();
+    expect(types("tavern")).toEqual(["bar", "hearth"]);
+    expect(types("keep")).toEqual(["stairs"]);
+    expect(types("house")).toEqual(["hearth"]);
+    expect(types("shop")).toEqual(["bar"]);
+    expect(types("city block")).toEqual([]);
+  });
+
+  test("fixtures sit inside the footprint on distinct tiles", () => {
+    everyPlan((layout) => {
+      const tiles = layout.fixtures.map((fixture) => `${fixture.x},${fixture.y}`);
+      expect(new Set(tiles).size).toBe(tiles.length);
+      for (const { x, y } of layout.fixtures)
+        expect(roomAt(layout, x, y)).toBeGreaterThanOrEqual(0);
+    });
+  });
+
+  test("larger sizes give a larger footprint", () => {
+    for (const kind of INTERIOR_KINDS) {
+      const [small, medium, large] = INTERIOR_SIZES.map((size) => {
+        const { width, height } = plan(kind, size, 1);
+        return width * height;
+      });
+      expect(small).toBeLessThan(medium!);
+      expect(medium).toBeLessThan(large!);
+    }
+  });
+});
