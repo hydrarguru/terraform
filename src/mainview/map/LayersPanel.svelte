@@ -154,7 +154,7 @@
   }
 
   function autoLabel(shape: Shape, position: number) {
-    const kind = shape.role === "sea" ? "Sea" : shape.role === "lake" ? "Lake" : shape.closed ? "Land" : "Path";
+    const kind = shape.role === "sea" ? "Sea" : shape.role === "lake" ? "Lake" : shape.role === "contour" ? "Contour" : shape.closed ? "Land" : "Path";
     return `${kind} ${position + 1}`;
   }
 

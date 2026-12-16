@@ -81,6 +81,9 @@
   const size = $derived(sizeChoice === CUSTOM ? Math.round(customSize) : (sizeChoice as number));
   const sizeValid = $derived(Number.isInteger(size) && size >= MIN_CELLS && size <= MAX_CELLS);
   let style = $state<TerrainStyle>({ ...DEFAULT_STYLE });
+  let topography = $state(false);
+  let levels = $state(4);
+  const topographyParam = $derived(topography ? levels : undefined);
   let busy = $state(false);
   let error = $state<string | null>(null);
 
@@ -125,7 +128,7 @@
       previewShapes = [];
       return;
     }
-    renderPreview({ preset, seed, size, ...style, origin: { x: 0, y: 0 } });
+    renderPreview({ preset, seed, size, ...style, topography: topographyParam, origin: { x: 0, y: 0 } });
   });
 
   async function submit() {
@@ -136,7 +139,7 @@
     busy = true;
     error = null;
     try {
-      await onGenerate({ preset, seed, size, ...style });
+      await onGenerate({ preset, seed, size, ...style, topography: topographyParam });
       onClose();
     } catch (failure) {
       error = failure instanceof Error ? failure.message : String(failure);
@@ -236,6 +239,17 @@
             <input type="range" {min} {max} {step} bind:value={style[key]} />
           </label>
         {/each}
+        <label class="wide check">
+          <input type="checkbox" bind:checked={topography} />
+          Topography
+          <span class="info">Adds shaded elevation bands inside the land.</span>
+        </label>
+        {#if topography}
+          <label class="wide">
+            Levels · {levels}
+            <input type="range" min="2" max="8" step="1" bind:value={levels} />
+          </label>
+        {/if}
       </div>
     </div>
     <hr class="separator" />
