@@ -191,6 +191,8 @@
     }
   }, SAVE_DELAY_MS);
 
+  export const flush = () => saver.flush();
+
   function layerOutlines() {
     if (!showLayerColors) return [];
     const inView = new Set(renderer.query(viewBounds(camera, viewport)));

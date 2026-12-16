@@ -64,6 +64,7 @@
   let openMap = $state<string | null>(null);
   let pendingName = $state<string | null>(null);
   let editor = $state<{ flush(): Promise<void> }>();
+  let mapCanvas = $state<{ flush(): Promise<void> }>();
   let sidebarOpen = $state(isSidebarOpen(localStorage));
   let accentHue = $state(readAccentHue(localStorage));
   let settingsOpen = $state(false);
@@ -190,10 +191,14 @@
     });
   }
 
-  async function leaveInterior(name: string) {
-    if (openMap !== name) return;
-    openMap = null;
+  async function switchMap(name: string | null) {
+    await mapCanvas?.flush();
+    openMap = name;
     await tick();
+  }
+
+  async function leaveInterior(name: string) {
+    if (openMap === name) await switchMap(null);
   }
 
   async function renameEntry(oldName: string, newName: string): Promise<string | null> {
@@ -342,7 +347,8 @@
             {entries}
             onOpenEntry={(name) => afterSave(() => show(name))}
             mapName={openMap}
-            onOpenMap={(name) => afterSave(() => (openMap = name))}
+            onOpenMap={(name) => afterSave(() => switchMap(name))}
+            bind:this={mapCanvas}
           />
         {/key}
       {:else}
