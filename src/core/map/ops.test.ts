@@ -23,6 +23,9 @@ import {
   reorderLayer,
   setLayerFlag,
   selectionCenter,
+  stretchShapes,
+  doorFrame,
+  ungroupShapes,
   setShapesLocked,
   transformShapes,
   updateShape,
@@ -501,5 +504,80 @@ describe("replaceWithInterior", () => {
     const next = replaceWithInterior({ ...doc(), name: "Cellar" }, interior);
     expect(next.name).toBe("Cellar");
     expect(next.layers.map((layer) => layer.name)).toEqual(["Floors", "Walls", "Doors & fixtures"]);
+  });
+});
+
+describe("stretchShapes", () => {
+  const rect = (): MapDocument => ({
+    layers: [
+      {
+        id: "l",
+        name: "L",
+        visible: true,
+        locked: false,
+        shapes: [
+          {
+            id: "r",
+            anchors: [corner(0, 0), corner(10, 0), corner(10, 10), corner(0, 10)],
+            closed: true,
+            fill: "#fff",
+            stroke: null,
+            strokeWidth: 0,
+          },
+        ],
+      },
+    ],
+  });
+
+  test("stretches along one axis and pins the given coordinate", () => {
+    const next = stretchShapes(rect(), ["r"], "x", 0, 2);
+    const xs = findShape(next, "r")!.shape.anchors.map((anchor) => anchor.x);
+    const ys = findShape(next, "r")!.shape.anchors.map((anchor) => anchor.y);
+    expect(xs).toEqual([0, 20, 20, 0]);
+    expect(ys).toEqual([0, 0, 10, 10]);
+  });
+
+  test("pinning the far side grows toward the near side", () => {
+    const next = stretchShapes(rect(), ["r"], "y", 10, 1.5);
+    expect(findShape(next, "r")!.shape.anchors.map((anchor) => anchor.y)).toEqual([-5, -5, 10, 10]);
+  });
+});
+
+describe("doorFrame", () => {
+  test("returns the floor patch and both jambs of the clicked door, not other doors", () => {
+    const interior = generateInterior({
+      kind: "tavern",
+      size: "small",
+      seed: 1,
+      origin: { x: 0, y: 0 },
+    });
+    const full = replaceWithInterior({ layers: [] }, interior);
+    const doors = interior.details.filter((s) => s.name === "Door");
+    const frame = doorFrame(full, doors[0]!.id)!;
+    expect(frame).toHaveLength(3);
+    expect(frame).toEqual(expect.arrayContaining(doors.slice(0, 3).map((s) => s.id)));
+    expect(doorFrame(full, interior.walls[0]!.id)).toBeNull();
+  });
+});
+
+describe("ungroupShapes", () => {
+  test("drops the group from the given shapes only", () => {
+    const grouped: MapDocument = {
+      layers: [
+        {
+          id: "l",
+          name: "L",
+          visible: true,
+          locked: false,
+          shapes: [
+            { ...shape("a"), group: "g" },
+            { ...shape("b"), group: "g" },
+          ],
+        },
+      ],
+    };
+    const next = ungroupShapes(grouped, ["a"]);
+    expect(findShape(next, "a")!.shape.group).toBeUndefined();
+    expect(findShape(next, "b")!.shape.group).toBe("g");
   });
 });

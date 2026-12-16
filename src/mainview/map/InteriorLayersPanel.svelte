@@ -1,19 +1,50 @@
 <script lang="ts">
-  import { Lock, LockOpen } from "@lucide/svelte";
+  import { ChevronRight, Lock, LockOpen } from "@lucide/svelte";
   import EyeIcon from "../ui/EyeIcon.svelte";
-  import { type MapDocument, layerColor } from "../../core/map/vector";
+  import { type MapDocument, type Shape, layerColor } from "../../core/map/vector";
 
   let {
     doc,
     activeLayerId,
     onSelect,
     onToggle,
+    selectedIds,
+    onPick,
+    onRenameShapes,
   }: {
     doc: MapDocument;
     activeLayerId: string;
     onSelect: (id: string) => void;
     onToggle: (id: string, flag: "visible" | "locked", value: boolean) => void;
+    selectedIds: string[];
+    onPick: (id: string) => void;
+    onRenameShapes: (ids: string[], name: string) => void;
   } = $props();
+
+  let expanded = $state<Record<string, boolean>>({});
+  let editingObject = $state<string | null>(null);
+
+  function objectsOf(shapes: Shape[]) {
+    const seen = new Set<string>();
+    return shapes.flatMap((shape) => {
+      if (shape.group && seen.has(shape.group)) return [];
+      if (shape.group) seen.add(shape.group);
+      const members = shape.group ? shapes.filter((other) => other.group === shape.group) : [shape];
+      return [{ shape, members }];
+    });
+  }
+
+  const label = (shape: Shape, position: number) => shape.name ?? `Object ${position + 1}`;
+
+  function focusAndSelect(input: HTMLInputElement) {
+    input.focus();
+    input.select();
+  }
+
+  function finishRename(members: Shape[], name: string) {
+    editingObject = null;
+    onRenameShapes(members.map((member) => member.id), name);
+  }
 
   const topFirst = $derived(doc.layers.map((layer, index) => ({ layer, index })).reverse());
 </script>
@@ -23,8 +54,19 @@
   <ul>
     {#each topFirst as { layer, index } (layer.id)}
       <li class="layer" class:active={layer.id === activeLayerId} class:hidden={!layer.visible} style:--layer-color={layerColor(layer, index)}>
-        <button class="name" onclick={() => onSelect(layer.id)}>{layer.name}</button>
-        <span class="count" title="Objects">{layer.shapes.length}</span>
+        <div class="row">
+        <button
+          class="name"
+          aria-expanded={!!expanded[layer.id]}
+          onclick={() => {
+            onSelect(layer.id);
+            expanded[layer.id] = !expanded[layer.id];
+          }}
+        >
+          <ChevronRight size={12} aria-hidden="true" />
+          {layer.name}
+        </button>
+        <span class="count" title="Objects">{objectsOf(layer.shapes).length}</span>
         <button
           aria-label={layer.visible ? "Hide layer" : "Show layer"}
           aria-pressed={!layer.visible}
@@ -39,6 +81,34 @@
         >
           {#if layer.locked}<Lock size={14} aria-hidden="true" />{:else}<LockOpen size={14} aria-hidden="true" />{/if}
         </button>
+        </div>
+        {#if expanded[layer.id]}
+          <ul class="objects">
+            {#each objectsOf(layer.shapes) as { shape, members }, position (shape.id)}
+              <li class:picked={members.some((member) => selectedIds.includes(member.id))}>
+                {#if editingObject === shape.id}
+                  <input
+                    class="rename"
+                    aria-label="Object name"
+                    value={label(shape, position)}
+                    use:focusAndSelect
+                    onblur={(e) => finishRename(members, e.currentTarget.value)}
+                    onkeydown={(e) => {
+                      if (e.key === "Enter") e.currentTarget.blur();
+                      else if (e.key === "Escape") editingObject = null;
+                    }}
+                  />
+                {:else}
+                  <button class="object" title="Click to select, double-click to rename" onclick={() => onPick(shape.id)} ondblclick={() => (editingObject = shape.id)}>
+                    {label(shape, position)}
+                  </button>
+                {/if}
+              </li>
+            {:else}
+              <li class="empty">No objects</li>
+            {/each}
+          </ul>
+        {/if}
       </li>
     {/each}
   </ul>
@@ -63,29 +133,97 @@
   ul {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--space-2xs);
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
   .layer {
+    overflow: hidden;
+    border: var(--rule-hair) solid var(--layer-color);
+    border-radius: var(--radius-card);
+    background: color-mix(in srgb, var(--layer-color) 25%, var(--color-paper));
+  }
+
+  .row {
+    display: flex;
+    align-items: stretch;
+  }
+
+  .row > * {
     display: flex;
     align-items: center;
-    gap: var(--space-2xs);
-    border-radius: var(--radius-card);
+    padding: 2px var(--space-2xs);
+    border: none;
+    border-radius: 0;
+    background: none;
+  }
+
+  .row button:hover {
+    background: color-mix(in srgb, var(--layer-color) 15%, transparent);
+  }
+
+  .objects {
+    max-height: 10rem;
+    overflow-y: auto;
+    margin: 0;
+    padding: 0 0 var(--space-2xs);
+    gap: 1px;
+  }
+
+  .name :global(svg) {
+    flex: none;
+    transition: transform 120ms;
+  }
+
+  .name[aria-expanded="true"] :global(svg) {
+    transform: rotate(90deg);
+  }
+
+  .objects .object {
+    display: flex;
+    justify-content: flex-start;
+    width: 100%;
+    min-height: 0;
+    padding: 2px var(--space-2xs) 2px var(--space-xs);
+    border: none;
+    border-radius: 0;
+    background: none;
+    text-align: left;
+    font-size: var(--text-xs);
+  }
+
+  .objects .picked {
+    background: color-mix(in srgb, var(--layer-color) 30%, var(--color-paper));
+  }
+
+  .objects .empty {
+    font-size: var(--text-xs);
+    color: var(--color-muted);
+  }
+
+  .rename {
+    width: 100%;
+    font-size: var(--text-xs);
   }
 
   .layer.active {
-    background: color-mix(in srgb, var(--layer-color) 20%, var(--color-paper));
+    background: color-mix(in srgb, var(--layer-color) 50%, var(--color-paper));
   }
 
   .layer.hidden .name {
     opacity: 0.5;
   }
 
+  .row > .name {
+    padding-left: 2px;
+  }
+
   .name {
     flex: 1;
+    justify-content: flex-start;
+    gap: var(--space-2xs);
     min-width: 0;
     text-align: left;
     overflow: hidden;

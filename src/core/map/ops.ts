@@ -1,4 +1,5 @@
-import { shapeBounds } from "../geometry/bezier";
+import { type Bounds, shapeBounds } from "../geometry/bezier";
+
 import type { Interior } from "./interior";
 import { bandsFor } from "./topography";
 import {
@@ -98,13 +99,20 @@ function transformAnchors(anchors: Shape["anchors"], pivot: Point, turn: Turn) {
   });
 }
 
-export function selectionCenter(doc: MapDocument, ids: string[]): Point | null {
+export function selectionBounds(doc: MapDocument, ids: string[]): Bounds | null {
   const bounds = ids.flatMap((id) => findShape(doc, id)?.shape ?? []).map(shapeBounds);
   if (bounds.length === 0) return null;
   return {
-    x: (Math.min(...bounds.map((b) => b.minX)) + Math.max(...bounds.map((b) => b.maxX))) / 2,
-    y: (Math.min(...bounds.map((b) => b.minY)) + Math.max(...bounds.map((b) => b.maxY))) / 2,
+    minX: Math.min(...bounds.map((b) => b.minX)),
+    minY: Math.min(...bounds.map((b) => b.minY)),
+    maxX: Math.max(...bounds.map((b) => b.maxX)),
+    maxY: Math.max(...bounds.map((b) => b.maxY)),
   };
+}
+
+export function selectionCenter(doc: MapDocument, ids: string[]): Point | null {
+  const bounds = selectionBounds(doc, ids);
+  return bounds && { x: (bounds.minX + bounds.maxX) / 2, y: (bounds.minY + bounds.maxY) / 2 };
 }
 
 export function transformShapes(
@@ -138,10 +146,61 @@ export function transformShapes(
   );
 }
 
+export function stretchShapes(
+  doc: MapDocument,
+  ids: string[],
+  axis: "x" | "y",
+  fixed: number,
+  factor: number,
+): MapDocument {
+  if (!(factor > 0)) return doc;
+  const stretch = (anchors: Shape["anchors"]) =>
+    anchors.map((anchor) => ({
+      ...anchor,
+      [axis]: fixed + (anchor[axis] - fixed) * factor,
+      [`in${axis.toUpperCase()}`]: anchor[axis === "x" ? "inX" : "inY"] * factor,
+      [`out${axis.toUpperCase()}`]: anchor[axis === "x" ? "outX" : "outY"] * factor,
+    }));
+  return ids.reduce(
+    (next, id) =>
+      updateShape(next, id, (shape) => ({
+        ...shape,
+        anchors: stretch(shape.anchors),
+        ...(shape.holes && { holes: shape.holes.map(stretch) }),
+      })),
+    doc,
+  );
+}
+
+const touches = (a: Shape, b: Shape): boolean => {
+  const [p, q] = [shapeBounds(a), shapeBounds(b)];
+  return p.minX <= q.maxX && q.minX <= p.maxX && p.minY <= q.maxY && q.minY <= p.maxY;
+};
+
+export function doorFrame(doc: MapDocument, shapeId: string): string[] | null {
+  if (findShape(doc, shapeId)?.shape.name !== "Door") return null;
+  const doors = doc.layers.flatMap((layer) =>
+    layer.shapes.filter((shape) => shape.name === "Door"),
+  );
+  const frame = new Set([shapeId]);
+  for (let grown = true; grown;) {
+    const size = frame.size;
+    const members = doors.filter((door) => frame.has(door.id));
+    doors
+      .filter((door) => members.some((member) => touches(member, door)))
+      .forEach((door) => frame.add(door.id));
+    grown = frame.size > size;
+  }
+  return [...frame];
+}
+
 const scalePoint = (point: Point, pivot: Point, scale: number): Point => ({
   x: pivot.x + (point.x - pivot.x) * scale,
   y: pivot.y + (point.y - pivot.y) * scale,
 });
+
+export const ungroupShapes = (doc: MapDocument, ids: string[]): MapDocument =>
+  ids.reduce((next, id) => updateShape(next, id, ({ group: _group, ...shape }) => shape), doc);
 
 export function expandToGroups(doc: MapDocument, ids: string[]): string[] {
   const groups = new Set(ids.flatMap((id) => findShape(doc, id)?.shape.group ?? []));

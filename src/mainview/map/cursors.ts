@@ -11,7 +11,15 @@ type Icon = {
   hotspot: [number, number];
 };
 
-const ICONS: Record<Exclude<Tool, "marker" | "furniture">, Icon> = {
+type CursorTool = Tool | "stretch";
+
+const ICONS: Record<Exclude<CursorTool, "marker" | "furniture">, Icon> = {
+  stretch: {
+    lines: '<path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4M12 5v14"/>',
+    fillable: "",
+    filledExtra: '<path d="M7 8l-4 4 4 4zM17 8l4 4-4 4z"/>',
+    hotspot: [12, 12],
+  },
   select: {
     lines: "",
     fillable:
@@ -95,7 +103,7 @@ const markerIcon = (type: MarkerType): Icon => ({
 });
 
 export function cursorStyle(
-  tool: Tool,
+  tool: CursorTool,
   color: string,
   filled = false,
   markerType: MarkerType = DEFAULT_MARKER_TYPE,

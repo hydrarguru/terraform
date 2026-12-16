@@ -7,6 +7,8 @@
     commit: (next: HostDocument) => void;
     setActiveLayer: (id: string) => void;
     select: (ids: string[]) => void;
+    selectedIds: string[];
+    pick: (id: string) => void;
     center: () => { x: number; y: number };
   };
 </script>
@@ -45,7 +47,11 @@
     renameLayer,
     renameShapes,
     reorderLayer,
+    selectionBounds,
+    ungroupShapes,
     selectionCenter,
+    stretchShapes,
+    doorFrame,
     setLayerFlag,
     DETAILS_LAYER,
     transformShapes,
@@ -77,6 +83,8 @@
   import OpenInteriorDialog from "../dialogs/OpenInteriorDialog.svelte";
   import MergeLayerDialog, { NEW_LAYER } from "../dialogs/MergeLayerDialog.svelte";
   import { type GenerateParams, generateInWorker } from "./generateWorker";
+  import { copyClip, pasteClip } from "../../core/map/clipboard";
+  import { getClip, setClip } from "../state/clipboard";
   import { ignoresGlobalShortcuts } from "../ui/keyboard";
   import LayersPanel from "./LayersPanel.svelte";
   import TransformBar from "./TransformBar.svelte";
@@ -98,6 +106,7 @@
     | { kind: "marquee"; start: Point; end: Point; additive: boolean; base: string[] }
     | { kind: "rotate"; base: MapDocument; ids: string[]; pivot: Point; from: number }
     | { kind: "scale"; base: MapDocument; ids: string[]; pivot: Point; from: number }
+    | { kind: "stretch"; base: MapDocument; ids: string[]; axis: "x" | "y"; fixed: number; from: number }
     | { kind: "marker"; base: MapDocument; id: string; grab: Point }
     | { kind: "shape"; base: MapDocument; start: Point; shape: Shape }
     | { kind: "pen" };
@@ -167,6 +176,7 @@
   let selectedIds = $state.raw<string[]>([]);
   let selectedAnchors = $state.raw<AnchorSelection>({});
   let selectedMarkerId = $state<string | null>(null);
+  let shiftHeld = $state(false);
   let markerType = $state<MarkerType>(DEFAULT_MARKER_TYPE);
   let furnitureType = $state<FurnitureType>(FURNITURE_TYPES[0]);
   let editingMarkerId = $state<string | null>(null);
@@ -362,6 +372,13 @@
     commit,
     setActiveLayer: (id) => (activeLayerId = id),
     select: (ids) => (selectedIds = ids),
+    selectedIds,
+    pick: (id) => {
+      activeLayerId = findShape(doc, id)?.layer.id ?? activeLayerId;
+      selectedIds = expandToGroups(doc, [id]);
+      selectedAnchors = {};
+      invalidate(false);
+    },
     center: () => screenToWorld(camera, viewport.width / 2, viewport.height / 2),
   });
 
@@ -471,7 +488,7 @@
 
   const overlayCursor = $derived.by(() => {
     if (cursorMode !== "custom") return panning ? "grabbing" : undefined;
-    return cursorStyle(panning ? "hand" : tool, activeColor, cursorFill === "filled", markerType, furnitureType);
+    return cursorStyle(panning ? "hand" : tool === "scale" && (shiftHeld || drag?.kind === "stretch") ? "stretch" : tool, activeColor, cursorFill === "filled", markerType, furnitureType);
   });
 
   const singleObjectSelected = $derived(
@@ -479,6 +496,12 @@
       (selectedShapes.length === 1 ||
         selectedShapes.every((shape) => shape.group && shape.group === selectedShapes[0]!.group)),
   );
+
+  const hasGroup = $derived(selectedShapes.some((shape) => shape.group));
+
+  function ungroupSelection() {
+    commit(ungroupShapes(doc, selectedIds));
+  }
 
   function renameSelection() {
     layersOpen = true;
@@ -497,24 +520,24 @@
 
   const DELETE_HINT = IS_MAC ? shortcut(["Mod", "⌫"]) : "Del";
 
-  const generateHere: MenuItem = { label: "Generate terrain…", run: () => (generating = menuWorld) };
-
   function menuGroups(onShape: boolean): MenuGroup[] {
+    const generateHere: MenuItem = { label: "Generate terrain…", disabled: interior, run: () => (generating = menuWorld) };
     const edit: MenuGroup = [
       { label: "Undo", hint: shortcut(["Mod", "Z"]), disabled: !history.canUndo && !pen, run: undo },
       { label: "Redo", hint: shortcut(["Mod", "Shift", "Z"]), disabled: !history.canRedo || !!pen, run: redo },
     ];
-    if (!onShape) return [edit, [generateHere, { label: "Generate sea", run: () => addSea() }]];
+    if (!onShape) return [edit, [generateHere, { label: "Generate sea", disabled: interior, run: () => addSea() }]];
     return [
       edit,
       [
         generateHere,
-        { label: "Generate sea around selection", run: () => addSea(selectedShapes) },
-        { label: "Regenerate terrain", disabled: !canRegenerate, run: regenerateSelection },
-        { label: "Add topography…", disabled: !canAddTopography, run: () => (choosingLevels = true) },
+        { label: "Generate sea around selection", disabled: interior, run: () => addSea(selectedShapes) },
+        { label: "Regenerate terrain", disabled: interior || !canRegenerate, run: regenerateSelection },
+        { label: "Add topography…", disabled: interior || !canAddTopography, run: () => (choosingLevels = true) },
         { label: "Merge", hint: shortcut(["Mod", "J"]), disabled: !canMerge, run: mergeSelection },
         { label: allLocked ? "Unlock" : "Lock", hint: shortcut(["Mod", "L"]), run: toggleLock },
         { label: "Rename", disabled: !singleObjectSelected, run: renameSelection },
+        { label: "Ungroup", disabled: !hasGroup || hasLocked, run: ungroupSelection },
       ],
       ...(moveTargets.length > 0
         ? [
@@ -817,9 +840,27 @@
     drag = { kind: "shape", base: doc, start: point, shape };
   }
 
-  function pressTransform(point: Point, kind: "rotate" | "scale") {
+  function pressStretch(point: Point): boolean {
+    const box = selectionBounds(doc, selectedIds);
+    if (!box) return false;
+    const halfWidth = (box.maxX - box.minX) / 2;
+    const halfHeight = (box.maxY - box.minY) / 2;
+    const offsetX = halfWidth > 0 ? (point.x - (box.minX + halfWidth)) / halfWidth : 0;
+    const offsetY = halfHeight > 0 ? (point.y - (box.minY + halfHeight)) / halfHeight : 0;
+    const axis = Math.abs(offsetX) >= Math.abs(offsetY) ? "x" : "y";
+    const towardMax = (axis === "x" ? offsetX : offsetY) >= 0;
+    const fixed = axis === "x" ? (towardMax ? box.minX : box.maxX) : towardMax ? box.minY : box.maxY;
+    const from = point[axis] - fixed;
+    if (from === 0) return false;
+    drag = { kind: "stretch", base: doc, ids: selectedIds, axis, fixed, from };
+    invalidate(false);
+    return true;
+  }
+
+  function pressTransform(point: Point, kind: "rotate" | "scale", stretch: boolean) {
     const id = pickAt(point);
-    if (id && !selectedIds.includes(id)) selectedIds = expandToGroups(doc, [id]);
+    if (id && !selectedIds.includes(id)) selectedIds = (kind === "scale" && doorFrame(doc, id)) || expandToGroups(doc, [id]);
+    if (kind === "scale" && stretch && pressStretch(point)) return;
     const pivot = selectionCenter(doc, selectedIds);
     if (!pivot) return;
     const dx = point.x - pivot.x;
@@ -887,7 +928,7 @@
     else if (tool === "furniture") pressFurnitureTool(point);
     else if (tool === "select") pressSelect(point, event.shiftKey);
     else if (tool === "direct") pressDirect(point, event.shiftKey);
-    else if (tool === "rotate" || tool === "scale") pressTransform(point, tool);
+    else if (tool === "rotate" || tool === "scale") pressTransform(point, tool, event.shiftKey);
     else if (tool === "shape") pressShape(point);
     else pressPen(point);
   }
@@ -907,6 +948,7 @@
   }
 
   function onPointerMove(event: PointerEvent) {
+    shiftHeld = event.shiftKey;
     const point = worldPoint(event);
     cursor = point;
     if (!drag) {
@@ -925,6 +967,9 @@
       apply(shiftMarkers(moved, markerIds, dx, dy));
     } else if (drag.kind === "marker") {
       apply(moveMarker(drag.base, drag.id, point.x + drag.grab.x, point.y + drag.grab.y));
+    } else if (drag.kind === "stretch") {
+      const { base, ids, axis, fixed, from } = drag;
+      apply(stretchShapes(base, ids, axis, fixed, Math.max(MIN_SCALE, (point[axis] - fixed) / from)));
     } else if (drag.kind === "rotate" || drag.kind === "scale") {
       dragTransform(drag, point, event.shiftKey || snapRotation);
     } else if (drag.kind === "shape") {
@@ -960,7 +1005,7 @@
   }
 
   function onPointerUp() {
-    const transforming = drag?.kind === "move" || drag?.kind === "marker" || drag?.kind === "anchor" || drag?.kind === "rotate" || drag?.kind === "scale" || drag?.kind === "shape";
+    const transforming = drag?.kind === "move" || drag?.kind === "marker" || drag?.kind === "anchor" || drag?.kind === "rotate" || drag?.kind === "scale" || drag?.kind === "stretch" || drag?.kind === "shape";
     if (drag && transforming && doc !== (drag as { base: MapDocument }).base) {
       history.commit(doc);
       if (drag.kind === "shape") setTool("select");
@@ -1004,7 +1049,31 @@
     commit(selectedIds.reduce((next, id) => removeShape(next, id), doc));
   }
 
+  function copySelection(): boolean {
+    const markerIds = selectedMarkerId ? [selectedMarkerId] : markersInShapes(doc, selectedIds);
+    const clip = copyClip(doc, selectedIds, markerIds);
+    if (clip) setClip(clip);
+    return clip !== null;
+  }
+
+  function cutSelection() {
+    if (!copySelection()) return;
+    const withoutShapes = selectedIds.reduce((next, id) => removeShape(next, id), doc);
+    commit(selectedMarkerId ? removeMarker(withoutShapes, selectedMarkerId) : withoutShapes);
+  }
+
+  function pasteSelection() {
+    const clip = getClip();
+    const layer = activeLayer();
+    if (!clip || !layer || layer.locked || !layer.visible) return;
+    const pasted = pasteClip(doc, layer.id, clip, screenToWorld(camera, viewport.width / 2, viewport.height / 2));
+    commit(pasted.doc);
+    selectedIds = pasted.shapeIds;
+    selectedMarkerId = pasted.shapeIds.length === 0 ? (pasted.markerIds[0] ?? null) : null;
+  }
+
   function onKeyDown(event: KeyboardEvent) {
+    shiftHeld = event.shiftKey;
     if (ignoresGlobalShortcuts(event.target as Element | null, event.key)) return;
     const modifier = event.metaKey || event.ctrlKey;
     const key = event.key.toLowerCase();
@@ -1019,6 +1088,11 @@
     } else if (modifier && key === "y") {
       event.preventDefault();
       redo();
+    } else if (modifier && (key === "c" || key === "x" || key === "v")) {
+      event.preventDefault();
+      if (key === "c") copySelection();
+      else if (key === "x") cutSelection();
+      else pasteSelection();
     } else if (modifier && key === "l") {
       event.preventDefault();
       toggleLock();
@@ -1057,6 +1131,7 @@
   }
 
   function onKeyUp(event: KeyboardEvent) {
+    shiftHeld = event.shiftKey;
     if (event.key !== " " || ignoresGlobalShortcuts(event.target as Element | null, event.key)) return;
     spaceHeld = false;
     if (!spacePanned) recenter();

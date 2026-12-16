@@ -515,7 +515,7 @@ export function generateInterior(
       ...layout.doors.flatMap(door),
       ...layout.windows.flatMap(window),
       ...layout.fixtures.flatMap(fixture),
-      ...layout.furniture.flatMap(({ type, x, y }) => furnitureShapes(type, at(x, y), group)),
+      ...layout.furniture.flatMap(({ type, x, y }) => furnitureShapes(type, at(x, y))),
     ],
   };
 }

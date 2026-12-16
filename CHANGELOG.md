@@ -6,6 +6,20 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 
 ## [Unreleased]
 
+### Added
+
+- Map: Ungroup in the context menu splits grouped shapes apart.
+- Map: the interior layers pane lists the active layer's objects to select and rename.
+- Map: Shift in the scale tool shows its own stretch cursor.
+- Map: cut, copy and paste (Ctrl/Cmd + X, C, V) for shapes and markers. The clipboard works across maps, so interior pieces can move between interior maps and the world map. Paste lands at the view centre on the active layer.
+- Map: holding Shift while dragging with the scale tool stretches the side nearest the pointer, keeping the opposite side fixed.
+- Map: clicking a door with the scale tool selects just that door frame, so Shift-dragging a side changes its width.
+
+### Changed
+
+- Map: Generate interior gives each piece of furniture its own group, so furniture can be moved apart from the plan.
+- Map: terrain generation items in the context menu are greyed out in the interior view.
+
 ## [1.17.0] - 2026-12-16
 
 ### Added
