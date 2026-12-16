@@ -6,6 +6,8 @@ import { type Shape, type TerrainSpec, newId } from "./vector";
 
 export const CELL_SIZE = 4;
 export const DEFAULT_TOPOGRAPHY_LEVELS = 4;
+export const MIN_TOPOGRAPHY_LEVELS = 2;
+export const MAX_TOPOGRAPHY_LEVELS = 8;
 export const rollSeed = () => Math.floor(Math.random() * 1_000_000);
 export const LAND_FILL = "#6a9a55";
 export const WATER_FILL = "#2c62a8";
@@ -93,7 +95,7 @@ export function generateIsland(
     ...(isLake && { role: "lake" as const }),
   });
   if (topography === undefined || isLake) return coast;
-  const levels = Math.max(2, Math.round(topography));
+  const levels = Math.max(MIN_TOPOGRAPHY_LEVELS, Math.round(topography));
   const peak = heights.reduce((max, height) => Math.max(max, height), 0);
   const bands = Array.from({ length: levels }, (_, i) =>
     peak > SEA_LEVEL
