@@ -10,6 +10,12 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 
 ### Added
 
+- Entries: tags are edited as chips with autocomplete from the tags already in use.
+- Map: placing a marker opens the edit marker dialog.
+- Map: a shape tool (U, again to cycle) draws circles, triangles and squares by dragging a box.
+- Map: direct select can multi-select, insert and delete points, and marquee-select points. Point selection is kept per shape, and the pen start point is marked.
+- Map: adjustable grid helper lines, with a button to show or hide them.
+- Map: generated islands can have topography bands. Any landmass can get topography from the context menu, with a choice of level count.
 - Map: interior maps open in their own view with a fixed Floors, Walls and Doors & fixtures layers pane. The world map toolbar has an Interior maps button to open any entry's interior map.
 - Map: the Generate interior dialog is laid out like Generate terrain, with a live preview and sliders for room size, number of rooms, outside doors, extra doors and windows. Windows are new.
 - Map: Generate interior furnishes each room with tables and chairs, beds, chests, shelves and barrels, drawn as shapes on the Doors & fixtures layer. Furniture avoids doors and fixtures, and city blocks stay empty.
@@ -20,6 +26,9 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 
 ### Fixed
 
+- Moving the sea now moves markers over open water with it and leaves land markers in place.
+- Merging objects drops their topography bands.
+- Topography bands are rounded with exact distance.
 - Renaming an entry now relinks the markers that point to it in the world map and in every interior map, so they keep opening the entry and its interior map.
 
 ## [1.16.0] - 2026-12-15
