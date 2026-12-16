@@ -66,3 +66,62 @@ describe("terrain grouping", () => {
     expect(shapes[0]!.terrain).toMatchObject({ preset: "bay", seed: 9, origin });
   });
 });
+
+describe("topography", () => {
+  const base = { preset: "island" as const, seed: 1, origin };
+  const contours = (shapes: ReturnType<typeof generateIsland>) =>
+    shapes.filter((shape) => shape.role === "contour");
+
+  test("is off by default", () => {
+    const off = generateIsland({ ...base, topography: undefined });
+    expect(strip(off)).toEqual(strip(generateIsland(base)));
+    expect(contours(off)).toHaveLength(0);
+  });
+
+  test("adds bands after the land, in the same group, with distinct fills", () => {
+    const shapes = generateIsland({ ...base, topography: 4 });
+    const bands = contours(shapes);
+    expect(bands.length).toBeGreaterThanOrEqual(2);
+    const firstBand = shapes.indexOf(bands[0]!);
+    expect(shapes.slice(firstBand).every((shape) => shape.role === "contour")).toBe(true);
+    expect(new Set(shapes.map((shape) => shape.group)).size).toBe(1);
+    expect(new Set(bands.map((shape) => shape.fill)).size).toBeGreaterThanOrEqual(2);
+    expect(bands.some((shape) => shape.fill === LAND)).toBe(false);
+  });
+
+  test("bands sit inside the coast", () => {
+    const shapes = generateIsland({ ...base, topography: 4 });
+    const coast = shapeBounds(shapes[0]!);
+    for (const band of contours(shapes)) {
+      const bounds = shapeBounds(band);
+      expect(bounds.minX).toBeGreaterThanOrEqual(coast.minX - 1);
+      expect(bounds.maxX).toBeLessThanOrEqual(coast.maxX + 1);
+      expect(bounds.minY).toBeGreaterThanOrEqual(coast.minY - 1);
+      expect(bounds.maxY).toBeLessThanOrEqual(coast.maxY + 1);
+    }
+  });
+
+  test("is deterministic and recorded in the terrain spec", () => {
+    const a = generateIsland({ ...base, topography: 3 });
+    const b = generateIsland({ ...base, topography: 3 });
+    expect(strip(a)).toEqual(strip(b));
+    expect(a[0]!.terrain!.topography).toBe(3);
+  });
+
+  test("the lake preset gets no bands", () => {
+    const shapes = generateIsland({ preset: "lake", seed: 3, origin, topography: 4 });
+    expect(contours(shapes)).toHaveLength(0);
+  });
+
+  test("a nearly flooded map still returns finite shapes", () => {
+    const shapes = generateIsland({
+      ...base,
+      landAmount: -0.15,
+      featureSize: 0.5,
+      topography: 8,
+    });
+    for (const shape of shapes)
+      for (const anchor of shape.anchors)
+        expect(Object.values(anchor).every(Number.isFinite)).toBe(true);
+  });
+});

@@ -252,3 +252,46 @@ describe("markers", () => {
     expect(parseSvg(text).layers[0]!.markers).toEqual([{ id: "m", x: 1, y: 2 }]);
   });
 });
+
+describe("topography metadata", () => {
+  const terrain = {
+    preset: "island" as const,
+    seed: 1,
+    size: 64,
+    origin: { x: 0, y: 0 },
+    topography: 4,
+  };
+  const doc: MapDocument = {
+    layers: [
+      {
+        id: "l",
+        name: "L",
+        visible: true,
+        locked: false,
+        shapes: [
+          shape("a", [corner(0, 0), corner(5, 0), corner(5, 5)], true, {
+            group: "g",
+            role: "contour",
+            terrain,
+          }),
+        ],
+      },
+    ],
+  };
+
+  test("the contour role and level count survive a round trip", () => {
+    const parsed = parseSvg(serializeSvg(doc)).layers[0]!.shapes[0]!;
+    expect(parsed.role).toBe("contour");
+    expect(parsed.terrain).toEqual(terrain);
+  });
+
+  test("an invalid level count is dropped but the rest of the terrain stays", () => {
+    const broken = serializeSvg(doc).replace(
+      "&quot;topography&quot;:4",
+      "&quot;topography&quot;:&quot;x&quot;",
+    );
+    const parsed = parseSvg(broken).layers[0]!.shapes[0]!;
+    expect(parsed.terrain).toMatchObject({ preset: "island", seed: 1 });
+    expect(parsed.terrain!.topography).toBeUndefined();
+  });
+});

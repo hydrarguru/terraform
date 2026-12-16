@@ -6,6 +6,7 @@ export type GenerateParams = {
   seed: number;
   size: number;
   origin: { x: number; y: number };
+  topography?: number;
 } & Partial<TerrainStyle>;
 export type WorkerRequest = GenerateParams & { id: number };
 type WorkerResponse = { id: number; shapes?: Shape[]; error?: string };

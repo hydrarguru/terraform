@@ -147,7 +147,11 @@ function parseTerrain(text: string | undefined): TerrainSpec | undefined {
       Number.isFinite(value.size) &&
       Number.isFinite(value.origin?.x) &&
       Number.isFinite(value.origin?.y);
-    return valid ? value : undefined;
+    if (!valid) return undefined;
+    if (value.topography !== undefined && !Number.isFinite(value.topography)) {
+      delete value.topography;
+    }
+    return value;
   } catch {
     return undefined;
   }
@@ -159,7 +163,7 @@ function parseShape(attributes: Record<string, string>): Shape | null {
   const width = Number(attributes["stroke-width"]);
   const terrain = parseTerrain(attributes["data-terrain"]);
   const group = attributes["data-group"] || undefined;
-  const role = ["sea", "lake"].includes(attributes["data-role"] ?? "")
+  const role = ["sea", "lake", "contour"].includes(attributes["data-role"] ?? "")
     ? (attributes["data-role"] as Shape["role"])
     : undefined;
   const paint = (value: string | undefined) =>

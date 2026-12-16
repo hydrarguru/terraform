@@ -15,7 +15,7 @@ export type TerrainSpec = {
   seed: number;
   size: number;
   origin: { x: number; y: number };
-} & Partial<TerrainStyle>;
+} & Partial<TerrainStyle> & { topography?: number };
 
 export type Shape = {
   id: string;
@@ -27,7 +27,7 @@ export type Shape = {
   strokeWidth: number;
   group?: string;
   name?: string;
-  role?: "sea" | "lake";
+  role?: "sea" | "lake" | "contour";
   locked?: boolean;
   terrain?: TerrainSpec;
 };
