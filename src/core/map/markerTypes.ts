@@ -28,3 +28,17 @@ export function nextMarkerType(type: MarkerType, step: 1 | -1): MarkerType {
   const count = MARKER_TYPES.length;
   return MARKER_TYPES[(MARKER_TYPES.indexOf(type) + step + count) % count]!;
 }
+
+export const INTERIOR_TYPES: readonly string[] = [
+  "place",
+  "city",
+  "castle",
+  "port",
+  "ruins",
+  "village",
+  "temple",
+  "tavern",
+  "dungeon",
+];
+
+export const canHaveInterior = (type: string): boolean => INTERIOR_TYPES.includes(type);

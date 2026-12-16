@@ -25,6 +25,7 @@
   import type { Entry } from "../../core/entries/entry";
   import { makeResolver } from "../../core/entries/index";
   import { api } from "../state/api";
+  import { canHaveInterior } from "../../core/map/markerTypes";
   import { previewSvg } from "../../core/map/preview";
   import { caretPoint } from "./caret";
   import SidebarToggle from "../shell/SidebarToggle.svelte";
@@ -505,6 +506,7 @@
             ><Columns2 size={16} aria-hidden="true" /><span>Split</span></button
           >
         </div>
+        {#if canHaveInterior(entry.type)}
         <button
           class="preview-interior"
           aria-pressed={interiorOpen}
@@ -513,6 +515,7 @@
           title={interiorSvg ? "Show this entry's interior map" : "No interior map drawn for this entry"}
           ><MapIcon size={16} aria-hidden="true" /><span>Preview interior</span></button
         >
+        {/if}
         <span class="save-state" class:failed={saveError} role="status">
           {saveError ? "Not saved" : saving ? "Saving…" : savedAt ? `Saved ${savedAt}` : "Saved"}
         </span>
