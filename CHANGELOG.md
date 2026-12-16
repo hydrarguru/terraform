@@ -10,6 +10,7 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 
 - Map: interior maps open in their own view with a fixed Floors, Walls and Doors & fixtures layers pane. The world map toolbar has an Interior maps button to open any entry's interior map.
 - Map: the Generate interior dialog is laid out like Generate terrain, with a live preview and sliders for room size, number of rooms, outside doors, extra doors and windows. Windows are new.
+- Map: the marker dialog can create a new entry named after the label and link it to the marker. Removing a marker with a linked entry asks whether to delete the entry too, and the Delete key now asks first.
 
 ### Fixed
 
