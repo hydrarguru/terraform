@@ -1,7 +1,7 @@
 <script lang="ts">
   import { cubicOut } from "svelte/easing";
   import { fade, fly } from "svelte/transition";
-  import { CELL_SIZE, LAND_FILL, WATER_FILL, rollSeed } from "../../core/map/generate";
+  import { CELL_SIZE, DEFAULT_TOPOGRAPHY_LEVELS, LAND_FILL, WATER_FILL, rollSeed } from "../../core/map/generate";
   import { Dices, Info, Waves } from "@lucide/svelte";
   import {
     DEFAULT_STYLE,
@@ -82,7 +82,7 @@
   const sizeValid = $derived(Number.isInteger(size) && size >= MIN_CELLS && size <= MAX_CELLS);
   let style = $state<TerrainStyle>({ ...DEFAULT_STYLE });
   let topography = $state(false);
-  let levels = $state(4);
+  let levels = $state(DEFAULT_TOPOGRAPHY_LEVELS);
   const topographyParam = $derived(topography ? levels : undefined);
   let busy = $state(false);
   let error = $state<string | null>(null);
