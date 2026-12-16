@@ -13,6 +13,7 @@
     Link,
     List,
     ListOrdered,
+    Map as MapIcon,
     PenLine,
     Quote,
     Redo2,
@@ -24,6 +25,7 @@
   import type { Entry } from "../../core/entries/entry";
   import { makeResolver } from "../../core/entries/index";
   import { api } from "../state/api";
+  import { previewSvg } from "../../core/map/preview";
   import { caretPoint } from "./caret";
   import SidebarToggle from "../shell/SidebarToggle.svelte";
   import TagInput from "./TagInput.svelte";
@@ -97,6 +99,8 @@
   let dropdown = $state({ left: 0, top: 0 });
   let preview = $state<HTMLElement>();
   let mode = $state<"write" | "preview" | "split">("preview");
+  let interiorSvg = $state<string | null>(null);
+  let interiorOpen = $state(false);
   let caret = 0;
   let suggestions = $state<string[]>([]);
   let suggestionIndex = $state(0);
@@ -250,6 +254,10 @@
   onMount(async () => {
     entry = await api.read({ name });
     mode = entry.body.trim() === "" ? "write" : readEntryMode(localStorage);
+  });
+
+  onMount(() => {
+    void api.readMapSvg({ name }).then((text) => (interiorSvg = previewSvg(text)));
   });
 
   onMount(() => {
@@ -497,6 +505,14 @@
             ><Columns2 size={16} aria-hidden="true" /><span>Split</span></button
           >
         </div>
+        <button
+          class="preview-interior"
+          aria-pressed={interiorOpen}
+          disabled={!interiorSvg}
+          onclick={() => (interiorOpen = !interiorOpen)}
+          title={interiorSvg ? "Show this entry's interior map" : "No interior map drawn for this entry"}
+          ><MapIcon size={16} aria-hidden="true" /><span>Preview interior</span></button
+        >
         <span class="save-state" class:failed={saveError} role="status">
           {saveError ? "Not saved" : saving ? "Saving…" : savedAt ? `Saved ${savedAt}` : "Saved"}
         </span>
@@ -615,5 +631,10 @@
         <span>{stats.characters} {stats.characters === 1 ? "character" : "characters"}</span>
       </div>
     </div>
+    {#if interiorOpen && interiorSvg}
+      <aside class="interior-preview" aria-label="Interior map preview" transition:slide={{ axis: "x", duration: 180 }}>
+        <img alt="Interior map of {entry.name}" src="data:image/svg+xml;utf8,{encodeURIComponent(interiorSvg)}" />
+      </aside>
+    {/if}
   </article>
 {/if}
