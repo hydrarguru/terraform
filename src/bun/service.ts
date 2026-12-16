@@ -1,5 +1,5 @@
-import { type Entry, isValidEntryName, parseEntry } from "../core/entry";
-import { buildIndex, planRename } from "../core/index";
+import { type Entry, isValidEntryName, parseEntry } from "../core/entries/entry";
+import { buildIndex, planRename } from "../core/entries/index";
 import type { Api } from "../shared/api";
 import type { World } from "./files";
 

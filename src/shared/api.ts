@@ -1,5 +1,5 @@
-import type { Entry, EntryType } from "../core/entry";
-import type { SearchFilter } from "../core/index";
+import type { Entry, EntryType } from "../core/entries/entry";
+import type { SearchFilter } from "../core/entries/index";
 
 export type EntrySummary = { name: string; type: EntryType; tags: string[] };
 

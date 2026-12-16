@@ -1,27 +1,27 @@
 <script lang="ts">
-  import { arrowNav } from "./keyboard";
+  import { arrowNav } from "./ui/keyboard";
   import { FolderOpen, Map as MapIcon, Plus, Settings, X } from "@lucide/svelte";
   import { onMount } from "svelte";
-  import type { EntryType } from "../core/entry";
+  import type { EntryType } from "../core/entries/entry";
   import type { EntrySummary } from "../shared/api";
-  import { readAccentHue, saveAccentHue } from "./accent";
-  import { api, onBeforeClose, onUpdateReady } from "./api";
-  import { describeError, runAfterFlush } from "./editing";
-  import EntryEditor from "./EntryEditor.svelte";
-  import EntryList from "./EntryList.svelte";
-  import TypeIcon from "./TypeIcon.svelte";
-  import { typeFilterOptions } from "./typeOptions";
-  import Select from "./Select.svelte";
-  import SidebarToggle from "./SidebarToggle.svelte";
-  import WindowControls from "./WindowControls.svelte";
-  import { IS_WINDOWS } from "./shortcuts";
-  import MapCanvas from "./MapCanvas.svelte";
-  import NewEntryDialog from "./NewEntryDialog.svelte";
-  import SettingsDialog from "./SettingsDialog.svelte";
-  import Splash from "./Splash.svelte";
-  import { shortcut } from "./shortcuts";
-  import { isSidebarOpen, setSidebarOpen } from "./sidebar";
-  import { closeTab, cycleTab, openTab, readOpenTabs, renameTab, saveOpenTabs } from "./tabs";
+  import { readAccentHue, saveAccentHue } from "./ui/accent";
+  import { api, onBeforeClose, onUpdateReady } from "./state/api";
+  import { describeError, runAfterFlush } from "./editor/editing";
+  import EntryEditor from "./editor/EntryEditor.svelte";
+  import EntryList from "./shell/EntryList.svelte";
+  import TypeIcon from "./ui/TypeIcon.svelte";
+  import { typeFilterOptions } from "./ui/typeOptions";
+  import Select from "./ui/Select.svelte";
+  import SidebarToggle from "./shell/SidebarToggle.svelte";
+  import WindowControls from "./shell/WindowControls.svelte";
+  import { IS_WINDOWS } from "./state/shortcuts";
+  import MapCanvas from "./map/MapCanvas.svelte";
+  import NewEntryDialog from "./dialogs/NewEntryDialog.svelte";
+  import SettingsDialog from "./dialogs/SettingsDialog.svelte";
+  import Splash from "./shell/Splash.svelte";
+  import { shortcut } from "./state/shortcuts";
+  import { isSidebarOpen, setSidebarOpen } from "./shell/sidebar";
+  import { closeTab, cycleTab, openTab, readOpenTabs, renameTab, saveOpenTabs } from "./shell/tabs";
   import {
     EDITOR_FONT_STACKS,
     readCursorFill,
@@ -39,8 +39,8 @@
     saveUiFont,
     saveWritingFont,
     saveZoom,
-  } from "./preferences";
-  import { nextZoom, ZOOM_KEYS } from "./zoom";
+  } from "./state/preferences";
+  import { nextZoom, ZOOM_KEYS } from "./state/zoom";
 
   type LoadReport = (progress: number, message: string) => void;
 

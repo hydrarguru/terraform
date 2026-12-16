@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parseEntry } from "../core/entry";
+import { parseEntry } from "../core/entries/entry";
 import { isValidEntryName, openWorld } from "./files";
 
 let root: string;

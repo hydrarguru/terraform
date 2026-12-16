@@ -1,6 +1,6 @@
 import { access, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { join, parse } from "node:path";
-import { type Entry, isValidEntryName, parseEntry, serializeEntry } from "../core/entry";
+import { type Entry, isValidEntryName, parseEntry, serializeEntry } from "../core/entries/entry";
 
 export { isValidEntryName };
 

@@ -1,0 +1,1173 @@
+<script lang="ts">
+  import { onMount } from "svelte";
+  import type { Anchor, MapDocument, Shape } from "../../core/map/vector";
+  import { DEFAULT_MARKER_TYPE, type MarkerType, nextMarkerType } from "../../core/map/markerTypes";
+  import { addMarker, findMarker, markersInShapes, moveMarker, pickMarker, removeMarker, shiftMarkers, updateMarker } from "../../core/map/markers";
+  import type { EntrySummary } from "../../shared/api";
+  import { emptyDocument, layerColor, newId } from "../../core/map/vector";
+  import { createHistory } from "../../core/map/history";
+  import { rollSeed } from "../../core/map/generate";
+  import { unionShapes } from "../../core/map/merge";
+  import { createSea } from "../../core/map/sea";
+  import {
+    type AnchorPart,
+    addLayer,
+    addShape,
+    deleteAnchor,
+    expandToGroups,
+    findShape,
+    moveAnchorPart,
+    moveShape,
+    removeLayer,
+    removeShape,
+    moveShapesToLayer,
+    renameMap,
+    replaceShapes,
+    setLayerColor,
+    renameLayer,
+    renameShapes,
+    reorderLayer,
+    selectionCenter,
+    setLayerFlag,
+    transformShapes,
+    setShapesLocked,
+    updateShape,
+  } from "../../core/map/ops";
+  import { type PenState, penDrag, penFinish, penPress, penUndo } from "../../core/map/pen";
+  import { nearestShapeCenter, pickAnchorPart, pickShape, selectableIds } from "../../core/map/pick";
+  import { parseSvg, serializeSvg } from "../../core/map/svg";
+  import { type Camera, type Viewport, MAX_ZOOM, centerOn, panBy, screenToWorld, viewBounds, zoomAt } from "../../core/geometry/viewCamera";
+  import { Dices, Merge, Trash2 } from "@lucide/svelte";
+  import { cubicInOut } from "svelte/easing";
+  import ContextMenu, { type MenuGroup, type MenuItem } from "../ui/ContextMenu.svelte";
+  import { api } from "../state/api";
+  import { createDebouncedSaver } from "../state/debounce";
+  import { drawOverlay } from "./overlayRenderer";
+  import { createSceneRenderer } from "./sceneRenderer";
+  import { type CursorFill, type CursorMode } from "../state/preferences";
+  import { cursorStyle } from "./cursors";
+  import GenerateDialog from "../dialogs/GenerateDialog.svelte";
+  import MarkerBar from "./MarkerBar.svelte";
+  import DeleteMarkerDialog from "../dialogs/DeleteMarkerDialog.svelte";
+  import MarkerDialog from "../dialogs/MarkerDialog.svelte";
+  import MarkersPanel from "./MarkersPanel.svelte";
+  import MergeLayerDialog, { NEW_LAYER } from "../dialogs/MergeLayerDialog.svelte";
+  import { type GenerateParams, generateInWorker } from "./generateWorker";
+  import { ignoresGlobalShortcuts } from "../ui/keyboard";
+  import LayersPanel from "./LayersPanel.svelte";
+  import TransformBar from "./TransformBar.svelte";
+  import PropertiesBar, { type StylePatch } from "./PropertiesBar.svelte";
+  import { IS_MAC, shortcut } from "../state/shortcuts";
+  import SidebarToggle from "../shell/SidebarToggle.svelte";
+  import Toolbar, { type Tool } from "./Toolbar.svelte";
+
+  type Point = { x: number; y: number };
+  type AnchorRef = { shapeId: string; index: number; part: AnchorPart };
+  type Drag =
+    | { kind: "pan"; x: number; y: number }
+    | { kind: "move"; start: Point; base: MapDocument; ids: string[]; markerIds: string[] }
+    | { kind: "anchor"; base: MapDocument; ref: AnchorRef; grab: Point }
+    | { kind: "marquee"; start: Point; end: Point; additive: boolean; base: string[] }
+    | { kind: "rotate"; base: MapDocument; ids: string[]; pivot: Point; from: number }
+    | { kind: "scale"; base: MapDocument; ids: string[]; pivot: Point; from: number }
+    | { kind: "marker"; base: MapDocument; id: string; grab: Point }
+    | { kind: "pen" };
+
+  let {
+    sidebarOpen,
+    onToggleSidebar,
+    cursorMode,
+    cursorFill,
+    entries,
+    onOpenEntry,
+  }: {
+    sidebarOpen: boolean;
+    onToggleSidebar: () => void;
+    cursorMode: CursorMode;
+    cursorFill: CursorFill;
+    entries: EntrySummary[];
+    onOpenEntry: (name: string) => void;
+  } = $props();
+
+  const DEFAULT_NAME = "Map";
+  const SAVE_DELAY_MS = 1000;
+  const WHEEL_SENSITIVITY = 0.0015;
+  const PICK_PIXELS = 6;
+  const PEN_CLOSE_PIXELS = 8;
+  const MARKER_PIXELS = 14;
+  const TOOL_KEYS: Record<string, Tool> = {
+    v: "select",
+    a: "direct",
+    p: "pen",
+    r: "rotate",
+    s: "scale",
+    h: "hand",
+  };
+  const DEFAULT_TOOL: Tool = "hand";
+  const RECENTER_ZOOM = 1.25;
+  const FLY_MS = 600;
+  const FLY_ZOOM = 1.5;
+  const SNAP_RADIANS = Math.PI / 12;
+  const MIN_SCALE = 0.01;
+
+  let sceneCanvas: HTMLCanvasElement;
+  let overlayCanvas: HTMLCanvasElement;
+  let stage: HTMLDivElement;
+  const initial = emptyDocument();
+  let doc = $state.raw<MapDocument>(initial);
+  let tool = $state<Tool>("select");
+  let selectedIds = $state.raw<string[]>([]);
+  let selectedAnchor = $state.raw<AnchorRef | null>(null);
+  let selectedMarkerId = $state<string | null>(null);
+  let markerType = $state<MarkerType>(DEFAULT_MARKER_TYPE);
+  let editingMarkerId = $state<string | null>(null);
+  let deletingMarkerId = $state<string | null>(null);
+  let pen = $state.raw<PenState>(null);
+  let activeLayerId = $state(initial.layers[0]!.id);
+  let style = $state({ fill: "#6a9a55", stroke: "#2d4a28", strokeWidth: 2 });
+  let generating = $state<Point | null>(null);
+  let mergeChoice = $state(false);
+  let layersOpen = $state(true);
+  let renamingShapeId = $state<string | null>(null);
+  let showLayerColors = $state(false);
+  let dimOthers = $state(false);
+  let showMarkers = $state(true);
+  let showMarkerLabels = $state(true);
+  let showLocked = $state(false);
+  let menu = $state<(Point & { groups: MenuGroup[] }) | null>(null);
+  let actionError = $state<string | null>(null);
+  let loading = $state(true);
+  let saveError = $state<string | null>(null);
+
+  let camera: Camera = { x: 0, y: 0, zoom: 1 };
+  let viewport: Viewport = { width: 1, height: 1 };
+  let cursor: Point | null = null;
+  let menuWorld: Point = { x: 0, y: 0 };
+  let history = createHistory(initial);
+  let drag: Drag | null = null;
+  let spaceHeld = false;
+  let snapRotation = $state(false);
+  let panning = $state(false);
+  let spacePanned = false;
+  let frame = 0;
+  let flight = 0;
+  let flightZooms: { from: number; to: number } | null = null;
+  let sceneDirty = false;
+  let overlayDirty = false;
+
+  const renderer = createSceneRenderer();
+
+  const saver = createDebouncedSaver(async () => {
+    try {
+      await api.writeMapSvg({ svg: serializeSvg(doc) });
+      saveError = null;
+    } catch (error) {
+      saveError = error instanceof Error ? error.message : String(error);
+    }
+  }, SAVE_DELAY_MS);
+
+  function layerOutlines() {
+    if (!showLayerColors) return [];
+    const inView = new Set(renderer.query(viewBounds(camera, viewport)));
+    return doc.layers.flatMap((layer, index) =>
+      layer.visible
+        ? [
+            {
+              color: layerColor(layer, index),
+              active: layer.id === activeLayerId,
+              shapes: layer.shapes.filter((shape) => inView.has(shape.id)),
+            },
+          ]
+        : [],
+    );
+  }
+
+  function lockedInView() {
+    if (!showLocked) return [];
+    const inView = new Set(renderer.query(viewBounds(camera, viewport)));
+    return doc.layers
+      .filter((layer) => layer.visible)
+      .flatMap((layer) => layer.shapes.filter((shape) => shape.locked && inView.has(shape.id)));
+  }
+
+  function visibleMarkers() {
+    if (!showMarkers) return [];
+    return doc.layers.flatMap((layer) =>
+      layer.visible ? (layer.markers ?? []).map((marker) => ({ marker, selected: marker.id === selectedMarkerId })) : [],
+    );
+  }
+
+  function paint() {
+    const ratio = window.devicePixelRatio || 1;
+    if (sceneDirty) {
+      const background = getComputedStyle(stage).getPropertyValue("--color-paper-2").trim() || "#222";
+      const focus = dimOthers ? doc.layers.findIndex((layer) => layer.id === activeLayerId) : -1;
+      renderer.draw(
+        sceneCanvas.getContext("2d")!,
+        camera,
+        viewport,
+        ratio,
+        background,
+        focus >= 0 ? focus : null,
+      );
+    }
+    if (overlayDirty) {
+      drawOverlay(overlayCanvas.getContext("2d")!, {
+        camera,
+        viewport,
+        ratio,
+        layerOutlines: layerOutlines(),
+        lockedShapes: lockedInView(),
+        markers: visibleMarkers(),
+        showMarkerLabels,
+        selected: selectedIds.flatMap((id) => findShape(doc, id)?.shape ?? []),
+        showSelectionOutline: !showLayerColors,
+        emphasizeSelection: tool === "select",
+        pivot: tool === "rotate" || tool === "scale" ? selectionCenter(doc, selectedIds) : null,
+        showAnchors: tool === "direct",
+        selectedAnchor,
+        pen,
+        cursor: tool === "pen" ? cursor : null,
+        marquee: drag?.kind === "marquee" ? drag : null,
+      });
+    }
+    sceneDirty = overlayDirty = false;
+  }
+
+  function invalidate(scene: boolean) {
+    sceneDirty ||= scene;
+    overlayDirty = true;
+    frame ||= requestAnimationFrame(() => {
+      frame = 0;
+      paint();
+    });
+  }
+
+  function apply(next: MapDocument) {
+    doc = next;
+    renderer.setDocument(next);
+    selectedIds = selectedIds.filter((id) => findShape(next, id));
+    if (selectedMarkerId && !findMarker(next, selectedMarkerId)) selectedMarkerId = null;
+    if (selectedAnchor && !findShape(next, selectedAnchor.shapeId)) selectedAnchor = null;
+    if (!next.layers.some((layer) => layer.id === activeLayerId)) activeLayerId = next.layers[0]!.id;
+    invalidate(true);
+    saver.schedule();
+  }
+
+  function commit(next: MapDocument) {
+    history.commit(next);
+    apply(next);
+  }
+
+  const firstSelected = $derived(selectedIds.length > 0 ? (findShape(doc, selectedIds[0]!)?.shape ?? null) : null);
+
+  function restyle(patch: StylePatch) {
+    style = { ...style, ...Object.fromEntries(Object.entries(patch).filter(([, value]) => value !== null)) };
+    commit(selectedIds.reduce((next, id) => updateShape(next, id, (shape) => ({ ...shape, ...patch })), doc));
+  }
+
+  function removeLayerAndActivateNeighbour(layerId: string) {
+    const index = doc.layers.findIndex((layer) => layer.id === layerId);
+    const next = removeLayer(doc, layerId);
+    if (next === doc) return;
+    if (layerId === activeLayerId) activeLayerId = next.layers[Math.min(index, next.layers.length - 1)]!.id;
+    commit(next);
+  }
+
+  function moveLayer(layerId: string, delta: 1 | -1) {
+    const index = doc.layers.findIndex((layer) => layer.id === layerId);
+    commit(reorderLayer(doc, layerId, index + delta));
+  }
+
+  function addSea(around?: Shape[]) {
+    const layer = activeLayer();
+    if (!layer || layer.locked) {
+      actionError = "Select an unlocked layer first.";
+      return;
+    }
+    actionError = null;
+    const sea = createSea(doc, viewBounds(camera, viewport), around);
+    commit(addShape(doc, layer.id, sea));
+    selectedIds = [sea.id];
+  }
+
+  async function generate(params: Omit<GenerateParams, "origin">) {
+    const layer = activeLayer();
+    if (!layer || layer.locked) throw new Error("Select an unlocked layer first.");
+    const origin = generating ?? screenToWorld(camera, viewport.width / 2, viewport.height / 2);
+    const shapes = await generateInWorker({ ...params, origin });
+    commit(shapes.reduce((next, shape) => addShape(next, layer.id, shape), doc));
+    selectedIds = shapes.map((shape) => shape.id);
+  }
+
+  const selectedShapes = $derived(selectedIds.flatMap((id) => findShape(doc, id)?.shape ?? []));
+  const lands = $derived(selectedShapes.filter((shape) => shape.closed && !shape.role));
+  const lakes = $derived(selectedShapes.filter((shape) => shape.closed && shape.role === "lake"));
+  const hasLocked = $derived(selectedShapes.some((shape) => shape.locked));
+  const allLocked = $derived(selectedShapes.length > 0 && selectedShapes.every((shape) => shape.locked));
+  const canMerge = $derived(lands.length + lakes.length >= 2 && !hasLocked);
+  const canRegenerate = $derived(
+    selectedShapes.length > 0 && !hasLocked && selectedShapes.every((shape) => shape.terrain && shape.group),
+  );
+
+  function toggleLock() {
+    if (selectedIds.length === 0) return;
+    commit(setShapesLocked(doc, selectedIds, !allLocked));
+  }
+
+  async function regenerateSelection() {
+    if (!canRegenerate) return;
+    const groups = new Set(selectedShapes.map((shape) => shape.group!));
+    const created: string[] = [];
+    actionError = null;
+    try {
+      for (const group of groups) {
+        const members = doc.layers.flatMap((layer) =>
+          layer.shapes.filter((shape) => shape.group === group).map((shape) => ({ layer, shape })),
+        );
+        const fresh = await generateInWorker({
+          ...members[0]!.shape.terrain!,
+          seed: rollSeed(),
+        });
+        const withoutOld = members.reduce((next, { shape }) => removeShape(next, shape.id), doc);
+        commit(fresh.reduce((next, shape) => addShape(next, members[0]!.layer.id, shape), withoutOld));
+        created.push(...fresh.map((shape) => shape.id));
+      }
+      selectedIds = created;
+    } catch (error) {
+      actionError = error instanceof Error ? error.message : String(error);
+    }
+  }
+
+  function onDoubleClick(event: MouseEvent) {
+    if (tool === "pen") {
+      finishPen();
+      return;
+    }
+    if (tool !== "select") return;
+    const id = markerAt(worldPoint(event));
+    const marker = id ? findMarker(doc, id)?.marker : null;
+    if (!id || !marker) return;
+    if (marker.entry && entries.some((entry) => entry.name === marker.entry)) onOpenEntry(marker.entry);
+    else editingMarkerId = id;
+  }
+
+  function openMenu(event: MouseEvent) {
+    event.preventDefault();
+    if (pen) {
+      menu = null;
+      return;
+    }
+    const markerId = markerAt(worldPoint(event));
+    if (markerId) {
+      selectedMarkerId = markerId;
+      selectedIds = [];
+      invalidate(false);
+      menu = {
+        x: event.clientX,
+        y: event.clientY,
+        groups: [[
+          { label: "Edit marker", run: () => (editingMarkerId = markerId) },
+          { label: "Delete", hint: DELETE_HINT, danger: true, run: deleteSelection },
+        ]],
+      };
+      return;
+    }
+    const id = pickAt(worldPoint(event));
+    if (id && !selectedIds.includes(id)) {
+      selectedIds = expandToGroups(doc, [id]);
+      selectedAnchor = null;
+      invalidate(false);
+    }
+    menuWorld = worldPoint(event);
+    menu = { x: event.clientX, y: event.clientY, groups: menuGroups(id !== null) };
+  }
+
+  const overlayCursor = $derived.by(() => {
+    if (cursorMode !== "custom") return panning ? "grabbing" : undefined;
+    return cursorStyle(panning ? "hand" : tool, activeColor, cursorFill === "filled", markerType);
+  });
+
+  const singleObjectSelected = $derived(
+    selectedShapes.length > 0 &&
+      (selectedShapes.length === 1 ||
+        selectedShapes.every((shape) => shape.group && shape.group === selectedShapes[0]!.group)),
+  );
+
+  function renameSelection() {
+    layersOpen = true;
+    renamingShapeId = selectedIds[0] ?? null;
+  }
+
+  const moveTargets = $derived(
+    doc.layers
+      .map((layer, index) => ({ layer, index }))
+      .filter(({ layer }) => !selectedShapes.every((shape) => layer.shapes.includes(shape))),
+  );
+
+  function moveSelectionToLayer(layerId: string) {
+    commit(moveShapesToLayer(doc, selectedIds, layerId));
+  }
+
+  const DELETE_HINT = IS_MAC ? shortcut(["Mod", "⌫"]) : "Del";
+
+  const generateHere: MenuItem = { label: "Generate terrain…", run: () => (generating = menuWorld) };
+
+  function menuGroups(onShape: boolean): MenuGroup[] {
+    const edit: MenuGroup = [
+      { label: "Undo", hint: shortcut(["Mod", "Z"]), disabled: !history.canUndo && !pen, run: undo },
+      { label: "Redo", hint: shortcut(["Mod", "Shift", "Z"]), disabled: !history.canRedo || !!pen, run: redo },
+    ];
+    if (!onShape) return [edit, [generateHere, { label: "Generate sea", run: () => addSea() }]];
+    return [
+      edit,
+      [
+        generateHere,
+        { label: "Generate sea around selection", run: () => addSea(selectedShapes) },
+        { label: "Regenerate terrain", disabled: !canRegenerate, run: regenerateSelection },
+        { label: "Merge", hint: shortcut(["Mod", "J"]), disabled: !canMerge, run: mergeSelection },
+        { label: allLocked ? "Unlock" : "Lock", hint: shortcut(["Mod", "L"]), run: toggleLock },
+        { label: "Rename", disabled: !singleObjectSelected, run: renameSelection },
+      ],
+      ...(moveTargets.length > 0
+        ? [
+            moveTargets.map(({ layer, index }) => ({
+              label: `Move to ${layer.name}`,
+              color: layerColor(layer, index),
+              disabled: layer.locked || hasLocked,
+              run: () => moveSelectionToLayer(layer.id),
+            })),
+          ]
+        : []),
+      [{ label: "Delete", hint: DELETE_HINT, danger: true, run: deleteSelection }],
+    ];
+  }
+
+  const mergeSources = $derived([...lands, ...lakes]);
+  const mergeSourceLayers = $derived(
+    doc.layers.filter((layer) => layer.shapes.some((shape) => mergeSources.includes(shape))),
+  );
+
+  function mergeSelection() {
+    if (!canMerge) return;
+    if (mergeSourceLayers.length > 1) mergeChoice = true;
+    else mergeInto(null);
+  }
+
+  function mergeInto(target: string | null) {
+    const merged = lands.length > 0 ? unionShapes(lands, lakes) : unionShapes(lakes);
+    const removeIds = mergeSources.map((shape) => shape.id);
+    if (target === null) {
+      commit(replaceShapes(doc, removeIds, merged));
+    } else {
+      const base = target === NEW_LAYER ? addLayer(doc, `Layer ${doc.layers.length + 1}`) : doc;
+      const layerId = target === NEW_LAYER ? base.layers.at(-1)!.id : target;
+      const without = removeIds.reduce(removeShape, base);
+      commit(merged.reduce((next, shape) => addShape(next, layerId, shape), without));
+    }
+    selectedIds = merged.map((shape) => shape.id);
+  }
+
+  function undo() {
+    if (pen) {
+      pen = penUndo(pen);
+      invalidate(false);
+      return;
+    }
+    const previous = history.undo();
+    if (previous) apply(previous);
+  }
+
+  function redo() {
+    if (pen) return;
+    const next = history.redo();
+    if (next) apply(next);
+  }
+
+  $effect(() => {
+    void [showLayerColors, showLocked, showMarkers, showMarkerLabels];
+    invalidate(false);
+  });
+
+  $effect(() => {
+    void [dimOthers, activeLayerId];
+    invalidate(true);
+  });
+
+  function resize() {
+    const rect = stage.getBoundingClientRect();
+    const ratio = window.devicePixelRatio || 1;
+    const first = viewport.width === 1 && viewport.height === 1;
+    viewport = { width: Math.max(1, rect.width), height: Math.max(1, rect.height) };
+    for (const canvas of [sceneCanvas, overlayCanvas]) {
+      canvas.width = Math.round(viewport.width * ratio);
+      canvas.height = Math.round(viewport.height * ratio);
+    }
+    if (first) camera = { ...camera, x: -viewport.width / 2, y: -viewport.height / 2 };
+    sceneDirty = true;
+    overlayDirty = true;
+    paint();
+  }
+
+  const screenPoint = (event: { clientX: number; clientY: number }) => {
+    const rect = overlayCanvas.getBoundingClientRect();
+    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  };
+
+  const worldPoint = (event: { clientX: number; clientY: number }): Point => {
+    const screen = screenPoint(event);
+    return screenToWorld(camera, screen.x, screen.y);
+  };
+
+  const tolerance = () => PICK_PIXELS / camera.zoom;
+
+  function pickAt(point: Point): string | null {
+    const reach = tolerance();
+    const candidates = renderer.query({
+      minX: point.x - reach,
+      minY: point.y - reach,
+      maxX: point.x + reach,
+      maxY: point.y + reach,
+    });
+    return pickShape(doc, candidates, point.x, point.y, reach);
+  }
+
+  const activeColor = $derived(
+    layerColor(
+      doc.layers.find((layer) => layer.id === activeLayerId) ?? doc.layers[0]!,
+      Math.max(0, doc.layers.findIndex((layer) => layer.id === activeLayerId)),
+    ),
+  );
+
+  const activeLayer = () => doc.layers.find((layer) => layer.id === activeLayerId);
+
+  function addDrawnShape(anchors: Anchor[], closed: boolean) {
+    const shape: Shape = {
+      id: newId(),
+      anchors,
+      closed,
+      fill: closed ? style.fill : null,
+      stroke: style.stroke,
+      strokeWidth: style.strokeWidth,
+    };
+    commit(addShape(doc, activeLayerId, shape));
+    selectedIds = [shape.id];
+  }
+
+  function finishPen() {
+    const anchors = penFinish(pen);
+    pen = null;
+    if (anchors) addDrawnShape(anchors, false);
+    else invalidate(false);
+  }
+
+  function partPosition(anchor: Anchor, part: AnchorPart): Point {
+    if (part === "in") return { x: anchor.x + anchor.inX, y: anchor.y + anchor.inY };
+    if (part === "out") return { x: anchor.x + anchor.outX, y: anchor.y + anchor.outY };
+    return { x: anchor.x, y: anchor.y };
+  }
+
+  function pressMarkerTool(point: Point) {
+    const layer = doc.layers.find((candidate) => candidate.id === activeLayerId);
+    if (!layer || layer.locked || !layer.visible) return;
+    const added = addMarker(doc, layer.id, point.x, point.y, markerType);
+    selectedMarkerId = added.id;
+    selectedIds = [];
+    commit(added.doc);
+    editingMarkerId = added.id;
+  }
+
+  function markerAt(point: Point): string | null {
+    if (!showMarkers) return null;
+    return pickMarker(doc, point.x, point.y, MARKER_PIXELS / camera.zoom);
+  }
+
+  function pressSelect(point: Point, additive: boolean) {
+    const markerId = markerAt(point);
+    if (markerId) {
+      const { marker } = findMarker(doc, markerId)!;
+      selectedMarkerId = markerId;
+      selectedIds = [];
+      selectedAnchor = null;
+      drag = { kind: "marker", base: doc, id: markerId, grab: { x: marker.x - point.x, y: marker.y - point.y } };
+      invalidate(false);
+      return;
+    }
+    selectedMarkerId = null;
+    const id = pickAt(point);
+    if (!id) {
+      if (!additive) selectedIds = [];
+      selectedAnchor = null;
+      drag = { kind: "marquee", start: point, end: point, additive, base: selectedIds };
+      invalidate(false);
+      return;
+    }
+    const group = expandToGroups(doc, [id]);
+    if (additive) {
+      selectedIds = selectedIds.includes(id)
+        ? selectedIds.filter((s) => !group.includes(s))
+        : [...new Set([...selectedIds, ...group])];
+    } else if (!selectedIds.includes(id)) {
+      selectedIds = group;
+    }
+    selectedAnchor = null;
+    drag = { kind: "move", start: point, base: doc, ids: selectedIds, markerIds: markersInShapes(doc, selectedIds) };
+    invalidate(false);
+  }
+
+  function pressDirect(point: Point) {
+    for (const shapeId of selectedIds) {
+      const shape = findShape(doc, shapeId)?.shape;
+      const hit = shape && pickAnchorPart(shape, point.x, point.y, tolerance());
+      if (!shape || !hit) continue;
+      const position = partPosition(shape.anchors[hit.index]!, hit.part);
+      selectedAnchor = { shapeId, ...hit };
+      drag = {
+        kind: "anchor",
+        base: doc,
+        ref: selectedAnchor,
+        grab: { x: position.x - point.x, y: position.y - point.y },
+      };
+      invalidate(false);
+      return;
+    }
+    const id = pickAt(point);
+    selectedIds = id ? [id] : [];
+    selectedAnchor = null;
+    invalidate(false);
+  }
+
+  function pressPen(point: Point) {
+    const layer = activeLayer();
+    if (!layer || layer.locked || !layer.visible) return;
+    const result = penPress(pen, point, PEN_CLOSE_PIXELS / camera.zoom);
+    if (result.closed) {
+      pen = null;
+      addDrawnShape(result.closed, true);
+      return;
+    }
+    pen = result.state;
+    drag = { kind: "pen" };
+    invalidate(false);
+  }
+
+  function pressTransform(point: Point, kind: "rotate" | "scale") {
+    const id = pickAt(point);
+    if (id && !selectedIds.includes(id)) selectedIds = expandToGroups(doc, [id]);
+    const pivot = selectionCenter(doc, selectedIds);
+    if (!pivot) return;
+    const dx = point.x - pivot.x;
+    const dy = point.y - pivot.y;
+    const base = { base: doc, ids: selectedIds, pivot };
+    drag = kind === "rotate" ? { kind, ...base, from: Math.atan2(dy, dx) } : { kind, ...base, from: Math.hypot(dx, dy) };
+    invalidate(false);
+  }
+
+  function dragTransform(current: Drag & { kind: "rotate" | "scale" }, point: Point, snap: boolean) {
+    const { base, ids, pivot, from } = current;
+    const dx = point.x - pivot.x;
+    const dy = point.y - pivot.y;
+    if (current.kind === "scale") {
+      const factor = from > 0 ? Math.hypot(dx, dy) / from : 1;
+      apply(transformShapes(base, ids, { scale: Math.max(MIN_SCALE, factor) }));
+      return;
+    }
+    const angle = Math.atan2(dy, dx) - from;
+    apply(transformShapes(base, ids, { angle: snap ? Math.round(angle / SNAP_RADIANS) * SNAP_RADIANS : angle }));
+  }
+
+  function flyTo(target: Point) {
+    cancelAnimationFrame(flight);
+    const from = screenToWorld(camera, viewport.width / 2, viewport.height / 2);
+    const zoomFrom = camera.zoom;
+    const continuing = flightZooms && zoomFrom >= flightZooms.from - 1e-6 && zoomFrom <= flightZooms.to + 1e-6;
+    const zoomTo = continuing ? flightZooms!.to : Math.min(MAX_ZOOM, zoomFrom * FLY_ZOOM);
+    if (!continuing) flightZooms = { from: zoomFrom, to: zoomTo };
+    const startedAt = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, (now - startedAt) / FLY_MS);
+      const eased = cubicInOut(t);
+      camera = centerOn({ ...camera, zoom: zoomFrom * (zoomTo / zoomFrom) ** eased }, viewport, {
+        x: from.x + (target.x - from.x) * eased,
+        y: from.y + (target.y - from.y) * eased,
+      });
+      invalidate(true);
+      flight = t < 1 ? requestAnimationFrame(step) : 0;
+    };
+    flight = requestAnimationFrame(step);
+  }
+
+  function goToMarker(id: string) {
+    const found = findMarker(doc, id);
+    if (!found) return;
+    selectedMarkerId = id;
+    selectedIds = [];
+    selectedAnchor = null;
+    flyTo(found.marker);
+  }
+
+  function onPointerDown(event: PointerEvent) {
+    cancelAnimationFrame(flight);
+    if (event.button === 2) return;
+    overlayCanvas.setPointerCapture(event.pointerId);
+    if (tool === "hand" || spaceHeld || event.button === 1) {
+      spacePanned = spaceHeld;
+      drag = { kind: "pan", x: event.clientX, y: event.clientY };
+      panning = true;
+      return;
+    }
+    const point = worldPoint(event);
+    if (tool === "marker") pressMarkerTool(point);
+    else if (tool === "select") pressSelect(point, event.shiftKey);
+    else if (tool === "direct") pressDirect(point);
+    else if (tool === "rotate" || tool === "scale") pressTransform(point, tool);
+    else pressPen(point);
+  }
+
+  function marqueeSelection({ start, end, additive, base }: { start: Point; end: Point; additive: boolean; base: string[] }) {
+    const hits = selectableIds(
+      doc,
+      renderer.query({
+        minX: Math.min(start.x, end.x),
+        minY: Math.min(start.y, end.y),
+        maxX: Math.max(start.x, end.x),
+        maxY: Math.max(start.y, end.y),
+      }),
+    );
+    const found = expandToGroups(doc, hits);
+    return additive ? [...new Set([...base, ...found])] : found;
+  }
+
+  function onPointerMove(event: PointerEvent) {
+    const point = worldPoint(event);
+    cursor = point;
+    if (!drag) {
+      if (tool === "pen" && pen) invalidate(false);
+      return;
+    }
+    if (drag.kind === "pan") {
+      camera = panBy(camera, event.clientX - drag.x, event.clientY - drag.y);
+      drag = { kind: "pan", x: event.clientX, y: event.clientY };
+      invalidate(true);
+    } else if (drag.kind === "move") {
+      const { start, base, ids, markerIds } = drag;
+      const dx = point.x - start.x;
+      const dy = point.y - start.y;
+      const moved = ids.reduce((next, id) => updateShape(next, id, (shape) => moveShape(shape, dx, dy)), base);
+      apply(shiftMarkers(moved, markerIds, dx, dy));
+    } else if (drag.kind === "marker") {
+      apply(moveMarker(drag.base, drag.id, point.x + drag.grab.x, point.y + drag.grab.y));
+    } else if (drag.kind === "rotate" || drag.kind === "scale") {
+      dragTransform(drag, point, event.shiftKey || snapRotation);
+    } else if (drag.kind === "marquee") {
+      drag = { ...drag, end: point };
+      selectedIds = marqueeSelection(drag);
+      invalidate(false);
+    } else if (drag.kind === "anchor") {
+      const { base, ref, grab } = drag;
+      apply(
+        updateShape(base, ref.shapeId, (shape) =>
+          moveAnchorPart(shape, ref.index, ref.part, point.x + grab.x, point.y + grab.y),
+        ),
+      );
+    } else {
+      pen = penDrag(pen, point);
+      invalidate(false);
+    }
+  }
+
+  function onPointerUp() {
+    const transforming = drag?.kind === "move" || drag?.kind === "marker" || drag?.kind === "anchor" || drag?.kind === "rotate" || drag?.kind === "scale";
+    if (drag && transforming && doc !== (drag as { base: MapDocument }).base) {
+      history.commit(doc);
+    }
+    const wasMarquee = drag?.kind === "marquee";
+    drag = null;
+    panning = false;
+    if (wasMarquee) invalidate(false);
+  }
+
+  function onWheel(event: WheelEvent) {
+    event.preventDefault();
+    cancelAnimationFrame(flight);
+    const screen = screenPoint(event);
+    camera = zoomAt(camera, screen.x, screen.y, Math.exp(-event.deltaY * WHEEL_SENSITIVITY));
+    invalidate(true);
+  }
+
+  function deleteSelection() {
+    if (selectedAnchor && tool === "direct") {
+      const { shapeId, index } = selectedAnchor;
+      const shape = findShape(doc, shapeId)?.shape;
+      if (!shape) return;
+      const trimmed = deleteAnchor(shape, index);
+      selectedAnchor = null;
+      commit(trimmed ? updateShape(doc, shapeId, () => trimmed) : removeShape(doc, shapeId));
+      return;
+    }
+    if (selectedMarkerId) {
+      commit(removeMarker(doc, selectedMarkerId));
+      return;
+    }
+    if (selectedIds.length === 0) return;
+    commit(selectedIds.reduce((next, id) => removeShape(next, id), doc));
+  }
+
+  function onKeyDown(event: KeyboardEvent) {
+    if (ignoresGlobalShortcuts(event.target as Element | null, event.key)) return;
+    const modifier = event.metaKey || event.ctrlKey;
+    const key = event.key.toLowerCase();
+    const deleteKey = key === "delete" || key === "backspace";
+    if (deleteKey && (IS_MAC ? event.metaKey : !modifier)) {
+      event.preventDefault();
+      deleteSelection();
+    } else if (modifier && key === "z") {
+      event.preventDefault();
+      if (event.shiftKey) redo();
+      else undo();
+    } else if (modifier && key === "y") {
+      event.preventDefault();
+      redo();
+    } else if (modifier && key === "l") {
+      event.preventDefault();
+      toggleLock();
+    } else if (modifier && key === "j") {
+      event.preventDefault();
+      mergeSelection();
+    } else if (modifier) {
+      return;
+    } else if (key === " ") {
+      event.preventDefault();
+      if (!event.repeat) spacePanned = false;
+      spaceHeld = true;
+    } else if (key === "escape") {
+      if (dialogOpen) return;
+      pen = null;
+      selectedMarkerId = null;
+      selectedIds = [];
+      selectedAnchor = null;
+      setTool("select");
+    } else if (key === "enter" && pen) {
+      finishPen();
+    } else if (key === "l") {
+      layersOpen = !layersOpen;
+    } else if (key === "m") {
+      if (tool === "marker") markerType = nextMarkerType(markerType, event.shiftKey ? -1 : 1);
+      else setTool("marker");
+    } else if (TOOL_KEYS[key]) {
+      setTool(TOOL_KEYS[key] === tool ? DEFAULT_TOOL : TOOL_KEYS[key]);
+    }
+  }
+
+  function onKeyUp(event: KeyboardEvent) {
+    if (event.key !== " " || ignoresGlobalShortcuts(event.target as Element | null, event.key)) return;
+    spaceHeld = false;
+    if (!spacePanned) recenter();
+  }
+
+  function recenter() {
+    cancelAnimationFrame(flight);
+    const target = nearestShapeCenter(doc, screenToWorld(camera, viewport.width / 2, viewport.height / 2));
+    const zoom = Math.min(MAX_ZOOM, camera.zoom * RECENTER_ZOOM);
+    camera = centerOn({ ...camera, zoom }, viewport, target ?? { x: 0, y: 0 });
+    invalidate(true);
+  }
+
+  const dialogOpen = $derived(generating !== null || mergeChoice || editingMarkerId !== null || deletingMarkerId !== null);
+
+  function setTool(next: Tool) {
+    if (tool === "pen" && next !== "pen" && pen) finishPen();
+    tool = next;
+    invalidate(false);
+  }
+
+  onMount(() => {
+    const observer = new ResizeObserver(resize);
+    observer.observe(stage);
+    resize();
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    const themeObserver = new MutationObserver(() => invalidate(true));
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    void api
+      .readMapSvg({})
+      .then((text) => {
+        const loaded = text === null ? emptyDocument() : parseSvg(text);
+        history = createHistory(loaded);
+        doc = loaded;
+        activeLayerId = loaded.layers[0]!.id;
+        renderer.setDocument(loaded);
+      })
+      .catch((error) => {
+        saveError = error instanceof Error ? error.message : String(error);
+      })
+      .finally(() => {
+        loading = false;
+        invalidate(true);
+      });
+    return () => {
+      void saver.flush();
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      observer.disconnect();
+      themeObserver.disconnect();
+      cancelAnimationFrame(frame);
+      cancelAnimationFrame(flight);
+    };
+  });
+</script>
+
+<div class="entry-bar map-bar">
+  <div class="bar-side">
+    <SidebarToggle open={sidebarOpen} onToggle={onToggleSidebar} />
+    <button onclick={() => (generating = screenToWorld(camera, viewport.width / 2, viewport.height / 2))}>
+      Generate terrain
+    </button>
+  </div>
+  <input
+    class="map-title"
+    aria-label="Map name"
+    title="Rename the map"
+    value={doc.name ?? DEFAULT_NAME}
+    onchange={(event) => commit(renameMap(doc, event.currentTarget.value.trim() || DEFAULT_NAME))}
+    onkeydown={(event) => event.key === "Enter" && event.currentTarget.blur()}
+  />
+  <div class="bar-side end">
+    {#if actionError}<span class="error" role="alert">{actionError}</span>{/if}
+    {#if saveError}<span class="error" role="alert">Could not save the map: {saveError}</span>{/if}
+    <button
+      disabled={!canRegenerate}
+      onclick={regenerateSelection}
+      title={canRegenerate
+        ? "Regenerate the selected terrain with a new seed"
+        : "Select generated terrain (merged terrain can't be regenerated)"}
+    >
+      <Dices size={16} aria-hidden="true" />Regenerate
+    </button>
+    <button
+      disabled={!canMerge}
+      onclick={mergeSelection}
+      title={canMerge
+        ? `Merge selected shapes (${shortcut(["Mod", "J"])})`
+        : "Select two or more land or lake shapes to merge"}
+    >
+      <Merge size={16} aria-hidden="true" />Merge
+    </button>
+    <button disabled={selectedIds.length === 0} onclick={deleteSelection} title="Delete selection ({DELETE_HINT})">
+      <Trash2 size={16} aria-hidden="true" />Delete
+    </button>
+  </div>
+</div>
+<div class="map-stage" bind:this={stage}>
+  <canvas class="scene" bind:this={sceneCanvas}></canvas>
+  <canvas
+    class="overlay tool-{tool}"
+    style:cursor={overlayCursor}
+    bind:this={overlayCanvas}
+    onwheel={onWheel}
+    oncontextmenu={openMenu}
+    onpointerdown={onPointerDown}
+    onpointermove={onPointerMove}
+    onpointerup={onPointerUp}
+    onpointercancel={onPointerUp}
+    ondblclick={onDoubleClick}
+  ></canvas>
+  <Toolbar {tool} onChange={setTool} {markerType} />
+  {#if tool === "marker"}<MarkerBar type={markerType} onChange={(type) => (markerType = type)} />{/if}
+  {#if firstSelected}
+    <PropertiesBar
+      shape={firstSelected}
+      onChange={restyle}
+    />
+  {/if}
+  {#if tool === "rotate" || tool === "scale"}
+    <TransformBar
+      mode={tool}
+      bind:snap={snapRotation}
+      onRotate={(degrees) => commit(transformShapes(doc, selectedIds, { angle: (degrees * Math.PI) / 180 }))}
+      onScale={(factor) => commit(transformShapes(doc, selectedIds, { scale: factor }))}
+    />
+  {/if}
+  <div class="side-stack">
+  <LayersPanel
+    open={layersOpen}
+    onToggleOpen={() => (layersOpen = !layersOpen)}
+    showColors={showLayerColors}
+    onToggleColors={() => (showLayerColors = !showLayerColors)}
+    {dimOthers}
+    onToggleDim={() => (dimOthers = !dimOthers)}
+    {showLocked}
+    onToggleLocked={() => (showLocked = !showLocked)}
+    onColor={(id, color) => commit(setLayerColor(doc, id, color))}
+    {doc}
+    {activeLayerId}
+    onSelect={(id) => (activeLayerId = id)}
+    onAdd={() => commit(addLayer(doc, `Layer ${doc.layers.length + 1}`))}
+    onRename={(id, name) => commit(renameLayer(doc, id, name))}
+    onToggle={(id, flag, value) => commit(setLayerFlag(doc, id, flag, value))}
+    onMove={moveLayer}
+    onReorder={(id, toIndex) => commit(reorderLayer(doc, id, toIndex))}
+    onRemove={removeLayerAndActivateNeighbour}
+    onPickShape={(id) => {
+      activeLayerId = findShape(doc, id)?.layer.id ?? activeLayerId;
+      selectedIds = expandToGroups(doc, [id]);
+      selectedAnchor = null;
+      invalidate(false);
+    }}
+    {selectedIds}
+    bind:renamingShapeId
+    onRenameShapes={(ids, name) => commit(renameShapes(doc, ids, name))}
+  />
+  <MarkersPanel
+    {doc}
+    selectedId={selectedMarkerId}
+    {showMarkers}
+    onToggleMarkers={() => (showMarkers = !showMarkers)}
+    {showMarkerLabels}
+    onToggleLabels={() => (showMarkerLabels = !showMarkerLabels)}
+    onGoTo={goToMarker}
+    onEdit={(id) => (editingMarkerId = id)}
+    onColor={(id, color) => commit(updateMarker(doc, id, { color }))}
+    onRemove={(id) => (deletingMarkerId = id)}
+  />
+  </div>
+  {#if loading}<p class="hint map-loading">Loading map</p>{/if}
+</div>
+{#if menu}
+  <ContextMenu
+    x={menu.x}
+    y={menu.y}
+    groups={menu.groups}
+    cursor={cursorMode === "custom" ? cursorStyle("select", activeColor, cursorFill === "filled") : undefined}
+    onClose={() => (menu = null)}
+  />
+{/if}
+{#if deletingMarkerId}
+  {@const deleting = findMarker(doc, deletingMarkerId)?.marker}
+  {#if deleting}
+    <DeleteMarkerDialog
+      name={deleting.label ?? deleting.entry ?? deleting.type ?? DEFAULT_MARKER_TYPE}
+      onCancel={() => (deletingMarkerId = null)}
+      onConfirm={() => {
+        commit(removeMarker(doc, deleting.id));
+        deletingMarkerId = null;
+      }}
+    />
+  {/if}
+{/if}
+{#if editingMarkerId}
+  {@const editing = findMarker(doc, editingMarkerId)?.marker}
+  {#if editing}
+    <MarkerDialog
+      {entries}
+      entry={editing.entry}
+      label={editing.label ?? ""}
+      type={editing.type}
+      onCancel={() => (editingMarkerId = null)}
+      onSave={(patch) => {
+        commit(updateMarker(doc, editing.id, patch));
+        editingMarkerId = null;
+      }}
+    />
+  {/if}
+{/if}
+{#if generating}<GenerateDialog onGenerate={generate} onClose={() => (generating = null)} />{/if}
+{#if mergeChoice}
+  <MergeLayerDialog
+    layers={doc.layers}
+    initial={mergeSourceLayers.at(-1)?.id ?? doc.layers[0]!.id}
+    onChoose={mergeInto}
+    onClose={() => (mergeChoice = false)}
+  />
+{/if}
+
+<style>
+  .map-bar {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    padding-left: calc(var(--space-sm) + var(--rule-hair) + 4px);
+  }
+
+  .bar-side {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    min-width: 0;
+  }
+
+  .bar-side.end {
+    justify-content: flex-end;
+  }
+
+  .map-title {
+    width: 22ch;
+    max-width: 100%;
+    margin: 0;
+    border-color: transparent;
+    background: transparent;
+    font-size: var(--text-md);
+    font-weight: 600;
+    text-align: center;
+  }
+
+  .map-title:hover,
+  .map-title:focus {
+    border-color: var(--color-rule);
+  }
+
+  .map-stage {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .side-stack {
+    position: absolute;
+    top: var(--space-sm);
+    right: var(--space-sm);
+    bottom: var(--space-sm);
+    width: 264px;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    pointer-events: none;
+  }
+
+  canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+  }
+
+  .scene {
+    pointer-events: none;
+  }
+
+  .tool-select,
+  .tool-direct {
+    cursor: default;
+  }
+
+  .tool-pen,
+  .tool-marker,
+  .tool-rotate,
+  .tool-scale {
+    cursor: crosshair;
+  }
+
+  .tool-hand {
+    cursor: grab;
+  }
+
+  .map-loading {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    margin: 0;
+    pointer-events: none;
+  }
+</style>
