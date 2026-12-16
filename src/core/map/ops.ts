@@ -1,4 +1,5 @@
 import { shapeBounds } from "../geometry/bezier";
+import type { Interior } from "./interior";
 import { bandsFor } from "./topography";
 import {
   type Anchor,
@@ -385,4 +386,19 @@ export function removeLayer(doc: MapDocument, layerId: string): MapDocument {
   if (!doc.layers.some((layer) => layer.id === layerId)) return doc;
   const layers = doc.layers.filter((layer) => layer.id !== layerId);
   return { ...doc, layers: layers.length > 0 ? layers : emptyDocument().layers };
+}
+
+function addFilledLayer(doc: MapDocument, name: string, content: Partial<Layer>): MapDocument {
+  const added = addLayer(doc, name);
+  const layer = added.layers.at(-1)!;
+  return { ...added, layers: [...doc.layers, { ...layer, ...content }] };
+}
+
+export function addInterior(doc: MapDocument, interior: Interior): MapDocument {
+  const layers: [string, Partial<Layer>][] = [
+    ["Floors", { shapes: interior.floors }],
+    ["Walls", { shapes: interior.walls }],
+    ["Doors & fixtures", { markers: interior.markers }],
+  ];
+  return layers.reduce((next, [name, content]) => addFilledLayer(next, name, content), doc);
 }

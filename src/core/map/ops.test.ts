@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  addInterior,
   addLayer,
   addShape,
   deleteAnchors,
@@ -25,6 +26,7 @@ import {
   transformShapes,
   updateShape,
 } from "./ops";
+import { generateInterior } from "./interior";
 import { type Shape, corner, layerColor } from "./vector";
 import type { MapDocument } from "./vector";
 
@@ -448,5 +450,41 @@ describe("addTopography", () => {
       { ...land("path"), closed: false },
     ]);
     expect(addTopography(doc, ["lake", "sea", "path"], 4)).toEqual(doc);
+  });
+});
+
+describe("addInterior", () => {
+  const interior = generateInterior({
+    kind: "house",
+    size: "small",
+    seed: 4,
+    origin: { x: 0, y: 0 },
+  });
+
+  test("appends floor, wall and marker layers above the existing ones", () => {
+    const original = doc();
+    const next = addInterior(original, interior);
+    expect(next.layers.map((layer) => layer.name)).toEqual([
+      "One",
+      "Two",
+      "Floors",
+      "Walls",
+      "Doors & fixtures",
+    ]);
+    const [floors, walls, fixtures] = next.layers.slice(2);
+    expect(floors!.shapes).toEqual(interior.floors);
+    expect(walls!.shapes).toEqual(interior.walls);
+    expect(fixtures!.shapes).toEqual([]);
+    expect(fixtures!.markers).toEqual(interior.markers);
+    expect(next.layers[0]).toBe(original.layers[0]!);
+    expect(new Set(next.layers.map((layer) => layer.id)).size).toBe(5);
+  });
+
+  test("does not mutate the input and stacks on repeat", () => {
+    const original = doc();
+    const snapshot = structuredClone(original);
+    const twice = addInterior(addInterior(original, interior), interior);
+    expect(original).toEqual(snapshot);
+    expect(twice.layers).toHaveLength(8);
   });
 });
