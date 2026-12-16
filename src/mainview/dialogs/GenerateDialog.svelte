@@ -1,7 +1,7 @@
 <script lang="ts">
   import { cubicOut } from "svelte/easing";
   import { fade, fly } from "svelte/transition";
-  import { CELL_SIZE, DEFAULT_TOPOGRAPHY_LEVELS, LAND_FILL, WATER_FILL, rollSeed } from "../../core/map/generate";
+  import { CELL_SIZE, DEFAULT_TOPOGRAPHY_LEVELS, LAND_FILL, MAX_TOPOGRAPHY_LEVELS, MIN_TOPOGRAPHY_LEVELS, WATER_FILL, rollSeed } from "../../core/map/generate";
   import { Dices, Info, Waves } from "@lucide/svelte";
   import {
     DEFAULT_STYLE,
@@ -247,7 +247,7 @@
         {#if topography}
           <label class="wide">
             Levels · {levels}
-            <input type="range" min="2" max="8" step="1" bind:value={levels} />
+            <input type="range" min={MIN_TOPOGRAPHY_LEVELS} max={MAX_TOPOGRAPHY_LEVELS} step="1" bind:value={levels} />
           </label>
         {/if}
       </div>

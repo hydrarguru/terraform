@@ -6,7 +6,7 @@
   import type { EntrySummary } from "../../shared/api";
   import { emptyDocument, layerColor, newId } from "../../core/map/vector";
   import { createHistory } from "../../core/map/history";
-  import { DEFAULT_TOPOGRAPHY_LEVELS, rollSeed } from "../../core/map/generate";
+  import { rollSeed } from "../../core/map/generate";
   import { unionShapes } from "../../core/map/merge";
   import { createSea } from "../../core/map/sea";
   import {
@@ -54,6 +54,7 @@
   import GenerateDialog from "../dialogs/GenerateDialog.svelte";
   import MarkerBar from "./MarkerBar.svelte";
   import DeleteMarkerDialog from "../dialogs/DeleteMarkerDialog.svelte";
+  import TopographyDialog from "../dialogs/TopographyDialog.svelte";
   import MarkerDialog from "../dialogs/MarkerDialog.svelte";
   import MarkersPanel from "./MarkersPanel.svelte";
   import MergeLayerDialog, { NEW_LAYER } from "../dialogs/MergeLayerDialog.svelte";
@@ -139,6 +140,7 @@
   let style = $state({ fill: "#6a9a55", stroke: "#2d4a28", strokeWidth: 2 });
   let generating = $state<Point | null>(null);
   let mergeChoice = $state(false);
+  let choosingLevels = $state(false);
   let layersOpen = $state(true);
   let renamingShapeId = $state<string | null>(null);
   let showLayerColors = $state(false);
@@ -333,9 +335,9 @@
     !hasLocked && selectedShapes.some((shape) => shape.closed && !shape.role),
   );
 
-  function addTopographyToSelection() {
+  function addTopographyToSelection(levels: number) {
     if (!canAddTopography) return;
-    const next = addTopography(doc, selectedIds, DEFAULT_TOPOGRAPHY_LEVELS);
+    const next = addTopography(doc, selectedIds, levels);
     commit(next);
     selectedIds = expandToGroups(next, selectedIds);
   }
@@ -450,7 +452,7 @@
         generateHere,
         { label: "Generate sea around selection", run: () => addSea(selectedShapes) },
         { label: "Regenerate terrain", disabled: !canRegenerate, run: regenerateSelection },
-        { label: "Add topography", disabled: !canAddTopography, run: addTopographyToSelection },
+        { label: "Add topography…", disabled: !canAddTopography, run: () => (choosingLevels = true) },
         { label: "Merge", hint: shortcut(["Mod", "J"]), disabled: !canMerge, run: mergeSelection },
         { label: allLocked ? "Unlock" : "Lock", hint: shortcut(["Mod", "L"]), run: toggleLock },
         { label: "Rename", disabled: !singleObjectSelected, run: renameSelection },
@@ -996,7 +998,7 @@
     invalidate(true);
   }
 
-  const dialogOpen = $derived(generating !== null || mergeChoice || editingMarkerId !== null || deletingMarkerId !== null);
+  const dialogOpen = $derived(generating !== null || mergeChoice || choosingLevels || editingMarkerId !== null || deletingMarkerId !== null);
 
   function setTool(next: Tool) {
     if (tool === "pen" && next !== "pen" && pen) finishPen();
@@ -1204,6 +1206,9 @@
   {/if}
 {/if}
 {#if generating}<GenerateDialog onGenerate={generate} onClose={() => (generating = null)} />{/if}
+{#if choosingLevels}
+  <TopographyDialog onChoose={addTopographyToSelection} onClose={() => (choosingLevels = false)} />
+{/if}
 {#if mergeChoice}
   <MergeLayerDialog
     layers={doc.layers}
