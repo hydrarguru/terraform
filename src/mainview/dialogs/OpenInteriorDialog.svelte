@@ -3,6 +3,7 @@
   import { cubicOut } from "svelte/easing";
   import { fade, fly } from "svelte/transition";
   import type { EntrySummary } from "../../shared/api";
+  import { canHaveInterior } from "../../core/map/markerTypes";
   import { modal } from "../ui/keyboard";
   import Select from "../ui/Select.svelte";
 
@@ -16,8 +17,9 @@
     onClose: () => void;
   } = $props();
 
-  const options = $derived(entries.map(({ name }) => ({ value: name, label: name })));
-  let target = $state(untrack(() => entries.find(({ type }) => type === "place")?.name ?? entries[0]!.name));
+  const candidates = $derived(entries.filter(({ type }) => canHaveInterior(type)));
+  const options = $derived(candidates.map(({ name }) => ({ value: name, label: name })));
+  let target = $state(untrack(() => candidates.find(({ type }) => type === "place")?.name ?? candidates[0]?.name ?? ""));
 
   function submit() {
     onClose();

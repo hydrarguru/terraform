@@ -16,7 +16,7 @@
 <script lang="ts">
   import { type Snippet, onMount, untrack } from "svelte";
   import type { Anchor, MapDocument, Shape } from "../../core/map/vector";
-  import { DEFAULT_MARKER_TYPE, type MarkerType, nextMarkerType } from "../../core/map/markerTypes";
+  import { DEFAULT_MARKER_TYPE, type MarkerType, canHaveInterior, nextMarkerType } from "../../core/map/markerTypes";
   import { addMarker, findMarker, markersInShapes, moveMarker, pickMarker, removeMarker, shiftMarkers, updateMarker } from "../../core/map/markers";
   import type { EntryType } from "../../core/entries/entry";
   import type { EntrySummary } from "../../shared/api";
@@ -451,7 +451,7 @@
 
   function interiorEntry(markerId: string): string | null {
     const entry = findMarker(doc, markerId)?.marker.entry;
-    return !mapFile && entry && entries.some((known) => known.name === entry) ? entry : null;
+    return !mapFile && entry && entries.some((known) => known.name === entry && canHaveInterior(known.type)) ? entry : null;
   }
 
   function openMenu(event: MouseEvent) {
@@ -1198,7 +1198,7 @@
       <button onclick={() => (generating = screenToWorld(camera, viewport.width / 2, viewport.height / 2))}>
         Generate terrain
       </button>
-      <button disabled={entries.length === 0} title={entries.length === 0 ? "Create an entry first" : "Open an entry's interior map"} onclick={() => (choosingInterior = true)}>
+      <button disabled={!entries.some(({ type }) => canHaveInterior(type))} title={!entries.some(({ type }) => canHaveInterior(type)) ? "Create a place, city, building or similar entry first" : "Open an entry's interior map"} onclick={() => (choosingInterior = true)}>
         Interior maps
       </button>
     {/if}

@@ -8,6 +8,7 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 
 ### Added
 
+- Entries: only place, city, castle, port, ruins, village, temple, tavern and dungeon entries can have an interior map. Other types no longer show the interior controls.
 - Entries: a Preview interior button shows the entry's interior map in a pane on the right. It is greyed out when the entry has no interior drawn.
 - Map: Ungroup in the context menu splits grouped shapes apart.
 - Map: the interior layers pane lists the active layer's objects to select and rename.
