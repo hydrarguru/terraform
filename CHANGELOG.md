@@ -8,6 +8,7 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 
 ### Added
 
+- Entries: a Preview interior button shows the entry's interior map in a pane on the right. It is greyed out when the entry has no interior drawn.
 - Map: Ungroup in the context menu splits grouped shapes apart.
 - Map: the interior layers pane lists the active layer's objects to select and rename.
 - Map: Shift in the scale tool shows its own stretch cursor.
