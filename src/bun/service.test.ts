@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type Entry, parseEntry } from "../core/entry";
+import { type Entry, parseEntry } from "../core/entries/entry";
 import { openWorld } from "./files";
 import { createService } from "./service";
 

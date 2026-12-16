@@ -1,10 +1,10 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { generateIsland } from "../src/core/generate";
-import { moveShape } from "../src/core/ops";
-import { serializeSvg } from "../src/core/svg";
-import { PRESETS } from "../src/core/terrain";
-import { type Shape, newId } from "../src/core/vector";
+import { generateIsland } from "../src/core/map/generate";
+import { moveShape } from "../src/core/map/ops";
+import { serializeSvg } from "../src/core/map/svg";
+import { PRESETS } from "../src/core/map/terrain";
+import { type Shape, newId } from "../src/core/map/vector";
 
 const [outDir, countArg = "10000", sizeArg = "256", fitArg = "0.75"] = process.argv.slice(2);
 const count = Number(countArg);
