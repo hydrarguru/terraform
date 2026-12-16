@@ -19,7 +19,10 @@ const BUILDINGS = INTERIOR_KINDS.filter((kind) => kind !== "city block");
 const plan = (kind: InteriorKind, size: InteriorSize, seed: number) =>
   layoutInterior({ kind, size, seed });
 
-const everyPlan = (check: (layout: Layout, kind: InteriorKind) => void, kinds = INTERIOR_KINDS) => {
+const everyPlan = (
+  check: (layout: Layout, kind: InteriorKind) => void,
+  kinds: readonly InteriorKind[] = INTERIOR_KINDS,
+) => {
   for (const kind of kinds)
     for (const size of INTERIOR_SIZES)
       for (const seed of SEEDS) check(plan(kind, size, seed), kind);
@@ -194,7 +197,7 @@ describe("generateInterior", () => {
 
   test("markers sit on door midpoints and fixture tiles", () => {
     const doors = layout.doors.map((door) => ({
-      type: "door",
+      type: "door" as const,
       x: left + (door.x + (door.horizontal ? 0.5 : 0)) * TILE_SIZE,
       y: top + (door.y + (door.horizontal ? 0 : 0.5)) * TILE_SIZE,
     }));

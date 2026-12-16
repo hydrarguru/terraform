@@ -7,10 +7,12 @@
   import { emptyDocument, layerColor, newId } from "../../core/map/vector";
   import { createHistory } from "../../core/map/history";
   import { rollSeed } from "../../core/map/generate";
+  import { type InteriorKind, type InteriorSize, generateInterior as buildInterior } from "../../core/map/interior";
   import { unionShapes } from "../../core/map/merge";
   import { createSea } from "../../core/map/sea";
   import {
     type AnchorPart,
+    addInterior,
     addLayer,
     addShape,
     deleteAnchors,
@@ -52,6 +54,7 @@
   import { type CursorFill, type CursorMode, type GridSize, readShowGrid, saveShowGrid } from "../state/preferences";
   import { cursorStyle } from "./cursors";
   import GenerateDialog from "../dialogs/GenerateDialog.svelte";
+  import InteriorDialog from "../dialogs/InteriorDialog.svelte";
   import MarkerBar from "./MarkerBar.svelte";
   import DeleteMarkerDialog from "../dialogs/DeleteMarkerDialog.svelte";
   import TopographyDialog from "../dialogs/TopographyDialog.svelte";
@@ -139,6 +142,7 @@
   let activeLayerId = $state(initial.layers[0]!.id);
   let style = $state({ fill: "#6a9a55", stroke: "#2d4a28", strokeWidth: 2 });
   let generating = $state<Point | null>(null);
+  let generatingInterior = $state(false);
   let mergeChoice = $state(false);
   let choosingLevels = $state(false);
   let layersOpen = $state(true);
@@ -314,6 +318,13 @@
     const shapes = await generateInWorker({ ...params, origin });
     commit(shapes.reduce((next, shape) => addShape(next, layer.id, shape), doc));
     selectedIds = shapes.map((shape) => shape.id);
+  }
+
+  function generateInterior(params: { kind: InteriorKind; size: InteriorSize; seed: number }) {
+    const origin = screenToWorld(camera, viewport.width / 2, viewport.height / 2);
+    const interior = buildInterior({ ...params, origin });
+    commit(addInterior(doc, interior));
+    selectedIds = interior.floors.map((shape) => shape.id);
   }
 
   const selectedShapes = $derived(selectedIds.flatMap((id) => findShape(doc, id)?.shape ?? []));
@@ -998,7 +1009,7 @@
     invalidate(true);
   }
 
-  const dialogOpen = $derived(generating !== null || mergeChoice || choosingLevels || editingMarkerId !== null || deletingMarkerId !== null);
+  const dialogOpen = $derived(generating !== null || generatingInterior || mergeChoice || choosingLevels || editingMarkerId !== null || deletingMarkerId !== null);
 
   function setTool(next: Tool) {
     if (tool === "pen" && next !== "pen" && pen) finishPen();
@@ -1048,6 +1059,7 @@
     <button onclick={() => (generating = screenToWorld(camera, viewport.width / 2, viewport.height / 2))}>
       Generate terrain
     </button>
+    <button onclick={() => (generatingInterior = true)}>Generate interior</button>
   </div>
   <input
     class="map-title"
@@ -1206,6 +1218,7 @@
   {/if}
 {/if}
 {#if generating}<GenerateDialog onGenerate={generate} onClose={() => (generating = null)} />{/if}
+{#if generatingInterior}<InteriorDialog onGenerate={generateInterior} onClose={() => (generatingInterior = false)} />{/if}
 {#if choosingLevels}
   <TopographyDialog onChoose={addTopographyToSelection} onClose={() => (choosingLevels = false)} />
 {/if}
