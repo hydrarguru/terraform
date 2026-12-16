@@ -1,4 +1,4 @@
-export const MARKER_TYPES = [
+export const ENTRY_MARKER_TYPES = [
   "place",
   "character",
   "faction",
@@ -16,6 +16,10 @@ export const MARKER_TYPES = [
   "forest",
   "camp",
 ] as const;
+
+export const INTERIOR_MARKER_TYPES = ["door", "stairs", "hearth", "bar"] as const;
+
+export const MARKER_TYPES = [...ENTRY_MARKER_TYPES, ...INTERIOR_MARKER_TYPES] as const;
 
 export type MarkerType = (typeof MARKER_TYPES)[number];
 

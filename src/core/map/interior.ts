@@ -1,3 +1,5 @@
+import { type Marker, type Shape, corner, newId } from "./vector";
+
 export const INTERIOR_KINDS = ["tavern", "house", "shop", "keep", "city block"] as const;
 export type InteriorKind = (typeof INTERIOR_KINDS)[number];
 
@@ -142,4 +144,60 @@ export function layoutInterior(params: {
     placeFixture(type, largest, layout.rooms[0]!),
   );
   return layout;
+}
+
+export const TILE_SIZE = 8;
+
+export type Interior = { floors: Shape[]; walls: Shape[]; markers: Marker[] };
+
+const FLOOR_FILL = "#d8c7a4";
+const LOT_FILL = "#b9b2a4";
+const WALL_STROKE = "#3b2f26";
+const WALL_WIDTH = 2;
+
+export function generateInterior(params: {
+  kind: InteriorKind;
+  size: InteriorSize;
+  seed: number;
+  origin: { x: number; y: number };
+}): Interior {
+  const layout = layoutInterior(params);
+  const left = params.origin.x - (layout.width * TILE_SIZE) / 2;
+  const top = params.origin.y - (layout.height * TILE_SIZE) / 2;
+  const at = (x: number, y: number) => ({ x: left + x * TILE_SIZE, y: top + y * TILE_SIZE });
+  const group = newId();
+  const outline = (room: Room) =>
+    [
+      at(room.x, room.y),
+      at(room.x + room.w, room.y),
+      at(room.x + room.w, room.y + room.h),
+      at(room.x, room.y + room.h),
+    ].map((point) => corner(point.x, point.y));
+  const roomShape = (room: Room, style: Pick<Shape, "fill" | "stroke" | "strokeWidth">): Shape => ({
+    id: newId(),
+    anchors: outline(room),
+    closed: true,
+    group,
+    ...style,
+  });
+  const floorFill = params.kind === "city block" ? LOT_FILL : FLOOR_FILL;
+  const doorMarkers = layout.doors.map((door) => ({
+    id: newId(),
+    type: "door" as const,
+    ...(door.horizontal ? at(door.x + 0.5, door.y) : at(door.x, door.y + 0.5)),
+  }));
+  const fixtureMarkers = layout.fixtures.map((fixture) => ({
+    id: newId(),
+    type: fixture.type,
+    ...at(fixture.x + 0.5, fixture.y + 0.5),
+  }));
+  return {
+    floors: layout.rooms.map((room) =>
+      roomShape(room, { fill: floorFill, stroke: null, strokeWidth: 0 }),
+    ),
+    walls: layout.rooms.map((room) =>
+      roomShape(room, { fill: null, stroke: WALL_STROKE, strokeWidth: WALL_WIDTH }),
+    ),
+    markers: [...doorMarkers, ...fixtureMarkers],
+  };
 }

@@ -7,8 +7,11 @@ import {
   type Layout,
   type Opening,
   type Room,
+  TILE_SIZE,
+  generateInterior,
   layoutInterior,
 } from "./interior";
+import type { Shape } from "./vector";
 
 const SEEDS = [0, 1, 7, 42, 2 ** 31];
 const BUILDINGS = INTERIOR_KINDS.filter((kind) => kind !== "city block");
@@ -145,5 +148,76 @@ describe("layoutInterior", () => {
       expect(small).toBeLessThan(medium!);
       expect(medium).toBeLessThan(large!);
     }
+  });
+});
+
+describe("generateInterior", () => {
+  const params = { kind: "tavern", size: "medium", seed: 9 } as const;
+  const origin = { x: 1000, y: -500 };
+  const layout = layoutInterior(params);
+  const interior = generateInterior({ ...params, origin });
+  const left = origin.x - (layout.width * TILE_SIZE) / 2;
+  const top = origin.y - (layout.height * TILE_SIZE) / 2;
+
+  const bounds = (shape: Shape) => {
+    const xs = shape.anchors.map((anchor) => anchor.x);
+    const ys = shape.anchors.map((anchor) => anchor.y);
+    return { x: Math.min(...xs), y: Math.min(...ys), x2: Math.max(...xs), y2: Math.max(...ys) };
+  };
+
+  const roomBounds = (room: Room) => ({
+    x: left + room.x * TILE_SIZE,
+    y: top + room.y * TILE_SIZE,
+    x2: left + (room.x + room.w) * TILE_SIZE,
+    y2: top + (room.y + room.h) * TILE_SIZE,
+  });
+
+  test("floors are one closed shape per room, in world units centred on the origin", () => {
+    expect(interior.floors).toHaveLength(layout.rooms.length);
+    interior.floors.forEach((floor, i) => {
+      expect(floor.closed).toBe(true);
+      expect(floor.fill).not.toBeNull();
+      expect(bounds(floor)).toEqual(roomBounds(layout.rooms[i]!));
+    });
+  });
+
+  test("walls outline every room with a stroke and no fill", () => {
+    expect(interior.walls).toHaveLength(layout.rooms.length);
+    interior.walls.forEach((wall, i) => {
+      expect(wall.closed).toBe(true);
+      expect(wall.fill).toBeNull();
+      expect(wall.stroke).not.toBeNull();
+      expect(wall.strokeWidth).toBeGreaterThan(0);
+      expect(bounds(wall)).toEqual(roomBounds(layout.rooms[i]!));
+    });
+  });
+
+  test("markers sit on door midpoints and fixture tiles", () => {
+    const doors = layout.doors.map((door) => ({
+      type: "door",
+      x: left + (door.x + (door.horizontal ? 0.5 : 0)) * TILE_SIZE,
+      y: top + (door.y + (door.horizontal ? 0 : 0.5)) * TILE_SIZE,
+    }));
+    const fixtures = layout.fixtures.map((fixture) => ({
+      type: fixture.type,
+      x: left + (fixture.x + 0.5) * TILE_SIZE,
+      y: top + (fixture.y + 0.5) * TILE_SIZE,
+    }));
+    expect(interior.markers.map(({ type, x, y }) => ({ type, x, y }))).toEqual([
+      ...doors,
+      ...fixtures,
+    ]);
+    expect(new Set(interior.markers.map((marker) => marker.id)).size).toBe(interior.markers.length);
+  });
+
+  test("all shapes share one group so the plan moves as a unit", () => {
+    const groups = new Set([...interior.floors, ...interior.walls].map((shape) => shape.group));
+    expect(groups.size).toBe(1);
+    expect([...groups][0]).toBeString();
+  });
+
+  test("city blocks use a different floor colour", () => {
+    const block = generateInterior({ kind: "city block", size: "small", seed: 1, origin });
+    expect(block.floors[0]!.fill).not.toBe(interior.floors[0]!.fill);
   });
 });
