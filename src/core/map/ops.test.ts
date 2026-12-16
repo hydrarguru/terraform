@@ -2,10 +2,12 @@ import { describe, expect, test } from "bun:test";
 import {
   addLayer,
   addShape,
-  deleteAnchor,
+  deleteAnchors,
+  insertAnchor,
   expandToGroups,
   findShape,
   moveAnchorPart,
+  moveAnchors,
   moveShape,
   removeLayer,
   removeShape,
@@ -98,14 +100,23 @@ describe("moveAnchorPart", () => {
   });
 });
 
-describe("deleteAnchor", () => {
+describe("deleteAnchors", () => {
   test("returns null when fewer than 2 anchors would remain", () => {
     const two = { ...shape("t"), anchors: [corner(0, 0), corner(1, 1)] };
-    expect(deleteAnchor(two, 0)).toBeNull();
+    expect(deleteAnchors(two, [0])).toBeNull();
+    expect(deleteAnchors(shape("t"), [0, 1])).toBeNull();
+  });
+
+  test("removes every listed anchor", () => {
+    const four = {
+      ...shape("f"),
+      anchors: [corner(0, 0), corner(1, 0), corner(2, 0), corner(3, 0)],
+    };
+    expect(deleteAnchors(four, [1, 3])!.anchors.map((a) => a.x)).toEqual([0, 2]);
   });
 
   test("a closed shape that drops below 3 anchors becomes open", () => {
-    const result = deleteAnchor(shape("c", true), 1)!;
+    const result = deleteAnchors(shape("c", true), [1])!;
     expect(result.anchors.length).toBe(2);
     expect(result.closed).toBe(false);
   });
@@ -317,5 +328,50 @@ describe("locked shapes", () => {
   test("can be unlocked and then edited", () => {
     const doc = setShapesLocked(lockedDoc(), ["a"], false);
     expect(removeShape(doc, "a")).not.toBe(doc);
+  });
+});
+
+describe("moveAnchors", () => {
+  test("moves only the listed anchors, keeping their handles relative", () => {
+    const base = {
+      ...shape("m"),
+      anchors: [corner(0, 0), { ...corner(10, 0), outX: 2, outY: 0 }, corner(10, 10)],
+    };
+    const moved = moveAnchors(base, [1], 5, 3);
+    expect(moved.anchors[0]).toEqual(base.anchors[0]!);
+    expect(moved.anchors[1]).toMatchObject({ x: 15, y: 3, outX: 2 });
+  });
+});
+
+describe("insertAnchor", () => {
+  test("splits a straight segment at the nearest point", () => {
+    const result = insertAnchor(shape("i"), { x: 4, y: 0.5 }, 2)!;
+    expect(result.index).toBe(1);
+    expect(result.shape.anchors.length).toBe(4);
+    expect(result.shape.anchors[1]!.x).toBeCloseTo(4, 0);
+    expect(result.shape.anchors[1]!.y).toBeCloseTo(0, 1);
+  });
+
+  test("returns null when the point is farther than the tolerance", () => {
+    expect(insertAnchor(shape("i"), { x: 5, y: 8 }, 2)).toBeNull();
+  });
+
+  test("splits the closing segment of a closed shape at the end", () => {
+    const result = insertAnchor(shape("i", true), { x: 5, y: 5 }, 1)!;
+    expect(result.index).toBe(3);
+    expect(result.shape.anchors.length).toBe(4);
+  });
+
+  test("keeps a curve's shape: the new anchor lies on the original curve", () => {
+    const curved = {
+      ...shape("i"),
+      anchors: [
+        { ...corner(0, 0), outX: 0, outY: 10 },
+        { ...corner(10, 0), inX: 0, inY: 10 },
+      ],
+    };
+    const result = insertAnchor(curved, { x: 5, y: 7.5 }, 1)!;
+    expect(result.shape.anchors[1]!.x).toBeCloseTo(5, 1);
+    expect(result.shape.anchors[1]!.y).toBeCloseTo(7.5, 1);
   });
 });

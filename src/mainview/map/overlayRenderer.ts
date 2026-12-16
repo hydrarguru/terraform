@@ -1,5 +1,4 @@
 import { type Bounds, contourShapes, shapeBounds } from "../../core/geometry/bezier";
-import type { AnchorPart } from "../../core/map/ops";
 import type { PenState } from "../../core/map/pen";
 import type { Anchor, Marker, Shape } from "../../core/map/vector";
 import { DEFAULT_MARKER_TYPE } from "../../core/map/markerTypes";
@@ -12,6 +11,8 @@ const ACCENT = "#2f7cf6";
 const LOCKED = "#f2a900";
 const HANDLE_PIXELS = 4;
 const ANCHOR_PIXELS = 4;
+export const PEN_CLOSE_PIXELS = 8;
+const MIN_ANCHORS_TO_CLOSE = 3;
 const MARKER_PIXELS = 12;
 const MARKER_ICON_PIXELS = 16;
 const MARKER_LABEL_PIXELS = 12;
@@ -29,7 +30,7 @@ export type OverlayState = {
   emphasizeSelection: boolean;
   pivot: { x: number; y: number } | null;
   showAnchors: boolean;
-  selectedAnchor: { shapeId: string; index: number; part: AnchorPart } | null;
+  selectedAnchors: { shapeId: string; indices: number[] } | null;
   pen: PenState;
   cursor: { x: number; y: number } | null;
   marquee: { start: { x: number; y: number }; end: { x: number; y: number } } | null;
@@ -58,7 +59,7 @@ function drawAnchors(
   ctx: CanvasRenderingContext2D,
   zoom: number,
   anchors: Anchor[],
-  selectedIndex: number | null,
+  selectedIndices: number[],
 ) {
   const unit = 1 / zoom;
   ctx.lineWidth = unit;
@@ -80,7 +81,7 @@ function drawAnchors(
       ctx.stroke();
     }
     const half = ANCHOR_PIXELS * unit;
-    ctx.fillStyle = index === selectedIndex ? ACCENT : "#fff";
+    ctx.fillStyle = selectedIndices.includes(index) ? ACCENT : "#fff";
     ctx.fillRect(anchor.x - half, anchor.y - half, half * 2, half * 2);
     ctx.strokeRect(anchor.x - half, anchor.y - half, half * 2, half * 2);
   });
@@ -270,7 +271,7 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, state: OverlayState) 
     }
     if (state.showAnchors) {
       const selected =
-        state.selectedAnchor?.shapeId === shape.id ? state.selectedAnchor.index : null;
+        state.selectedAnchors?.shapeId === shape.id ? state.selectedAnchors.indices : [];
       drawAnchors(ctx, camera.zoom, shape.anchors, selected);
     }
   }
@@ -305,7 +306,21 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, state: OverlayState) 
       ctx.stroke();
       ctx.setLineDash([]);
     }
-    drawAnchors(ctx, camera.zoom, pen.anchors, pen.anchors.length - 1);
+    drawAnchors(ctx, camera.zoom, pen.anchors, [pen.anchors.length - 1]);
+    const first = pen.anchors[0]!;
+    const closing =
+      pen.anchors.length >= MIN_ANCHORS_TO_CLOSE &&
+      state.cursor !== null &&
+      Math.hypot(state.cursor.x - first.x, state.cursor.y - first.y) <= PEN_CLOSE_PIXELS * unit;
+    ctx.beginPath();
+    ctx.arc(first.x, first.y, PEN_CLOSE_PIXELS * unit, 0, Math.PI * 2);
+    ctx.lineWidth = unit * 1.5;
+    ctx.strokeStyle = ACCENT;
+    if (closing) {
+      ctx.fillStyle = `${ACCENT}44`;
+      ctx.fill();
+    }
+    ctx.stroke();
   }
 
   if (state.marquee) {
