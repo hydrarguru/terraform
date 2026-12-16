@@ -7,8 +7,11 @@ import {
   type Layout,
   type Opening,
   type Room,
+  FURNITURE_TYPES,
   TILE_SIZE,
+  furnitureShapes,
   generateInterior,
+  nextFurnitureType,
   layoutInterior,
 } from "./interior";
 import type { Shape } from "./vector";
@@ -142,6 +145,48 @@ describe("layoutInterior", () => {
     });
   });
 
+  test("furniture sits inside a room on a free tile, clear of doors and fixtures", () => {
+    everyPlan((layout) => {
+      const blocked = new Set(layout.fixtures.map((fixture) => `${fixture.x},${fixture.y}`));
+      for (const door of layout.doors)
+        for (const [x, y] of door.horizontal
+          ? [
+              [door.x, door.y - 1],
+              [door.x, door.y],
+            ]
+          : [
+              [door.x - 1, door.y],
+              [door.x, door.y],
+            ])
+          blocked.add(`${x},${y}`);
+      const seen = new Set<string>();
+      for (const { x, y } of layout.furniture) {
+        const key = `${x},${y}`;
+        expect(roomAt(layout, x, y)).toBeGreaterThanOrEqual(0);
+        expect(blocked.has(key)).toBe(false);
+        expect(seen.has(key)).toBe(false);
+        seen.add(key);
+      }
+    });
+  });
+
+  test("buildings are furnished and city blocks are not", () => {
+    everyPlan((layout) => expect(layout.furniture.length).toBeGreaterThan(0), BUILDINGS);
+    everyPlan((layout) => expect(layout.furniture).toEqual([]), ["city block"]);
+  });
+
+  test("every chair sits beside a table", () => {
+    everyPlan((layout) => {
+      for (const chair of layout.furniture.filter((item) => item.type === "chair"))
+        expect(
+          layout.furniture.some(
+            (item) =>
+              item.type === "table" && item.y === chair.y && Math.abs(item.x - chair.x) === 1,
+          ),
+        ).toBe(true);
+    }, BUILDINGS);
+  });
+
   test("larger sizes give a larger footprint", () => {
     for (const kind of INTERIOR_KINDS) {
       const [small, medium, large] = INTERIOR_SIZES.map((size) => {
@@ -234,6 +279,22 @@ describe("generateInterior", () => {
         expect(box.y).toBeGreaterThanOrEqual(top + fixture.y * TILE_SIZE);
         expect(box.y2).toBeLessThanOrEqual(top + (fixture.y + 1) * TILE_SIZE);
       }
+    }
+  });
+
+  test("furniture is drawn as named details inside its tile", () => {
+    expect(layout.furniture.length).toBeGreaterThan(0);
+    for (const item of layout.furniture) {
+      const name = item.type[0]!.toUpperCase() + item.type.slice(1);
+      const inTile = named(name)
+        .map(bounds)
+        .filter(
+          (box) => box.x >= left + item.x * TILE_SIZE && box.x2 <= left + (item.x + 1) * TILE_SIZE,
+        )
+        .filter(
+          (box) => box.y >= top + item.y * TILE_SIZE && box.y2 <= top + (item.y + 1) * TILE_SIZE,
+        );
+      expect(inTile.length).toBeGreaterThan(0);
     }
   });
 
@@ -338,5 +399,36 @@ describe("interior options", () => {
     expect(a).toEqual(layoutInterior({ ...base, rooms: 5, roomSize: 2 }));
     const inner = a.doors.filter((door) => !onBoundary(a, door));
     expect(inner).toHaveLength(a.rooms.length - 1);
+  });
+});
+
+describe("placing furniture", () => {
+  const topLeft = { x: 100, y: -40 };
+
+  test("every type draws named shapes inside its tile", () => {
+    for (const type of FURNITURE_TYPES) {
+      const shapes = furnitureShapes(type, topLeft);
+      expect(shapes.length).toBeGreaterThan(0);
+      for (const shape of shapes) {
+        expect(shape.name).toBe(type[0]!.toUpperCase() + type.slice(1));
+        for (const { x, y } of shape.anchors) {
+          expect(x).toBeGreaterThanOrEqual(topLeft.x);
+          expect(x).toBeLessThanOrEqual(topLeft.x + TILE_SIZE);
+          expect(y).toBeGreaterThanOrEqual(topLeft.y);
+          expect(y).toBeLessThanOrEqual(topLeft.y + TILE_SIZE);
+        }
+      }
+    }
+  });
+
+  test("the shapes of one piece share a group of their own", () => {
+    const [bed, other] = [furnitureShapes("bed", topLeft), furnitureShapes("bed", topLeft)];
+    expect(new Set(bed.map((shape) => shape.group)).size).toBe(1);
+    expect(bed[0]!.group).not.toBe(other[0]!.group);
+  });
+
+  test("cycling wraps in both directions", () => {
+    expect(nextFurnitureType(FURNITURE_TYPES.at(-1)!, 1)).toBe(FURNITURE_TYPES[0]);
+    expect(nextFurnitureType(FURNITURE_TYPES[0], -1)).toBe(FURNITURE_TYPES.at(-1));
   });
 });

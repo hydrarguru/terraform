@@ -47,10 +47,13 @@
     reorderLayer,
     selectionCenter,
     setLayerFlag,
+    DETAILS_LAYER,
     transformShapes,
     setShapesLocked,
     updateShape,
   } from "../../core/map/ops";
+  import { FURNITURE_TYPES, type FurnitureType, TILE_SIZE, furnitureShapes, nextFurnitureType } from "../../core/map/interior";
+  import FurnitureBar from "./FurnitureBar.svelte";
   import { PRIMITIVE_KINDS, type PrimitiveKind, nextPrimitiveKind, primitiveAnchors } from "../../core/map/primitives";
   import { type PenState, penDrag, penFinish, penPress, penUndo } from "../../core/map/pen";
   import { anchorsInRect, nearestShapeCenter, pickAnchorPart, pickShape, selectableIds } from "../../core/map/pick";
@@ -114,6 +117,7 @@
     barStart,
     layersPane,
     hostDialogOpen = false,
+    interior = false,
   }: {
     sidebarOpen: boolean;
     onToggleSidebar: () => void;
@@ -129,6 +133,7 @@
     barStart?: Snippet<[MapHost]>;
     layersPane?: Snippet<[MapHost]>;
     hostDialogOpen?: boolean;
+    interior?: boolean;
   } = $props();
 
   const DEFAULT_NAME = "Map";
@@ -163,6 +168,7 @@
   let selectedAnchors = $state.raw<AnchorSelection>({});
   let selectedMarkerId = $state<string | null>(null);
   let markerType = $state<MarkerType>(DEFAULT_MARKER_TYPE);
+  let furnitureType = $state<FurnitureType>(FURNITURE_TYPES[0]);
   let editingMarkerId = $state<string | null>(null);
   let deletingMarkerId = $state<string | null>(null);
   let primitiveKind = $state<PrimitiveKind>(PRIMITIVE_KINDS[0]);
@@ -465,7 +471,7 @@
 
   const overlayCursor = $derived.by(() => {
     if (cursorMode !== "custom") return panning ? "grabbing" : undefined;
-    return cursorStyle(panning ? "hand" : tool, activeColor, cursorFill === "filled", markerType);
+    return cursorStyle(panning ? "hand" : tool, activeColor, cursorFill === "filled", markerType, furnitureType);
   });
 
   const singleObjectSelected = $derived(
@@ -656,6 +662,15 @@
     selectedIds = [];
     commit(added.doc);
     editingMarkerId = added.id;
+  }
+
+  function pressFurnitureTool(point: Point) {
+    const layer = doc.layers.find((candidate) => candidate.name === DETAILS_LAYER) ?? activeLayer();
+    if (!layer || layer.locked || !layer.visible) return;
+    const half = TILE_SIZE / 2;
+    const shapes = furnitureShapes(furnitureType, { x: point.x - half, y: point.y - half });
+    commit(shapes.reduce((next, shape) => addShape(next, layer.id, shape), doc));
+    selectedIds = shapes.map((shape) => shape.id);
   }
 
   function markerAt(point: Point): string | null {
@@ -869,6 +884,7 @@
     }
     const point = worldPoint(event);
     if (tool === "marker") pressMarkerTool(point);
+    else if (tool === "furniture") pressFurnitureTool(point);
     else if (tool === "select") pressSelect(point, event.shiftKey);
     else if (tool === "direct") pressDirect(point, event.shiftKey);
     else if (tool === "rotate" || tool === "scale") pressTransform(point, tool);
@@ -1029,6 +1045,9 @@
     } else if (key === "m") {
       if (tool === "marker") markerType = nextMarkerType(markerType, event.shiftKey ? -1 : 1);
       else setTool("marker");
+    } else if (key === "f" && interior) {
+      if (tool === "furniture") furnitureType = nextFurnitureType(furnitureType, event.shiftKey ? -1 : 1);
+      else setTool("furniture");
     } else if (key === "u") {
       if (tool === "shape") primitiveKind = nextPrimitiveKind(primitiveKind, event.shiftKey ? -1 : 1);
       else setTool("shape");
@@ -1166,8 +1185,9 @@
     onpointercancel={onPointerUp}
     ondblclick={onDoubleClick}
   ></canvas>
-  <Toolbar {tool} onChange={setTool} {markerType} {primitiveKind} />
+  <Toolbar {tool} onChange={setTool} {markerType} {primitiveKind} {furnitureType} {interior} />
   {#if tool === "marker"}<MarkerBar type={markerType} onChange={(type) => (markerType = type)} />{/if}
+  {#if tool === "furniture"}<FurnitureBar type={furnitureType} onChange={(type) => (furnitureType = type)} />{/if}
   {#if tool === "shape"}<ShapeBar kind={primitiveKind} onChange={(kind) => (primitiveKind = kind)} />{/if}
   {#if firstSelected}
     <PropertiesBar

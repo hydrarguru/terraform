@@ -11,7 +11,7 @@
     ...canvasProps
   }: { onBackToWorld: () => void } & Omit<
     ComponentProps<typeof MapCanvas>,
-    "barStart" | "layersPane" | "hostDialogOpen"
+    "barStart" | "layersPane" | "hostDialogOpen" | "interior"
   > = $props();
 
   let canvas = $state<{ flush(): Promise<void> }>();
@@ -26,7 +26,7 @@
   }
 </script>
 
-<MapCanvas {...canvasProps} bind:this={canvas} hostDialogOpen={generating}>
+<MapCanvas {...canvasProps} bind:this={canvas} hostDialogOpen={generating} interior>
   {#snippet barStart(host)}
     <button onclick={onBackToWorld}>Back to world map</button>
     <button onclick={() => (generating = true)}>Generate interior</button>

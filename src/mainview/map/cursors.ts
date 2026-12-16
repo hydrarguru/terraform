@@ -1,3 +1,4 @@
+import { DEFAULT_FURNITURE_TYPE, type FurnitureType } from "../../core/map/interior";
 import { DEFAULT_MARKER_TYPE, type MarkerType } from "../../core/map/markerTypes";
 import { markerIconPaths } from "./markerIcons";
 import type { Tool } from "./Toolbar.svelte";
@@ -10,7 +11,7 @@ type Icon = {
   hotspot: [number, number];
 };
 
-const ICONS: Record<Exclude<Tool, "marker">, Icon> = {
+const ICONS: Record<Exclude<Tool, "marker" | "furniture">, Icon> = {
   select: {
     lines: "",
     fillable:
@@ -64,6 +65,24 @@ const ICONS: Record<Exclude<Tool, "marker">, Icon> = {
   },
 };
 
+const FURNITURE_LINES: Record<FurnitureType, string> = {
+  table: '<rect x="2" y="5" width="20" height="14" rx="2"/>',
+  chair:
+    '<path d="M19 9V6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v3"/><path d="M3 16a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v1.5a.5.5 0 0 1-.5.5h-9a.5.5 0 0 1-.5-.5V11a2 2 0 0 0-4 0z"/><path d="M5 18v2M19 18v2"/>',
+  bed: '<path d="M2 20v-8a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v8"/><path d="M4 10V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4"/><path d="M12 4v6M2 18h20"/>',
+  chest:
+    '<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><polyline points="3.29 7 12 12 20.71 7"/><path d="m7.5 4.27 9 5.15"/>',
+  shelf: '<path d="m16 6 4 14M12 6v14M8 8v12M4 4v16"/>',
+  barrel: '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/>',
+};
+
+const furnitureIcon = (type: FurnitureType): Icon => ({
+  lines: FURNITURE_LINES[type],
+  fillable: "",
+  filledExtra: "",
+  hotspot: [12, 12],
+});
+
 const HALO = "#000";
 
 const markerIcon = (type: MarkerType): Icon => ({
@@ -80,9 +99,14 @@ export function cursorStyle(
   color: string,
   filled = false,
   markerType: MarkerType = DEFAULT_MARKER_TYPE,
+  furnitureType: FurnitureType = DEFAULT_FURNITURE_TYPE,
 ): string {
   const { lines, fillable, filledExtra, solid, hotspot } =
-    tool === "marker" ? markerIcon(markerType) : ICONS[tool];
+    tool === "marker"
+      ? markerIcon(markerType)
+      : tool === "furniture"
+        ? furnitureIcon(furnitureType)
+        : ICONS[tool];
   const extra = filled ? filledExtra : "";
   const layer = (stroke: string, width: number, fill: string) =>
     `<g stroke="${stroke}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"><g fill="${solid ? fill : "none"}">${lines}</g><g fill="${fill}">${fillable}${extra}</g></g>`;
