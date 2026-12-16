@@ -4,6 +4,7 @@
   import { fade, fly } from "svelte/transition";
   import { modal } from "../ui/keyboard";
   import type { EntrySummary } from "../../shared/api";
+  import type { EntryType } from "../../core/entries/entry";
   import { DEFAULT_MARKER_TYPE, MARKER_TYPES, type MarkerType } from "../../core/map/markerTypes";
   import MarkerGlyph from "../map/MarkerGlyph.svelte";
   import Select from "../ui/Select.svelte";
@@ -14,6 +15,7 @@
     label,
     type,
     onSave,
+    onCreateEntry,
     onCancel,
   }: {
     entries: EntrySummary[];
@@ -21,12 +23,16 @@
     label: string;
     type: MarkerType | undefined;
     onSave: (patch: { entry?: string; label?: string; type: MarkerType }) => void;
+    onCreateEntry: (name: string, type: EntryType) => Promise<string | null>;
     onCancel: () => void;
   } = $props();
 
   let chosen = $state(untrack(() => entry ?? ""));
   let text = $state(untrack(() => label));
   let chosenType = $state<MarkerType>(untrack(() => type ?? DEFAULT_MARKER_TYPE));
+  let createEntry = $state(false);
+  let error = $state<string | null>(null);
+  const creating = $derived(createEntry && chosen === "" && text.trim() !== "");
   const typeOptions = MARKER_TYPES.map((value) => ({ value, label: value[0]!.toUpperCase() + value.slice(1) }));
 
   const options = $derived([
@@ -35,9 +41,16 @@
     ...entries.map((e) => ({ value: e.name, label: e.name })),
   ]);
 
-  function submit(event: SubmitEvent) {
+  async function submit(event: SubmitEvent) {
     event.preventDefault();
-    onSave({ entry: chosen || undefined, label: text.trim() || undefined, type: chosenType });
+    const label = text.trim();
+    if (creating) {
+      error = await onCreateEntry(label, chosenType);
+      if (error) return;
+      onSave({ entry: label, label, type: chosenType });
+      return;
+    }
+    onSave({ entry: chosen || undefined, label: label || undefined, type: chosenType });
   }
 </script>
 
@@ -61,6 +74,13 @@
         Entry
         <Select bind:value={chosen} label="Entry" {options} />
       </label>
+      {#if chosen === ""}
+        <label class="check">
+          <input type="checkbox" bind:checked={createEntry} disabled={text.trim() === ""} />
+          Create a new entry named after the label
+        </label>
+      {/if}
+      {#if error}<p class="error">{error}</p>{/if}
       <div class="row">
         <button type="button" onclick={onCancel}>Cancel</button>
         <button type="submit" class="primary">Save</button>

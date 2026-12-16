@@ -256,3 +256,87 @@ describe("generateInterior", () => {
     expect(block.floors[0]!.fill).not.toBe(interior.floors[0]!.fill);
   });
 });
+
+describe("interior options", () => {
+  const base = { kind: "house", size: "large", seed: 3 } as const;
+  const doorKey = (door: Opening) => `${door.x},${door.y},${door.horizontal}`;
+  const outer = (layout: Layout) => layout.doors.filter((door) => onBoundary(layout, door));
+
+  test("defaults leave the layout unchanged and add no windows", () => {
+    expect(layoutInterior({ ...base, exits: 1, extraDoors: 0, windows: 0, roomSize: 1 })).toEqual(
+      layoutInterior(base),
+    );
+    expect(layoutInterior(base).windows).toEqual([]);
+  });
+
+  test("larger rooms mean fewer rooms", () => {
+    const small = layoutInterior({ ...base, roomSize: 0.5 }).rooms.length;
+    const big = layoutInterior({ ...base, roomSize: 2 }).rooms.length;
+    expect(big).toBeLessThan(small);
+  });
+
+  test("exits sets the number of outside doors, capped by the room count", () => {
+    for (const seed of SEEDS) {
+      const layout = layoutInterior({ ...base, seed, exits: 3 });
+      expect(outer(layout).length).toBe(Math.min(3, layout.rooms.length));
+    }
+  });
+
+  test("extra doors add connections between neighbouring rooms without duplicates", () => {
+    const none = layoutInterior(base);
+    const more = layoutInterior({ ...base, extraDoors: 1 });
+    expect(more.doors.length).toBeGreaterThan(none.doors.length);
+    expect(new Set(more.doors.map(doorKey)).size).toBe(more.doors.length);
+    for (const door of more.doors.filter((candidate) => !onBoundary(more, candidate))) {
+      const [a, b] = sides(more, door);
+      expect(a).toBeGreaterThanOrEqual(0);
+      expect(b).toBeGreaterThanOrEqual(0);
+      expect(a).not.toBe(b);
+    }
+  });
+
+  test("windows sit on the outer wall, never on a door, and scale with density", () => {
+    const few = layoutInterior({ ...base, windows: 0.2 });
+    const many = layoutInterior({ ...base, windows: 1 });
+    expect(many.windows.length).toBeGreaterThan(few.windows.length);
+    const doors = new Set(many.doors.map(doorKey));
+    for (const window of many.windows) {
+      expect(onBoundary(many, window)).toBe(true);
+      expect(doors.has(doorKey(window))).toBe(false);
+    }
+  });
+
+  test("windows are drawn as named details", () => {
+    const interior = generateInterior({ ...base, windows: 1, origin: { x: 0, y: 0 } });
+    expect(interior.details.filter((shape) => shape.name === "Window").length).toBe(
+      layoutInterior({ ...base, windows: 1 }).windows.length,
+    );
+  });
+
+  test("rooms asks for a room count and tiles the footprint with it", () => {
+    for (const kind of INTERIOR_KINDS)
+      for (const seed of SEEDS) {
+        const layout = layoutInterior({ kind, size: "large", seed, rooms: 4 });
+        expect(layout.rooms).toHaveLength(4);
+        expect(layout.rooms.reduce((sum, room) => sum + area(room), 0)).toBe(
+          layout.width * layout.height,
+        );
+        layout.rooms.forEach((room, i) =>
+          layout.rooms.slice(i + 1).forEach((other) => expect(overlaps(room, other)).toBe(false)),
+        );
+      }
+  });
+
+  test("rooms is a cap when the footprint cannot be split that far", () => {
+    const layout = layoutInterior({ kind: "house", size: "small", seed: 1, rooms: 16 });
+    expect(layout.rooms.length).toBeGreaterThan(1);
+    expect(layout.rooms.length).toBeLessThan(16);
+  });
+
+  test("rooms ignores room size, and the plan stays connected", () => {
+    const a = layoutInterior({ ...base, rooms: 5, roomSize: 0.5 });
+    expect(a).toEqual(layoutInterior({ ...base, rooms: 5, roomSize: 2 }));
+    const inner = a.doors.filter((door) => !onBoundary(a, door));
+    expect(inner).toHaveLength(a.rooms.length - 1);
+  });
+});

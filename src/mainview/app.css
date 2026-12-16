@@ -1180,6 +1180,17 @@ input:focus-visible {
   color: var(--color-muted);
 }
 
+.dialog label.check {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.dialog label.check input {
+  width: auto;
+  flex: none;
+}
+
 .dialog .select-trigger {
   justify-content: flex-start;
   border-color: var(--color-muted);
