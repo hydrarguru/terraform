@@ -16,6 +16,7 @@
     deleteAnchors,
     insertAnchor,
     expandToGroups,
+    bandIdsOf,
     findShape,
     moveAnchorPart,
     moveAnchors,
@@ -468,7 +469,7 @@
 
   function mergeInto(target: string | null) {
     const merged = lands.length > 0 ? unionShapes(lands, lakes) : unionShapes(lakes);
-    const removeIds = mergeSources.map((shape) => shape.id);
+    const removeIds = [...mergeSources.map((shape) => shape.id), ...bandIdsOf(doc, mergeSources)];
     if (target === null) {
       commit(replaceShapes(doc, removeIds, merged));
     } else {
