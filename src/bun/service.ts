@@ -62,6 +62,8 @@ export function createService(
       const plan = planRename(entries, oldName, newName);
       if ("error" in plan) return plan;
       const [renamed, ...linking] = plan;
+      // Moved first: a retry after a later failure finds the map already in place.
+      await world.renameMapSvg(oldName, newName);
       for (const entry of linking) await world.writeEntry(entry);
       await world.writeEntry(renamed!);
       await world.deleteEntry(oldName);
@@ -78,9 +80,9 @@ export function createService(
       return (await index()).unresolved();
     },
 
-    readMapSvg: () => world.readMapSvg(),
+    readMapSvg: ({ name }) => world.readMapSvg(name),
 
-    writeMapSvg: ({ svg }) => world.writeMapSvg(svg),
+    writeMapSvg: ({ svg, name }) => world.writeMapSvg(svg, name),
 
     async tags() {
       return (await index()).tags();

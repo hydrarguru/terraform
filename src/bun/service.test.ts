@@ -138,6 +138,22 @@ describe("rename", () => {
     expect((await service.read({ name: "B" })).body).toBe("[[New]]");
   });
 
+  test("moves the entry's interior map along with it", async () => {
+    const { service } = await setup();
+    await service.save({ entry: withBody("Old", "me") });
+    await service.writeMapSvg({ svg: "<svg>inn</svg>", name: "Old" });
+    expect(await service.rename({ oldName: "Old", newName: "New" })).toEqual({ ok: true });
+    expect(await service.readMapSvg({ name: "Old" })).toBeNull();
+    expect(await service.readMapSvg({ name: "New" })).toBe("<svg>inn</svg>");
+  });
+
+  test("an entry without an interior map still renames", async () => {
+    const { service } = await setup();
+    await service.save({ entry: withBody("Old", "me") });
+    expect(await service.rename({ oldName: "Old", newName: "New" })).toEqual({ ok: true });
+    expect(await service.readMapSvg({ name: "New" })).toBeNull();
+  });
+
   test("an unknown entry returns an error", async () => {
     const { service } = await setup();
     expect(await service.rename({ oldName: "Nope", newName: "New" })).toEqual({ error: "missing" });

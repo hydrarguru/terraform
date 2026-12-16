@@ -146,3 +146,46 @@ describe("map svg", () => {
     expect(await readdir(join(root, "maps"))).toEqual(["map.svg"]);
   });
 });
+
+describe("interior map svg", () => {
+  test("a named map round-trips and leaves the world map alone", async () => {
+    const world = await openWorld(root);
+    await world.writeMapSvg("<svg>world</svg>");
+    await world.writeMapSvg("<svg>inn</svg>", "Inn");
+    expect(await world.readMapSvg("Inn")).toBe("<svg>inn</svg>");
+    expect(await world.readMapSvg()).toBe("<svg>world</svg>");
+  });
+
+  test("an entry named map does not overwrite the world map", async () => {
+    const world = await openWorld(root);
+    await world.writeMapSvg("<svg>world</svg>");
+    await world.writeMapSvg("<svg>entry</svg>", "Map");
+    await world.writeMapSvg("<svg>entry</svg>", "map");
+    expect(await world.readMapSvg()).toBe("<svg>world</svg>");
+  });
+
+  test("a missing named map reads as null", async () => {
+    const world = await openWorld(root);
+    expect(await world.readMapSvg("Nowhere")).toBeNull();
+  });
+
+  test("unsafe names reject and write nothing", async () => {
+    const world = await openWorld(root);
+    for (const name of ["../x", "a/b", "", "..", "a\\b"]) {
+      await expect(world.writeMapSvg("<svg/>", name)).rejects.toThrow();
+      await expect(world.readMapSvg(name)).rejects.toThrow();
+    }
+    expect((await readdir(root)).sort()).toEqual(["entries", "images"]);
+  });
+
+  test("renameMapSvg moves a named map and ignores a missing one", async () => {
+    const world = await openWorld(root);
+    await world.renameMapSvg("Ghost", "Spirit");
+    expect(await world.readMapSvg("Spirit")).toBeNull();
+    await world.writeMapSvg("<svg>inn</svg>", "Inn");
+    await world.renameMapSvg("Inn", "Tavern");
+    expect(await world.readMapSvg("Inn")).toBeNull();
+    expect(await world.readMapSvg("Tavern")).toBe("<svg>inn</svg>");
+    await expect(world.renameMapSvg("Tavern", "../x")).rejects.toThrow();
+  });
+});

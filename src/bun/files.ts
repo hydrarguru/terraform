@@ -1,5 +1,5 @@
 import { access, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
-import { join, parse } from "node:path";
+import { dirname, join, parse } from "node:path";
 import { type Entry, isValidEntryName, parseEntry, serializeEntry } from "../core/entries/entry";
 
 export { isValidEntryName };
@@ -7,6 +7,7 @@ export { isValidEntryName };
 const ENTRY_EXTENSION = ".md";
 const MAPS_DIR = "maps";
 const MAP_SVG_FILE = "map.svg";
+const INTERIORS_DIR = "interiors";
 
 export type World = {
   listEntries(): Promise<Entry[]>;
@@ -17,8 +18,9 @@ export type World = {
   renameFile(oldName: string, newName: string): Promise<void>;
   saveImage(fileName: string, data: Uint8Array): Promise<string>;
   readImage(fileName: string): Promise<Uint8Array>;
-  readMapSvg(): Promise<string | null>;
-  writeMapSvg(text: string): Promise<void>;
+  readMapSvg(name?: string): Promise<string | null>;
+  writeMapSvg(text: string, name?: string): Promise<void>;
+  renameMapSvg(oldName: string, newName: string): Promise<void>;
 };
 
 function assertValid(name: string): void {
@@ -49,23 +51,40 @@ export async function openWorld(root: string): Promise<World> {
     parseEntry(name, await readFile(entryPath(name), "utf8"));
 
   const mapsDir = join(root, MAPS_DIR);
-  const mapPath = join(mapsDir, MAP_SVG_FILE);
+  const interiorsDir = join(mapsDir, INTERIORS_DIR);
+
+  const mapPath = (name?: string) => {
+    if (name === undefined) return join(mapsDir, MAP_SVG_FILE);
+    assertValid(name);
+    return join(interiorsDir, `${name}.svg`);
+  };
 
   return {
-    async readMapSvg() {
+    async readMapSvg(name) {
       try {
-        return await readFile(mapPath, "utf8");
+        return await readFile(mapPath(name), "utf8");
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
         throw error;
       }
     },
 
-    async writeMapSvg(text) {
-      await mkdir(mapsDir, { recursive: true });
-      const temp = `${mapPath}.tmp`;
+    async writeMapSvg(text, name) {
+      const target = mapPath(name);
+      await mkdir(dirname(target), { recursive: true });
+      const temp = `${target}.tmp`;
       await writeFile(temp, text);
-      await rename(temp, mapPath);
+      await rename(temp, target);
+    },
+
+    async renameMapSvg(oldName, newName) {
+      const from = mapPath(oldName);
+      const to = mapPath(newName);
+      try {
+        await rename(from, to);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      }
     },
 
     async listEntries() {
