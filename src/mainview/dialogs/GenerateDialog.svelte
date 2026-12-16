@@ -404,6 +404,22 @@
     grid-column: 1 / -1;
   }
 
+  .generate .check {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-xs);
+  }
+
+  .check input {
+    width: auto;
+    flex: none;
+  }
+
+  .check .info {
+    flex-basis: 100%;
+  }
+
   .generate :global(.select) {
     display: flex;
   }
