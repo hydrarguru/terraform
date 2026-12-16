@@ -305,11 +305,16 @@ describe("generateInterior", () => {
     expect(stairs.filter((shape) => !shape.closed).length).toBeGreaterThan(1);
   });
 
-  test("all shapes share one group so the plan moves as a unit", () => {
-    const shapes = [...interior.floors, ...interior.walls, ...interior.details];
-    const groups = new Set(shapes.map((shape) => shape.group));
-    expect(groups.size).toBe(1);
-    expect([...groups][0]).toBeString();
+  test("the plan shares one group and each furniture piece has its own", () => {
+    const furniture = new Set(["Table", "Chair", "Bed", "Chest", "Shelf", "Barrel"]);
+    const parts = interior.details.filter((shape) => !furniture.has(shape.name ?? ""));
+    const planGroups = new Set(
+      [...interior.floors, ...interior.walls, ...parts].map((s) => s.group),
+    );
+    expect(planGroups.size).toBe(1);
+    const pieces = interior.details.filter((shape) => furniture.has(shape.name ?? ""));
+    expect(pieces.length).toBeGreaterThan(0);
+    expect(pieces.every((shape) => shape.group !== [...planGroups][0])).toBe(true);
   });
 
   test("city blocks use a different floor colour", () => {

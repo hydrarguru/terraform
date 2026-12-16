@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { ComponentProps } from "svelte";
-  import { replaceWithInterior, setLayerFlag } from "../../core/map/ops";
+  import { renameShapes, replaceWithInterior, setLayerFlag } from "../../core/map/ops";
   import { type InteriorKind, type InteriorSize, generateInterior } from "../../core/map/interior";
   import InteriorDialog from "../dialogs/InteriorDialog.svelte";
   import InteriorLayersPanel from "./InteriorLayersPanel.svelte";
@@ -40,6 +40,9 @@
       activeLayerId={host.activeLayerId}
       onSelect={host.setActiveLayer}
       onToggle={(id, flag, value) => host.commit(setLayerFlag(host.doc, id, flag, value))}
+      selectedIds={host.selectedIds}
+      onPick={host.pick}
+      onRenameShapes={(ids, name) => host.commit(renameShapes(host.doc, ids, name))}
     />
   {/snippet}
 </MapCanvas>

@@ -8,6 +8,7 @@ const TOOLS = [
   "hand",
   "rotate",
   "scale",
+  "stretch",
   "marker",
   "furniture",
 ] as const;

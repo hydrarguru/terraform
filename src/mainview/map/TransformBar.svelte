@@ -35,6 +35,7 @@
       <button title="Scale ×{step}" onclick={() => onScale(step)}>×{step}</button>
     {/each}
     <input type="number" min="0.01" step="0.1" value="1" aria-label="Scale by factor" title="Scale by any factor" onchange={applyFactor} />
+    <span title="Hold Shift while dragging to stretch the nearest side">Shift-drag stretches a side</span>
   </span>
   {/if}
 </div>
