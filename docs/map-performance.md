@@ -58,7 +58,7 @@ The [release workflow](../.github/workflows/release.yml) targets Windows. WebGL 
 and frame rate on Windows remain unverified. [The v1.17.0 release](https://github.com/hydrarguru/terraform/releases/tag/v1.17.0)
 publishes Windows x64 assets.
 
-To check Windows, repeat the packaged smoke test from `docs/3d-view-review-handoff.md` and record WebGL 2 availability and frame rate here.
+To check Windows, open a generated island and a tavern in the 3D view of the packaged app, force WebGL 2 creation to fail to confirm the 2D fallback, and record WebGL 2 availability and frame rate here.
 
 ## 3D view measurements
 
