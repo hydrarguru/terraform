@@ -39,6 +39,7 @@ export function generateIsland(
     fitErrorCells?: number;
     origin: Point;
     topography?: number;
+    material?: Shape["material"];
   } & Partial<TerrainStyle>,
 ): Shape[] {
   const {
@@ -49,6 +50,7 @@ export function generateIsland(
     fitErrorCells = DEFAULT_FIT_ERROR_CELLS,
     origin,
     topography,
+    material,
     ...style
   } = params;
   const group = newId();
@@ -74,7 +76,10 @@ export function generateIsland(
       })),
       fitErrorCells * cellSize,
     );
-  const shapesAt = (level: number, look: Pick<Shape, "fill" | "stroke" | "strokeWidth" | "role">) =>
+  const shapesAt = (
+    level: number,
+    look: Pick<Shape, "fill" | "stroke" | "strokeWidth" | "role" | "material">,
+  ) =>
     assembleRegions(
       traceContours(heights, size, level).filter(
         (ring) => Math.abs(ringArea(ring)) >= MIN_RING_AREA_CELLS,
@@ -92,7 +97,7 @@ export function generateIsland(
     fill: isLake ? WATER_FILL : LAND_FILL,
     stroke: isLake ? SHORE : COAST,
     strokeWidth: 1,
-    ...(isLake && { role: "lake" as const }),
+    ...(isLake ? { role: "lake" as const } : material && { material }),
   });
   if (topography === undefined || isLake) return coast;
   const levels = Math.max(MIN_TOPOGRAPHY_LEVELS, Math.round(topography));

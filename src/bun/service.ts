@@ -30,6 +30,10 @@ export function createService(
   | "checkForUpdate"
   | "downloadUpdate"
   | "applyUpdate"
+  | "searchPatchMaterials"
+  | "listPatchMaterials"
+  | "readPatchMaterial"
+  | "downloadPatchMaterial"
 > {
   const index = async () => buildIndex(await world.listEntries());
 

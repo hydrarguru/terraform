@@ -74,6 +74,7 @@
   import { createSceneRenderer } from "./sceneRenderer";
   import { type CursorFill, type CursorMode, type GridSize, readShowGrid, saveShowGrid } from "../state/preferences";
   import { cursorStyle } from "./cursors";
+  import MaterialBrowser from "../dialogs/MaterialBrowser.svelte";
   import GenerateDialog from "../dialogs/GenerateDialog.svelte";
   import MarkerBar from "./MarkerBar.svelte";
   import DeleteMarkerDialog from "../dialogs/DeleteMarkerDialog.svelte";
@@ -200,6 +201,7 @@
   let menu = $state<(Point & { groups: MenuGroup[] }) | null>(null);
   let actionError = $state<string | null>(null);
   let loading = $state(true);
+  let browsingMaterials = $state(false);
   let saveError = $state<string | null>(null);
 
   let camera: Camera = { x: 0, y: 0, zoom: 1 };
@@ -218,7 +220,7 @@
   let sceneDirty = false;
   let overlayDirty = false;
 
-  const renderer = createSceneRenderer();
+  const renderer = createSceneRenderer(() => invalidate(true));
 
   const saver = createDebouncedSaver(async () => {
     try {
@@ -329,7 +331,7 @@
 
   function restyle(patch: StylePatch) {
     style = { ...style, ...Object.fromEntries(Object.entries(patch).filter(([, value]) => value !== null)) };
-    commit(selectedIds.reduce((next, id) => updateShape(next, id, (shape) => ({ ...shape, ...patch })), doc));
+    commit(selectedIds.reduce((next, id) => updateShape(next, id, (shape) => ({ ...shape, ...patch, ...("fill" in patch && { material: undefined }) })), doc));
   }
 
   function removeLayerAndActivateNeighbour(layerId: string) {
@@ -420,6 +422,7 @@
         );
         const fresh = await generateInWorker({
           ...members[0]!.shape.terrain!,
+          material: members.find(({ shape }) => !shape.role)?.shape.material,
           seed: rollSeed(),
         });
         const withoutOld = members.reduce((next, { shape }) => removeShape(next, shape.id), doc);
@@ -1145,7 +1148,7 @@
     invalidate(true);
   }
 
-  const dialogOpen = $derived(generating !== null || hostDialogOpen || choosingInterior || mergeChoice || choosingLevels || editingMarkerId !== null || deletingMarkerId !== null);
+  const dialogOpen = $derived(generating !== null || browsingMaterials || hostDialogOpen || choosingInterior || mergeChoice || choosingLevels || editingMarkerId !== null || deletingMarkerId !== null);
 
   function setTool(next: Tool) {
     if (tool === "pen" && next !== "pen" && pen) finishPen();
@@ -1202,7 +1205,7 @@
         Interior maps
       </button>
     {/if}
-
+    <button type="button" aria-haspopup="dialog" title="Open Material Browser" onclick={() => (browsingMaterials = true)}>Materials</button>
   </div>
   <input
     class="map-title"
@@ -1368,6 +1371,7 @@
     />
   {/if}
 {/if}
+{#if browsingMaterials}<MaterialBrowser onClose={() => (browsingMaterials = false)} />{/if}
 {#if generating}<GenerateDialog onGenerate={generate} onClose={() => (generating = null)} />{/if}
 {#if choosingInterior}
   <OpenInteriorDialog {entries} onChoose={onOpenMap} onClose={() => (choosingInterior = false)} />

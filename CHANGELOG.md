@@ -8,6 +8,8 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 
 ### Added
 
+- Map: browse and download Patch materials in Material Browser, then use them offline in the terrain and interior generators.
+
 - Entries: only place, city, castle, port, ruins, village, temple, tavern and dungeon entries can have an interior map. Other types no longer show the interior controls.
 - Entries: a Preview interior button shows the entry's interior map in a pane on the right. It is greyed out when the entry has no interior drawn.
 - Map: Ungroup in the context menu splits grouped shapes apart.

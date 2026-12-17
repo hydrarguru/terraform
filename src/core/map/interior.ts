@@ -386,7 +386,7 @@ const WINDOW_FILL = "#a9c7d8";
 const WINDOW_INSET = 0.25;
 
 type Point = { x: number; y: number };
-type Style = Pick<Shape, "fill" | "stroke" | "strokeWidth">;
+type Style = Pick<Shape, "fill" | "stroke" | "strokeWidth" | "material">;
 
 const WALL: Style = { fill: null, stroke: WALL_STROKE, strokeWidth: WALL_WIDTH };
 const LINE: Style = { fill: null, stroke: WALL_STROKE, strokeWidth: DETAIL_WIDTH };
@@ -433,6 +433,7 @@ export function generateInterior(
     size: InteriorSize;
     seed: number;
     origin: { x: number; y: number };
+    material?: Shape["material"];
   } & InteriorOptions,
 ): Interior {
   const layout = layoutInterior(params);
@@ -509,7 +510,9 @@ export function generateInterior(
   };
 
   return {
-    floors: layout.rooms.map((room) => roomBox(room, floor)),
+    floors: layout.rooms.map((room) =>
+      roomBox(room, { ...floor, ...(params.material && { material: params.material }) }),
+    ),
     walls: layout.rooms.map((room) => roomBox(room, WALL)),
     details: [
       ...layout.doors.flatMap(door),

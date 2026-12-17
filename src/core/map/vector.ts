@@ -17,12 +17,17 @@ export type TerrainSpec = {
   origin: { x: number; y: number };
 } & Partial<TerrainStyle> & { topography?: number };
 
+export const MAX_MATERIAL_TILE_LENGTH = 262144;
+
+export type Material = { tile: string; size: number };
+
 export type Shape = {
   id: string;
   anchors: Anchor[];
   holes?: Anchor[][];
   closed: boolean;
   fill: string | null;
+  material?: Material;
   stroke: string | null;
   strokeWidth: number;
   group?: string;

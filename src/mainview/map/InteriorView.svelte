@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { ComponentProps } from "svelte";
   import { renameShapes, replaceWithInterior, setLayerFlag } from "../../core/map/ops";
-  import { type InteriorKind, type InteriorSize, generateInterior } from "../../core/map/interior";
+  import { generateInterior } from "../../core/map/interior";
   import InteriorDialog from "../dialogs/InteriorDialog.svelte";
   import InteriorLayersPanel from "./InteriorLayersPanel.svelte";
   import MapCanvas, { type MapHost } from "./MapCanvas.svelte";
@@ -19,7 +19,7 @@
 
   export const flush = () => canvas?.flush() ?? Promise.resolve();
 
-  function generate(host: MapHost, params: { kind: InteriorKind; size: InteriorSize; seed: number }) {
+  function generate(host: MapHost, params: Omit<Parameters<typeof generateInterior>[0], "origin">) {
     const interior = generateInterior({ ...params, origin: host.center() });
     host.commit(replaceWithInterior(host.doc, interior));
     host.select(interior.floors.map((shape) => shape.id));

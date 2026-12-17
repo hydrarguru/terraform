@@ -1,3 +1,8 @@
+import type {
+  DownloadedPatchMaterial,
+  PatchMaterialPage,
+  SavedPatchMaterial,
+} from "./patchMaterials";
 import type { Entry, EntryType } from "../core/entries/entry";
 import type { SearchFilter } from "../core/entries/index";
 
@@ -20,6 +25,10 @@ export type Api = {
   unresolved(params: {}): Promise<{ from: string; target: string }[]>;
   readMapSvg(params: { name?: string }): Promise<string | null>;
   writeMapSvg(params: { svg: string; name?: string }): Promise<void>;
+  searchPatchMaterials(params: { query: string; cursor?: string }): Promise<PatchMaterialPage>;
+  listPatchMaterials(params: {}): Promise<SavedPatchMaterial[]>;
+  readPatchMaterial(params: { id: string }): Promise<DownloadedPatchMaterial>;
+  downloadPatchMaterial(params: { id: string }): Promise<SavedPatchMaterial>;
   tags(params: {}): Promise<{ tag: string; count: number }[]>;
   search(params: { query: string; filter?: SearchFilter }): Promise<string[]>;
   addImage(params: { fileName: string; base64: string }): Promise<string>;

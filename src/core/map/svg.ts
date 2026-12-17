@@ -1,6 +1,8 @@
 import {
   type Anchor,
   type Layer,
+  type Material,
+  MAX_MATERIAL_TILE_LENGTH,
   type Marker,
   type MapDocument,
   type Shape,
@@ -44,8 +46,9 @@ export const pathData = (shape: Shape): string =>
     ...(shape.holes ?? []).map((hole) => contourData(hole, true)),
   ].join(" ");
 
-function serializeShape(shape: Shape): string {
-  const fill = shape.fill ?? "none";
+function serializeShape(shape: Shape, materialId?: string): string {
+  const color = shape.fill ?? "none";
+  const fill = materialId ? `url(#${materialId}) ${color}` : color;
   const stroke = shape.stroke ?? "none";
   const role = shape.role ? ` data-role="${shape.role}"` : "";
   const group = shape.group ? ` data-group="${escapeText(shape.group)}"` : "";
@@ -65,16 +68,33 @@ function serializeMarker(marker: Marker): string {
   return `<circle data-id="${escapeText(marker.id)}" data-x="${round(marker.x)}" data-y="${round(marker.y)}"${type}${color}${entry}${label} r="4"/>`;
 }
 
-function serializeLayer(layer: Layer): string {
+function serializeLayer(layer: Layer, materialId: (material: Material) => string): string {
   const attributes = `data-layer-id="${escapeText(layer.id)}" data-name="${escapeText(layer.name)}" data-visible="${layer.visible}" data-locked="${layer.locked}"${layer.color ? ` data-color="${escapeText(layer.color)}"` : ""}`;
   return `<g ${attributes}>${layer.shapes
     .filter((s) => s.anchors.length >= 2)
-    .map(serializeShape)
+    .map((shape) => serializeShape(shape, shape.material && materialId(shape.material)))
     .join("")}${(layer.markers ?? []).map(serializeMarker).join("")}</g>`;
 }
 
-export const serializeSvg = (doc: MapDocument): string =>
-  `<svg xmlns="http://www.w3.org/2000/svg"${doc.name ? ` data-name="${escapeText(doc.name)}"` : ""}>${doc.layers.map(serializeLayer).join("\n")}</svg>`;
+export function serializeSvg(doc: MapDocument): string {
+  const ids = new Map<string, string>();
+  const patterns: string[] = [];
+  const layers = doc.layers.map((layer) =>
+    serializeLayer(layer, ({ tile, size }) => {
+      const key = `${size}:${tile}`;
+      const existing = ids.get(key);
+      if (existing) return existing;
+      const id = `material-${ids.size}`;
+      ids.set(key, id);
+      patterns.push(
+        `<pattern id="${id}" patternUnits="userSpaceOnUse" width="${size}" height="${size}"><image href="${escapeText(tile)}" width="${size}" height="${size}"/></pattern>`,
+      );
+      return id;
+    }),
+  );
+  const definitions = patterns.length ? `<defs>${patterns.join("")}</defs>` : "";
+  return `<svg xmlns="http://www.w3.org/2000/svg"${doc.name ? ` data-name="${escapeText(doc.name)}"` : ""}>${definitions}${layers.join("\n")}</svg>`;
+}
 
 function readAttributes(text: string): Record<string, string> {
   const attributes: Record<string, string> = {};
@@ -157,7 +177,10 @@ function parseTerrain(text: string | undefined): TerrainSpec | undefined {
   }
 }
 
-function parseShape(attributes: Record<string, string>): Shape | null {
+function parseShape(
+  attributes: Record<string, string>,
+  materials: Map<string, Material>,
+): Shape | null {
   const path = parsePath(attributes.d ?? "");
   if (!path) return null;
   const width = Number(attributes["stroke-width"]);
@@ -168,10 +191,13 @@ function parseShape(attributes: Record<string, string>): Shape | null {
     : undefined;
   const paint = (value: string | undefined) =>
     value === undefined || value === "none" ? null : value;
+  const pattern = attributes.fill?.match(/^url\(#(material-\d+)\) (.*)$/);
+  const material = pattern ? materials.get(pattern[1]!) : undefined;
   return {
     id: attributes["data-id"] || newId(),
     ...path,
-    fill: paint(attributes.fill),
+    fill: paint(pattern ? pattern[2] : attributes.fill),
+    ...(material && { material }),
     stroke: paint(attributes.stroke),
     strokeWidth: Number.isFinite(width) ? width : DEFAULT_STROKE_WIDTH,
     ...(attributes["data-name"] && { name: attributes["data-name"] }),
@@ -200,11 +226,29 @@ function parseMarker(attributes: Record<string, string>): Marker | null {
 }
 
 export function parseSvg(text: string): MapDocument {
+  const materials = new Map<string, Material>();
+  for (const [, pattern, image] of text.matchAll(
+    /<pattern\b([^>]*)>\s*<image\b([^>]*)\/>\s*<\/pattern>/g,
+  )) {
+    const { id, width } = readAttributes(pattern!);
+    const { href: tile } = readAttributes(image!);
+    const size = Number(width);
+    if (
+      id &&
+      tile &&
+      tile.length <= MAX_MATERIAL_TILE_LENGTH &&
+      /^data:image\/jpeg;base64,[a-z0-9+/]+={0,2}$/i.test(tile) &&
+      size > 0 &&
+      size <= 4096
+    ) {
+      materials.set(id, { size, tile });
+    }
+  }
   const layers: Layer[] = [];
   for (const [, openAttributes, body] of text.matchAll(/<g\b([^>]*)>([\s\S]*?)<\/g>/g)) {
     const attributes = readAttributes(openAttributes!);
     const shapes = [...body!.matchAll(/<path\b([^>]*?)\/?>/g)]
-      .map(([, pathAttributes]) => parseShape(readAttributes(pathAttributes!)))
+      .map(([, pathAttributes]) => parseShape(readAttributes(pathAttributes!), materials))
       .filter((shape): shape is Shape => shape !== null);
     const markers = [...body!.matchAll(/<circle\b([^>]*?)\/?>/g)]
       .map(([, circleAttributes]) => parseMarker(readAttributes(circleAttributes!)))

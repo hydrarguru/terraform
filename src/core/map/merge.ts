@@ -96,13 +96,14 @@ export const regionShape = (
 // curves are refitted rather than preserved; upgrade to exact polygon clipping if that shows.
 export function unionShapes(shapes: Shape[], subtract: Shape[] = []): Shape[] {
   const raster = rasterise(shapes, subtract);
-  const { fill, stroke, strokeWidth, role } = shapes[0]!;
+  const { fill, material, stroke, strokeWidth, role } = shapes[0]!;
   const regions = assembleRegions(traceContours(raster.mask, raster.size, THRESHOLD));
   const group = regions.length > 1 ? newId() : undefined;
   return regions.map((region) => ({
     id: newId(),
     ...regionShape(region, raster),
     fill,
+    ...(material && { material }),
     stroke,
     strokeWidth,
     ...(group && { group }),

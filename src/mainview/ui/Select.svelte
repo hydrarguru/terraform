@@ -11,6 +11,7 @@
     options,
     value = $bindable(),
     label,
+    disabled = false,
     class: className = "",
     icon,
     optionStyle,
@@ -18,6 +19,7 @@
     options: SelectOption<T>[];
     value: T;
     label: string;
+    disabled?: boolean;
     class?: string;
     icon?: Snippet<[T]>;
     optionStyle?: (value: T) => string;
@@ -95,6 +97,7 @@
   <button
     bind:this={trigger}
     type="button"
+    {disabled}
     class="select-trigger"
     role="combobox"
     aria-label={label}

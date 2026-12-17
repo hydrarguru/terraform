@@ -1,7 +1,7 @@
 import { type Bounds, contourShapes, shapeBounds } from "../../core/geometry/bezier";
 import { lodLevel, lodPolyline } from "../../core/geometry/simplify";
 import { createGridIndex } from "../../core/geometry/spatial";
-import type { MapDocument, Shape } from "../../core/map/vector";
+import type { MapDocument, Material, Shape } from "../../core/map/vector";
 import { type Camera, type Viewport, viewBounds } from "../../core/geometry/viewCamera";
 
 const GRID_CELL = 256;
@@ -19,10 +19,38 @@ type Placement = {
   order: number;
 };
 
-export function createSceneRenderer() {
+export function createSceneRenderer(onMaterialLoad: () => void) {
   const index = createGridIndex(GRID_CELL);
   const placements = new Map<string, Placement>();
   const paths = new WeakMap<Shape, Map<number, Path2D>>();
+
+  const textures = new Map<
+    string,
+    { image: HTMLImageElement; patterns: Map<number, CanvasPattern> }
+  >();
+
+  function patternFor(ctx: CanvasRenderingContext2D, { tile, size }: Material) {
+    let texture = textures.get(tile);
+    if (!texture) {
+      const image = new Image();
+      texture = { image, patterns: new Map() };
+      textures.set(tile, texture);
+      image.onload = onMaterialLoad;
+      image.src = tile;
+    }
+    const { image, patterns } = texture;
+    if (!image.complete || !image.naturalWidth) return null;
+    const existing = patterns.get(size);
+    if (existing) return existing;
+    const pattern = ctx.createPattern(image, "repeat");
+    if (pattern) {
+      pattern.setTransform(
+        new DOMMatrix().scale(size / image.naturalWidth, size / image.naturalHeight),
+      );
+      patterns.set(size, pattern);
+    }
+    return pattern;
+  }
 
   function exactPath(shape: Shape): Path2D {
     const path = new Path2D();
@@ -141,7 +169,7 @@ export function createSceneRenderer() {
         ctx.globalAlpha = focusLayer !== null && layer !== focusLayer ? DIMMED_ALPHA : 1;
         const path = pathFor(shape, level);
         if (shape.fill !== null) {
-          ctx.fillStyle = shape.fill;
+          ctx.fillStyle = (shape.material && patternFor(ctx, shape.material)) || shape.fill;
           ctx.fill(path, "evenodd");
         }
         if (shape.stroke !== null) {

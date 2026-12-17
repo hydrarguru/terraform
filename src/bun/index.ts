@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { Api } from "../shared/api";
 import type { TerraRPC } from "../shared/rpc";
 import { createCloseGuard } from "./closeGuard";
+import { createPatchMaterials } from "./patchMaterials";
 import { openWorld } from "./files";
 import { createService } from "./service";
 import { createUpdates } from "./updates";
@@ -37,10 +38,12 @@ async function rememberWorld(path: string): Promise<void> {
 }
 
 let worldPath: string | null = null;
+let materials: ReturnType<typeof createPatchMaterials> | null = null;
 let service: ReturnType<typeof createService> | null = null;
 
 async function useWorld(path: string): Promise<void> {
   service = createService(await openWorld(path));
+  materials = createPatchMaterials(join(path, "maps", "materials"));
   worldPath = path;
 }
 
@@ -50,6 +53,11 @@ if (lastWorld) await useWorld(lastWorld).catch(() => {});
 const requireService = () => {
   if (!service) throw new Error("No world open");
   return service;
+};
+
+const requireMaterials = () => {
+  if (!materials) throw new Error("No world open");
+  return materials;
 };
 
 const handlers: Api = {
@@ -75,6 +83,13 @@ const handlers: Api = {
   unresolved: (p) => requireService().unresolved(p),
   readMapSvg: (p) => requireService().readMapSvg(p),
   writeMapSvg: (p) => requireService().writeMapSvg(p),
+  searchPatchMaterials: ({ query, cursor }) => requireMaterials().search(query, cursor),
+  listPatchMaterials: () => requireMaterials().list(),
+  readPatchMaterial: ({ id }) => requireMaterials().readSaved(id),
+  async downloadPatchMaterial({ id }) {
+    const { title, credit } = await requireMaterials().download(id);
+    return { id, title, credit };
+  },
   tags: (p) => requireService().tags(p),
   search: (p) => requireService().search(p),
   addImage: (p) => requireService().addImage(p),

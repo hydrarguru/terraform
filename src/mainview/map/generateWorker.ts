@@ -7,6 +7,7 @@ export type GenerateParams = {
   size: number;
   origin: { x: number; y: number };
   topography?: number;
+  material?: Shape["material"];
 } & Partial<TerrainStyle>;
 export type WorkerRequest = GenerateParams & { id: number };
 type WorkerResponse = { id: number; shapes?: Shape[]; error?: string };
@@ -34,12 +35,13 @@ function getWorker() {
 export function generateInWorker(params: GenerateParams): Promise<Shape[]> {
   const id = nextId++;
   return new Promise((resolve, reject) => {
-    pending.set(id, { resolve, reject });
-    const { origin, ...rest } = params;
+    const { origin, material, ...rest } = params;
     getWorker().postMessage({
       id,
       ...rest,
+      ...(material && { material: { ...material } }),
       origin: { x: origin.x, y: origin.y },
     } satisfies WorkerRequest);
+    pending.set(id, { resolve, reject });
   });
 }
