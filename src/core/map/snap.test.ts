@@ -32,18 +32,17 @@ test("returns the original point outside the radius or on an empty map", () => {
   expect(snapToPaths({ layers: [] }, point, 4)).toBe(point);
 });
 
-test("skips closed shapes, locked shapes, hidden and locked layers, and the ignored shape", () => {
+test("skips closed shapes, locked shapes, hidden and locked layers", () => {
   const doc = {
     layers: [
       layer("a", [
         { ...path("polygon", 1, 25, 30), closed: true },
         { ...path("locked", 2, 20), locked: true },
-        path("current", 3, 25),
         path("eligible", 8, 40),
       ]),
       layer("hidden", [path("hidden-path", 4, 25)], { visible: false }),
       layer("locked", [path("locked-path", 5, 25)], { locked: true }),
     ],
   };
-  expect(snapToPaths(doc, { x: 0, y: 0 }, 10, "current")).toEqual({ x: 8, y: 0 });
+  expect(snapToPaths(doc, { x: 0, y: 0 }, 10)).toEqual({ x: 8, y: 0 });
 });

@@ -84,8 +84,10 @@ export function setShapeLineKind(
       delete plain.line;
       return plain;
     }
-    const { stroke, strokeWidth } = LINE_PRESETS[line];
-    return { ...shape, line, fill: null, material: undefined, stroke, strokeWidth };
+    const paint = shape.line
+      ? {}
+      : { stroke: LINE_PRESETS[line].stroke, strokeWidth: LINE_PRESETS[line].strokeWidth };
+    return { ...shape, ...paint, line, fill: null, material: undefined };
   });
 }
 

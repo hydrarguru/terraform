@@ -105,6 +105,22 @@ describe("editing a path kind", () => {
     expect(history.undo()).toBe(original);
   });
 
+  test("keeps customized paint when switching between kinds", () => {
+    const original = doc();
+    const road = setShapeLineKind(original, "a", "road");
+    const tinted = updateShape(road, "a", (shape) => ({
+      ...shape,
+      stroke: "#456789",
+      strokeWidth: 7,
+    }));
+    const river = setShapeLineKind(tinted, "a", "river");
+    expect(findShape(river, "a")?.shape).toMatchObject({
+      line: "river",
+      stroke: "#456789",
+      strokeWidth: 7,
+    });
+  });
+
   test("leaves closed, terrain, and locked shapes and locked layers alone", () => {
     const original = doc();
     original.layers[0]!.shapes = [
