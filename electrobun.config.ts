@@ -1,5 +1,8 @@
 import type { ElectrobunConfig } from "electrobun";
 
+const iconset = "assets/icon.iconset";
+const iconPng = `${iconset}/icon_512x512@2x.png`;
+
 export default {
   app: {
     name: "Terraform",
@@ -23,12 +26,15 @@ export default {
     watchIgnore: ["dist/**"],
     mac: {
       bundleCEF: false,
+      icons: iconset,
     },
     linux: {
       bundleCEF: false,
+      icon: iconPng,
     },
     win: {
       bundleCEF: false,
+      icon: iconPng,
     },
   },
 } satisfies ElectrobunConfig;
