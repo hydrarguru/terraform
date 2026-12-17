@@ -7,11 +7,12 @@ const MIN_ANCHORS_TO_CLOSE = 3;
 export function penPress(
   state: PenState,
   point: { x: number; y: number },
-  closeRadius: number,
+  closeRadius: number | null,
 ): { state: PenState; closed?: Anchor[] } {
   const anchors = state?.anchors ?? [];
   const first = anchors[0];
   if (
+    closeRadius !== null &&
     first &&
     anchors.length >= MIN_ANCHORS_TO_CLOSE &&
     Math.hypot(point.x - first.x, point.y - first.y) <= closeRadius

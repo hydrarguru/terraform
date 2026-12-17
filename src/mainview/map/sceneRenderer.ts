@@ -1,6 +1,7 @@
 import { type Bounds, contourShapes, shapeBounds } from "../../core/geometry/bezier";
 import { lodLevel, lodPolyline } from "../../core/geometry/simplify";
 import { createGridIndex } from "../../core/geometry/spatial";
+import { type LineRenderOptions, strokePasses } from "../../core/map/lines";
 import type { MapDocument, Material, Shape } from "../../core/map/vector";
 import { type Camera, type Viewport, viewBounds } from "../../core/geometry/viewCamera";
 
@@ -19,7 +20,7 @@ type Placement = {
   order: number;
 };
 
-export function createSceneRenderer(onMaterialLoad: () => void) {
+export function createSceneRenderer(onMaterialLoad: () => void, lineOptions?: LineRenderOptions) {
   const index = createGridIndex(GRID_CELL);
   const placements = new Map<string, Placement>();
   const paths = new WeakMap<Shape, Map<number, Path2D>>();
@@ -177,10 +178,12 @@ export function createSceneRenderer(onMaterialLoad: () => void) {
           ctx.fillStyle = (shape.material && patternFor(ctx, shape.material)) || shape.fill;
           ctx.fill(path, "evenodd");
         }
-        if (shape.stroke !== null) {
-          ctx.strokeStyle = shape.stroke;
-          ctx.lineWidth = Math.max(shape.strokeWidth, 1 / camera.zoom);
+        for (const { color, width, dash } of strokePasses(shape, camera.zoom, lineOptions)) {
+          ctx.strokeStyle = color;
+          ctx.lineWidth = width;
+          if (dash.length) ctx.setLineDash(dash);
           ctx.stroke(path);
+          if (dash.length) ctx.setLineDash([]);
         }
       }
       ctx.globalAlpha = 1;

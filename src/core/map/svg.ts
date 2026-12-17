@@ -12,6 +12,7 @@ import {
   newId,
 } from "./vector";
 import { PRESETS } from "./terrain";
+import { isLineKind } from "./lines";
 import { isMarkerType } from "./markerTypes";
 
 const DEFAULT_STROKE_WIDTH = 1;
@@ -50,6 +51,7 @@ function serializeShape(shape: Shape, materialId?: string): string {
   const color = shape.fill ?? "none";
   const fill = materialId ? `url(#${materialId}) ${color}` : color;
   const stroke = shape.stroke ?? "none";
+  const line = !shape.closed && !shape.role && shape.line ? ` data-line="${shape.line}"` : "";
   const role = shape.role ? ` data-role="${shape.role}"` : "";
   const group = shape.group ? ` data-group="${escapeText(shape.group)}"` : "";
   const terrain = shape.terrain
@@ -57,7 +59,7 @@ function serializeShape(shape: Shape, materialId?: string): string {
     : "";
   const locked = shape.locked ? ' data-locked="true"' : "";
   const name = shape.name ? ` data-name="${escapeText(shape.name)}"` : "";
-  return `<path data-id="${escapeText(shape.id)}"${name}${group}${role}${terrain}${locked} d="${pathData(shape)}" fill="${escapeText(fill)}" stroke="${escapeText(stroke)}" stroke-width="${round(shape.strokeWidth)}"${shape.holes?.length ? ' fill-rule="evenodd"' : ""}/>`;
+  return `<path data-id="${escapeText(shape.id)}"${name}${group}${role}${line}${terrain}${locked} d="${pathData(shape)}" fill="${escapeText(fill)}" stroke="${escapeText(stroke)}" stroke-width="${round(shape.strokeWidth)}"${shape.holes?.length ? ' fill-rule="evenodd"' : ""}/>`;
 }
 
 function serializeMarker(marker: Marker): string {
@@ -203,6 +205,11 @@ function parseShape(
     ...(attributes["data-name"] && { name: attributes["data-name"] }),
     ...(group && { group }),
     ...(role && { role }),
+    ...(!path.closed &&
+      !role &&
+      isLineKind(attributes["data-line"]) && {
+        line: attributes["data-line"],
+      }),
     ...(terrain && { terrain }),
     ...(attributes["data-locked"] === "true" && { locked: true }),
   };

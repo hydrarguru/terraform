@@ -164,7 +164,7 @@
 <svelte:window onpointermove={dragLayer} onpointerup={releaseLayer} onpointercancel={releaseLayer} />
 
 {#if !open}
-  <button class="layers-reopen" transition:fade={{ duration: 120 }} aria-label="Show layers" title="Show layers (L)" onclick={onToggleOpen}>
+  <button class="layers-reopen" transition:fade={{ duration: 120 }} aria-label="Show layers" title="Show layers (K)" aria-keyshortcuts="K" onclick={onToggleOpen}>
     <Layers size={16} aria-hidden="true" />
   </button>
 {:else}
@@ -200,7 +200,7 @@
           <Lock size={14} aria-hidden="true" />
         </button>
         <button aria-label="Add layer" title="Add layer" onclick={onAdd}><Plus size={14} aria-hidden="true" /></button>
-        <button aria-label="Hide layers" title="Hide layers (L)" onclick={onToggleOpen}>
+        <button aria-label="Hide layers" title="Hide layers (K)" aria-keyshortcuts="K" onclick={onToggleOpen}>
           <PanelRightClose size={14} aria-hidden="true" />
         </button>
       </span>

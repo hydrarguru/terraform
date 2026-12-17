@@ -17,6 +17,8 @@
 <script lang="ts">
   import { type Snippet, onMount, untrack } from "svelte";
   import type { Anchor, MapDocument, Shape } from "../../core/map/vector";
+  import { LINE_KINDS, LINE_PRESETS, type LineKind, nextLineKind } from "../../core/map/lines";
+  import { snapToPaths } from "../../core/map/snap";
   import { DEFAULT_MARKER_TYPE, type MarkerType, canHaveInterior, nextMarkerType } from "../../core/map/markerTypes";
   import { addMarker, findMarker, markersInShapes, moveMarker, pickMarker, removeMarker, shiftMarkers, updateMarker } from "../../core/map/markers";
   import type { EntryType } from "../../core/entries/entry";
@@ -57,6 +59,7 @@
     DETAILS_LAYER,
     transformShapes,
     setShapesLocked,
+    setShapeLineKind,
     updateShape,
   } from "../../core/map/ops";
   import { FURNITURE_TYPES, type FurnitureType, TILE_SIZE, furnitureShapes, nextFurnitureType } from "../../core/map/interior";
@@ -93,6 +96,7 @@
   import PropertiesBar, { type StylePatch } from "./PropertiesBar.svelte";
   import { IS_MAC, shortcut } from "../state/shortcuts";
   import SidebarToggle from "../shell/SidebarToggle.svelte";
+  import PathBar from "./PathBar.svelte";
   import ShapeBar from "./ShapeBar.svelte";
   import Scene3D from "./Scene3D.svelte";
   import Toolbar, { type Tool } from "./Toolbar.svelte";
@@ -112,7 +116,7 @@
     | { kind: "stretch"; base: MapDocument; ids: string[]; axis: "x" | "y"; fixed: number; from: number }
     | { kind: "marker"; base: MapDocument; id: string; grab: Point }
     | { kind: "shape"; base: MapDocument; start: Point; shape: Shape }
-    | { kind: "pen" };
+    | { kind: "pen"; offset: Point };
 
   let {
     sidebarOpen,
@@ -180,11 +184,13 @@
   let selectedAnchors = $state.raw<AnchorSelection>({});
   let selectedMarkerId = $state<string | null>(null);
   let shiftHeld = $state(false);
+  let pathKind = $state<LineKind>(LINE_KINDS[0]);
   let markerType = $state<MarkerType>(DEFAULT_MARKER_TYPE);
   let furnitureType = $state<FurnitureType>(FURNITURE_TYPES[0]);
   let editingMarkerId = $state<string | null>(null);
   let deletingMarkerId = $state<string | null>(null);
   let primitiveKind = $state<PrimitiveKind>(PRIMITIVE_KINDS[0]);
+  const drawingStroke = $derived(tool === "pen" || tool === "path");
   let pen = $state.raw<PenState>(null);
   let activeLayerId = $state(initial.layers[0]!.id);
   let style = $state({ fill: "#6a9a55", stroke: "#2d4a28", strokeWidth: 2 });
@@ -300,7 +306,8 @@
         showAnchors: tool === "direct",
         selectedAnchors,
         pen,
-        cursor: tool === "pen" ? cursor : null,
+        penCanClose: tool === "pen",
+        cursor: pen && cursor && drawingStroke ? strokePoint(cursor) : null,
         marquee: drag?.kind === "marquee" || drag?.kind === "anchorMarquee" ? drag : null,
       });
     }
@@ -336,7 +343,17 @@
 
   function restyle(patch: StylePatch) {
     style = { ...style, ...Object.fromEntries(Object.entries(patch).filter(([, value]) => value !== null)) };
-    commit(selectedIds.reduce((next, id) => updateShape(next, id, (shape) => ({ ...shape, ...patch, ...("fill" in patch && { material: undefined }) })), doc));
+    commit(selectedIds.reduce((next, id) => updateShape(next, id, (shape) => ({
+      ...shape,
+      ...patch,
+      ...("fill" in patch && { material: undefined }),
+      ...(shape.line && { fill: null }),
+    })), doc));
+  }
+
+  function restyleLineKind(kind: LineKind | undefined) {
+    const next = selectedIds.reduce((document, id) => setShapeLineKind(document, id, kind), doc);
+    if (next !== doc) commit(next);
   }
 
   function removeLayerAndActivateNeighbour(layerId: string) {
@@ -395,7 +412,8 @@
   const lakes = $derived(selectedShapes.filter((shape) => shape.closed && shape.role === "lake"));
   const hasLocked = $derived(selectedShapes.some((shape) => shape.locked));
   const allLocked = $derived(selectedShapes.length > 0 && selectedShapes.every((shape) => shape.locked));
-  const canMerge = $derived(lands.length + lakes.length >= 2 && !hasLocked);
+  const mergeSources = $derived([...lands, ...lakes]);
+  const canMerge = $derived(mergeSources.length >= 2 && !mergeSources.some((shape) => shape.locked));
   const canRegenerate = $derived(
     selectedShapes.length > 0 && !hasLocked && selectedShapes.every((shape) => shape.terrain && shape.group),
   );
@@ -406,7 +424,7 @@
   }
 
   const canAddTopography = $derived(
-    !hasLocked && selectedShapes.some((shape) => shape.closed && !shape.role),
+    lands.length > 0 && !lands.some((shape) => shape.locked),
   );
 
   function addTopographyToSelection(levels: number) {
@@ -442,7 +460,7 @@
   }
 
   function onDoubleClick(event: MouseEvent) {
-    if (tool === "pen") {
+    if (drawingStroke) {
       finishPen();
       return;
     }
@@ -562,7 +580,6 @@
     ];
   }
 
-  const mergeSources = $derived([...lands, ...lakes]);
   const mergeSourceLayers = $derived(
     doc.layers.filter((layer) => layer.shapes.some((shape) => mergeSources.includes(shape))),
   );
@@ -660,24 +677,30 @@
 
   const activeLayer = () => doc.layers.find((layer) => layer.id === activeLayerId);
 
-  function addDrawnShape(anchors: Anchor[], closed: boolean) {
+  function addDrawnShape(anchors: Anchor[], closed: boolean, line?: LineKind) {
+    const { stroke, strokeWidth } = line ? LINE_PRESETS[line] : style;
     const shape: Shape = {
       id: newId(),
       anchors,
       closed,
       fill: closed ? style.fill : null,
-      stroke: style.stroke,
-      strokeWidth: style.strokeWidth,
+      stroke,
+      strokeWidth,
+      ...(line && { line }),
     };
     commit(addShape(doc, activeLayerId, shape));
+    selectedMarkerId = null;
+    selectedAnchors = {};
     selectedIds = [shape.id];
   }
 
   function finishPen() {
     const anchors = penFinish(pen);
     pen = null;
-    if (anchors) addDrawnShape(anchors, false);
-    else invalidate(false);
+    const layer = activeLayer();
+    if (anchors && layer?.visible && !layer.locked) {
+      addDrawnShape(anchors, false, tool === "path" ? pathKind : undefined);
+    } else invalidate(false);
   }
 
   function partPosition(anchor: Anchor, part: AnchorPart): Point {
@@ -821,17 +844,22 @@
     }, additive ? base : {});
   }
 
+  function strokePoint(point: Point): Point {
+    return tool === "path" ? snapToPaths(doc, point, tolerance()) : point;
+  }
+
   function pressPen(point: Point) {
     const layer = activeLayer();
     if (!layer || layer.locked || !layer.visible) return;
-    const result = penPress(pen, point, PEN_CLOSE_PIXELS / camera.zoom);
+    const anchor = strokePoint(point);
+    const result = penPress(pen, anchor, tool === "path" ? null : PEN_CLOSE_PIXELS / camera.zoom);
     if (result.closed) {
       pen = null;
       addDrawnShape(result.closed, true);
       return;
     }
     pen = result.state;
-    drag = { kind: "pen" };
+    drag = { kind: "pen", offset: { x: anchor.x - point.x, y: anchor.y - point.y } };
     invalidate(false);
   }
 
@@ -961,7 +989,7 @@
     const point = worldPoint(event);
     cursor = point;
     if (!drag) {
-      if (tool === "pen" && pen) invalidate(false);
+      if (drawingStroke && pen) invalidate(false);
       return;
     }
     if (drag.kind === "pan") {
@@ -1008,7 +1036,7 @@
             ),
       );
     } else {
-      pen = penDrag(pen, point);
+      pen = penDrag(pen, { x: point.x + drag.offset.x, y: point.y + drag.offset.y });
       invalidate(false);
     }
   }
@@ -1091,9 +1119,10 @@
       return;
     }
     const deleteKey = key === "delete" || key === "backspace";
-    if (deleteKey && (IS_MAC ? event.metaKey : !modifier)) {
+    if (deleteKey && ((pen && !modifier) || (IS_MAC ? event.metaKey : !modifier))) {
       event.preventDefault();
-      deleteSelection();
+      if (pen) undo();
+      else deleteSelection();
     } else if (modifier && key === "z") {
       event.preventDefault();
       if (event.shiftKey) redo();
@@ -1126,9 +1155,13 @@
       selectedAnchors = {};
       setTool("select");
     } else if (key === "enter" && pen) {
+      event.preventDefault();
       finishPen();
-    } else if (key === "l") {
+    } else if (key === "k") {
       layersOpen = !layersOpen;
+    } else if (key === "l" && !interior) {
+      if (tool === "path") pathKind = nextLineKind(pathKind, event.shiftKey ? -1 : 1);
+      else setTool("path");
     } else if (key === "m") {
       if (tool === "marker") markerType = nextMarkerType(markerType, event.shiftKey ? -1 : 1);
       else setTool("marker");
@@ -1172,7 +1205,8 @@
   }
 
   function setTool(next: Tool) {
-    if (tool === "pen" && next !== "pen" && pen) finishPen();
+    if (next === "path" && interior) return;
+    if (drawingStroke && next !== tool && pen) finishPen();
     tool = next;
     invalidate(false);
   }
@@ -1299,14 +1333,17 @@
   {#if view3d}
     <Scene3D {doc} {interior} onExit={() => setView3d(false)} />
   {:else}
-    <Toolbar {tool} onChange={setTool} {markerType} {primitiveKind} {furnitureType} {interior} />
+    <Toolbar {tool} onChange={setTool} {markerType} {pathKind} {primitiveKind} {furnitureType} {interior} />
     {#if tool === "marker"}<MarkerBar type={markerType} onChange={(type) => (markerType = type)} />{/if}
     {#if tool === "furniture"}<FurnitureBar type={furnitureType} onChange={(type) => (furnitureType = type)} />{/if}
+    {#if tool === "path" && !interior}<PathBar kind={pathKind} onChange={(kind) => (pathKind = kind)} />{/if}
     {#if tool === "shape"}<ShapeBar kind={primitiveKind} onChange={(kind) => (primitiveKind = kind)} />{/if}
     {#if firstSelected}
       <PropertiesBar
         shape={firstSelected}
         onChange={restyle}
+        onLineChange={!interior && !firstSelected.closed && !firstSelected.role ? restyleLineKind : undefined}
+        lineChangeDisabled={firstSelected.locked || findShape(doc, firstSelected.id)?.layer.locked}
       />
     {/if}
     {#if tool === "rotate" || tool === "scale"}
@@ -1503,6 +1540,7 @@
   }
 
   .tool-pen,
+  .tool-path,
   .tool-shape,
   .tool-marker,
   .tool-rotate,

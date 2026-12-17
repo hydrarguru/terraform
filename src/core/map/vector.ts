@@ -1,3 +1,4 @@
+import type { LineKind } from "./lines";
 import type { MarkerType } from "./markerTypes";
 import type { Preset, TerrainStyle } from "./terrain";
 
@@ -30,6 +31,7 @@ export type Shape = {
   material?: Material;
   stroke: string | null;
   strokeWidth: number;
+  line?: LineKind;
   group?: string;
   name?: string;
   role?: "sea" | "lake" | "contour";

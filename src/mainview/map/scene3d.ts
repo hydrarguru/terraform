@@ -79,7 +79,7 @@ export function createScene3d(canvas: HTMLCanvasElement, context: WebGL2Renderin
   }
 
   controls.addEventListener("change", redraw);
-  const drapeRenderer = createSceneRenderer(() => updateTexture?.());
+  const drapeRenderer = createSceneRenderer(() => updateTexture?.(), { showAllKinds: true });
 
   function fit() {
     const box = new Box3().setFromObject(group);

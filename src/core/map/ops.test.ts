@@ -27,9 +27,12 @@ import {
   doorFrame,
   ungroupShapes,
   setShapesLocked,
+  setShapeLineKind,
   transformShapes,
   updateShape,
 } from "./ops";
+import { createHistory } from "./history";
+import { parseSvg, serializeSvg } from "./svg";
 import { generateInterior } from "./interior";
 import { type Shape, corner, layerColor } from "./vector";
 import type { MapDocument } from "./vector";
@@ -75,6 +78,68 @@ describe("shape ops", () => {
     const moved = moveShape(base, 10, -1);
     expect(moved.anchors[0]).toEqual({ ...corner(11, 0), outX: 3, outY: 4 });
     expect(moved.anchors[1]).toEqual(corner(15, 4));
+  });
+});
+
+describe("editing a path kind", () => {
+  test("assigns preset paint, keeps editable stroke changes when clearing, and saves through SVG", () => {
+    const original = doc();
+    const history = createHistory(original);
+    const road = setShapeLineKind(original, "a", "road");
+    history.commit(road);
+    expect(findShape(parseSvg(serializeSvg(road)), "a")?.shape).toMatchObject({
+      line: "road",
+      closed: false,
+      fill: null,
+      stroke: "#c9a66b",
+      strokeWidth: 3,
+    });
+    const restyled = updateShape(road, "a", (shape) => ({
+      ...shape,
+      stroke: "#456789",
+      strokeWidth: 7,
+    }));
+    const plain = setShapeLineKind(restyled, "a", undefined);
+    expect(findShape(plain, "a")?.shape).toMatchObject({ stroke: "#456789", strokeWidth: 7 });
+    expect(findShape(plain, "a")?.shape).not.toHaveProperty("line");
+    expect(history.undo()).toBe(original);
+  });
+
+  test("keeps customized paint when switching between kinds", () => {
+    const original = doc();
+    const road = setShapeLineKind(original, "a", "road");
+    const tinted = updateShape(road, "a", (shape) => ({
+      ...shape,
+      stroke: "#456789",
+      strokeWidth: 7,
+    }));
+    const river = setShapeLineKind(tinted, "a", "river");
+    expect(findShape(river, "a")?.shape).toMatchObject({
+      line: "river",
+      stroke: "#456789",
+      strokeWidth: 7,
+    });
+  });
+
+  test("leaves closed, terrain, and locked shapes and locked layers alone", () => {
+    const original = doc();
+    original.layers[0]!.shapes = [
+      shape("closed", true),
+      { ...shape("contour"), role: "contour" },
+      { ...shape("locked"), locked: true },
+    ];
+    original.layers[1]!.locked = true;
+    for (const id of ["closed", "contour", "locked", "c", "missing"]) {
+      expect(setShapeLineKind(original, id, "road")).toBe(original);
+    }
+  });
+
+  test("preserves the customized paint when the kind is already selected", () => {
+    const original = doc();
+    const road = { ...original.layers[0]!.shapes[0]!, line: "road" as const, stroke: "#123456" };
+    original.layers[0]!.shapes[0] = road;
+    expect(setShapeLineKind(original, "a", "road")).toBe(original);
+    expect(setShapeLineKind(original, "b", undefined)).toBe(original);
   });
 });
 
@@ -447,11 +512,23 @@ describe("addTopography", () => {
     expect(shapes[0]!.terrain!.topography).toBe(3);
   });
 
+  test("a selected road does not change the bands around selected land", () => {
+    const island = land("island", { group: "terrain" });
+    const road: Shape = { ...land("road"), closed: false, line: "road", fill: null };
+    const bands = (doc: MapDocument) =>
+      doc.layers[0]!.shapes.filter(({ role }) => role === "contour").map(({ anchors }) => anchors);
+    const plain = addTopography(layerOf([island]), ["island"], 3);
+    const mixed = addTopography(layerOf([island, road]), ["island", "road"], 3);
+    expect(bands(mixed)).toHaveLength(3);
+    expect(bands(mixed)).toEqual(bands(plain));
+    expect(findShape(mixed, "road")?.shape).toBe(road);
+  });
+
   test("leaves lakes, sea and open paths alone", () => {
     const doc = layerOf([
       land("lake", { role: "lake" }),
       land("sea", { role: "sea" }),
-      { ...land("path"), closed: false },
+      { ...land("path"), closed: false, line: "road", fill: null },
     ]);
     expect(addTopography(doc, ["lake", "sea", "path"], 4)).toEqual(doc);
   });

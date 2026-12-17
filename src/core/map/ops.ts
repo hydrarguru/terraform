@@ -1,3 +1,4 @@
+import { LINE_PRESETS, type LineKind } from "./lines";
 import { type Bounds, shapeBounds } from "../geometry/bezier";
 
 import type { Interior } from "./interior";
@@ -61,6 +62,34 @@ export const updateShape = (
   shapeId: string,
   change: (shape: Shape) => Shape,
 ): MapDocument => (findShape(doc, shapeId)?.shape.locked ? doc : mapShape(doc, shapeId, change));
+
+export function setShapeLineKind(
+  doc: MapDocument,
+  id: string,
+  line: LineKind | undefined,
+): MapDocument {
+  const found = findShape(doc, id);
+  if (
+    !found ||
+    found.layer.locked ||
+    found.shape.closed ||
+    found.shape.role ||
+    found.shape.line === line
+  ) {
+    return doc;
+  }
+  return updateShape(doc, id, (shape) => {
+    if (!line) {
+      const plain = { ...shape };
+      delete plain.line;
+      return plain;
+    }
+    const paint = shape.line
+      ? {}
+      : { stroke: LINE_PRESETS[line].stroke, strokeWidth: LINE_PRESETS[line].strokeWidth };
+    return { ...shape, ...paint, line, fill: null, material: undefined };
+  });
+}
 
 export const setShapesLocked = (doc: MapDocument, ids: string[], locked: boolean): MapDocument =>
   ids.reduce((next, id) => mapShape(next, id, (shape) => ({ ...shape, locked })), doc);

@@ -13,7 +13,7 @@ type Icon = {
 
 type CursorTool = Tool | "stretch";
 
-const ICONS: Record<Exclude<CursorTool, "marker" | "furniture">, Icon> = {
+const ICONS: Record<Exclude<CursorTool, "marker" | "furniture" | "path">, Icon> = {
   stretch: {
     lines: '<path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4M12 5v14"/>',
     fillable: "",
@@ -114,7 +114,7 @@ export function cursorStyle(
       ? markerIcon(markerType)
       : tool === "furniture"
         ? furnitureIcon(furnitureType)
-        : ICONS[tool];
+        : ICONS[tool === "path" ? "shape" : tool];
   const extra = filled ? filledExtra : "";
   const layer = (stroke: string, width: number, fill: string) =>
     `<g stroke="${stroke}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"><g fill="${solid ? fill : "none"}">${lines}</g><g fill="${fill}">${fillable}${extra}</g></g>`;

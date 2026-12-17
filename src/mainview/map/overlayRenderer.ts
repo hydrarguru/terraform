@@ -35,6 +35,7 @@ export type OverlayState = {
   showAnchors: boolean;
   selectedAnchors: Record<string, number[]>;
   pen: PenState;
+  penCanClose: boolean;
   cursor: { x: number; y: number } | null;
   marquee: { start: { x: number; y: number }; end: { x: number; y: number } } | null;
 };
@@ -327,20 +328,22 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, state: OverlayState) 
       ctx.setLineDash([]);
     }
     drawAnchors(ctx, camera.zoom, pen.anchors, [pen.anchors.length - 1]);
-    const first = pen.anchors[0]!;
-    const closing =
-      pen.anchors.length >= MIN_ANCHORS_TO_CLOSE &&
-      state.cursor !== null &&
-      Math.hypot(state.cursor.x - first.x, state.cursor.y - first.y) <= PEN_CLOSE_PIXELS * unit;
-    ctx.beginPath();
-    ctx.arc(first.x, first.y, PEN_CLOSE_PIXELS * unit, 0, Math.PI * 2);
-    ctx.lineWidth = unit * 1.5;
-    ctx.strokeStyle = ACCENT;
-    if (closing) {
-      ctx.fillStyle = `${ACCENT}44`;
-      ctx.fill();
+    if (state.penCanClose) {
+      const first = pen.anchors[0]!;
+      const closing =
+        pen.anchors.length >= MIN_ANCHORS_TO_CLOSE &&
+        state.cursor !== null &&
+        Math.hypot(state.cursor.x - first.x, state.cursor.y - first.y) <= PEN_CLOSE_PIXELS * unit;
+      ctx.beginPath();
+      ctx.arc(first.x, first.y, PEN_CLOSE_PIXELS * unit, 0, Math.PI * 2);
+      ctx.lineWidth = unit * 1.5;
+      ctx.strokeStyle = ACCENT;
+      if (closing) {
+        ctx.fillStyle = `${ACCENT}44`;
+        ctx.fill();
+      }
+      ctx.stroke();
     }
-    ctx.stroke();
   }
 
   if (state.marquee) {

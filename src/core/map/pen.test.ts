@@ -1,8 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { penDrag, penFinish, penPress, penUndo } from "./pen";
 
-const press = (state: Parameters<typeof penPress>[0], x: number, y: number, radius = 5) =>
-  penPress(state, { x, y }, radius);
+const press = (
+  state: Parameters<typeof penPress>[0],
+  x: number,
+  y: number,
+  radius: number | null = 5,
+) => penPress(state, { x, y }, radius);
 
 describe("pen", () => {
   test("press adds corner anchors", () => {
@@ -35,6 +39,15 @@ describe("pen", () => {
     const result = press(state, 1, 1);
     expect(result.closed).toBeUndefined();
     expect(result.state!.anchors.length).toBe(3);
+  });
+
+  test("an open-only stroke stays open when pressed exactly on its first anchor", () => {
+    let state = press(null, 0, 0, null).state;
+    state = press(state, 10, 0, null).state;
+    state = press(state, 10, 10, null).state;
+    const result = press(state, 0, 0, null);
+    expect(result.closed).toBeUndefined();
+    expect(penFinish(result.state)).toHaveLength(4);
   });
 
   test("penFinish returns null with fewer than 2 anchors", () => {
