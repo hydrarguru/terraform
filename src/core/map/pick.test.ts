@@ -5,6 +5,7 @@ import {
   pickAnchorPart,
   pickShape,
   selectableIds,
+  shapeSelectionIds,
 } from "./pick";
 import { type MapDocument, type Shape, corner } from "./vector";
 
@@ -76,6 +77,46 @@ describe("selectableIds", () => {
     const d = doc();
     d.layers[1]!.locked = true;
     expect(selectableIds(d, ["low", "high", "ghost"])).toEqual(["low"]);
+  });
+});
+
+describe("topography selection", () => {
+  const terrain: MapDocument = {
+    layers: [
+      {
+        ...doc().layers[0]!,
+        shapes: [
+          { ...square("land"), group: "terrain" },
+          {
+            ...square("foothill"),
+            role: "contour",
+            group: "terrain",
+            anchors: [corner(2, 2), corner(8, 2), corner(8, 8), corner(2, 8)],
+          },
+          {
+            ...square("summit"),
+            role: "contour",
+            group: "terrain",
+            anchors: [corner(4, 4), corner(6, 4), corner(6, 6), corner(4, 6)],
+          },
+        ],
+      },
+    ],
+  };
+  const candidates = ["land", "foothill", "summit"];
+
+  test("clicking a summit selects only its contour shape", () => {
+    const hit = pickShape(terrain, candidates, 5, 5, 0);
+    expect(shapeSelectionIds(terrain, hit ? [hit] : [])).toEqual(["summit"]);
+  });
+
+  test("clicking exposed land selects the whole terrain group", () => {
+    const hit = pickShape(terrain, candidates, 1, 1, 0);
+    expect(shapeSelectionIds(terrain, hit ? [hit] : [])).toEqual(candidates);
+  });
+
+  test("selecting multiple contours keeps those shapes independent of the land", () => {
+    expect(shapeSelectionIds(terrain, ["summit", "foothill"])).toEqual(["summit", "foothill"]);
   });
 });
 

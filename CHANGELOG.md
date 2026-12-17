@@ -25,6 +25,7 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 
 ### Changed
 
+- Map: click an individual topography contour to select it, or click exposed land to select the whole terrain group.
 - App: the desktop icon matches the globe in the startup animation.
 - Map: Generate interior gives each piece of furniture its own group, so furniture can be moved apart from the plan.
 - Map: terrain generation items in the context menu are greyed out in the interior view.

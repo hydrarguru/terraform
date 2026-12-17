@@ -34,7 +34,6 @@
     addShape,
     deleteAnchors,
     insertAnchor,
-    expandToGroups,
     addTopography,
     bandIdsOf,
     findShape,
@@ -66,7 +65,7 @@
   import FurnitureBar from "./FurnitureBar.svelte";
   import { PRIMITIVE_KINDS, type PrimitiveKind, nextPrimitiveKind, primitiveAnchors } from "../../core/map/primitives";
   import { type PenState, penDrag, penFinish, penPress, penUndo } from "../../core/map/pen";
-  import { anchorsInRect, nearestShapeCenter, pickAnchorPart, pickShape, selectableIds } from "../../core/map/pick";
+  import { anchorsInRect, nearestShapeCenter, pickAnchorPart, pickShape, selectableIds, shapeSelectionIds } from "../../core/map/pick";
   import { parseSvg, serializeSvg } from "../../core/map/svg";
   import { type Camera, type Viewport, MAX_ZOOM, centerOn, panBy, screenToWorld, viewBounds, zoomAt } from "../../core/geometry/viewCamera";
   import { Dices, Grid3x3, Merge, Trash2 } from "@lucide/svelte";
@@ -107,7 +106,7 @@
   type AnchorHandle = { shapeId: string; index: number; part: "in" | "out" };
   type Drag =
     | { kind: "pan"; x: number; y: number }
-    | { kind: "move"; start: Point; base: MapDocument; ids: string[]; markerIds: string[] }
+    | { kind: "move"; start: Point; base: MapDocument; ids: string[]; markerIds: string[]; narrowTo?: string }
     | { kind: "anchor"; base: MapDocument; selection: AnchorSelection; handle: AnchorHandle | null; start: Point; grab: Point }
     | { kind: "anchorMarquee"; start: Point; end: Point; additive: boolean; base: AnchorSelection }
     | { kind: "marquee"; start: Point; end: Point; additive: boolean; base: string[] }
@@ -400,7 +399,7 @@
     selectedIds,
     pick: (id) => {
       activeLayerId = findShape(doc, id)?.layer.id ?? activeLayerId;
-      selectedIds = expandToGroups(doc, [id]);
+      selectedIds = shapeSelectionIds(doc, [id]);
       selectedAnchors = {};
       invalidate(false);
     },
@@ -429,9 +428,9 @@
 
   function addTopographyToSelection(levels: number) {
     if (!canAddTopography) return;
-    const next = addTopography(doc, selectedIds, levels);
+    const next = addTopography(doc, lands.map((shape) => shape.id), levels);
     commit(next);
-    selectedIds = expandToGroups(next, selectedIds);
+    selectedIds = shapeSelectionIds(next, selectedIds);
   }
 
   async function regenerateSelection() {
@@ -505,7 +504,7 @@
     }
     const id = pickAt(worldPoint(event));
     if (id && !selectedIds.includes(id)) {
-      selectedIds = expandToGroups(doc, [id]);
+      selectedIds = shapeSelectionIds(doc, [id]);
       selectedAnchors = {};
       invalidate(false);
     }
@@ -753,7 +752,7 @@
       invalidate(false);
       return;
     }
-    const group = expandToGroups(doc, [id]);
+    const group = shapeSelectionIds(doc, [id]);
     if (additive) {
       selectedIds = selectedIds.includes(id)
         ? selectedIds.filter((s) => !group.includes(s))
@@ -762,7 +761,16 @@
       selectedIds = group;
     }
     selectedAnchors = {};
-    drag = { kind: "move", start: point, base: doc, ids: selectedIds, markerIds: markersInShapes(doc, selectedIds) };
+    const narrowTo =
+      !additive && selectedIds.length > 1 && findShape(doc, id)?.shape.role === "contour" ? id : undefined;
+    drag = {
+      kind: "move",
+      start: point,
+      base: doc,
+      ids: selectedIds,
+      markerIds: markersInShapes(doc, selectedIds),
+      narrowTo,
+    };
     invalidate(false);
   }
 
@@ -896,7 +904,7 @@
 
   function pressTransform(point: Point, kind: "rotate" | "scale", stretch: boolean) {
     const id = pickAt(point);
-    if (id && !selectedIds.includes(id)) selectedIds = (kind === "scale" && doorFrame(doc, id)) || expandToGroups(doc, [id]);
+    if (id && !selectedIds.includes(id)) selectedIds = (kind === "scale" && doorFrame(doc, id)) || shapeSelectionIds(doc, [id]);
     if (kind === "scale" && stretch && pressStretch(point)) return;
     const pivot = selectionCenter(doc, selectedIds);
     if (!pivot) return;
@@ -980,7 +988,7 @@
         maxY: Math.max(start.y, end.y),
       }),
     );
-    const found = expandToGroups(doc, hits);
+    const found = shapeSelectionIds(doc, hits);
     return additive ? [...new Set([...base, ...found])] : found;
   }
 
@@ -997,9 +1005,10 @@
       drag = { kind: "pan", x: event.clientX, y: event.clientY };
       invalidate(true);
     } else if (drag.kind === "move") {
-      const { start, base, ids, markerIds } = drag;
+      const { start, base, ids, markerIds, narrowTo } = drag;
       const dx = point.x - start.x;
       const dy = point.y - start.y;
+      if (narrowTo && doc === base && Math.hypot(dx, dy) < tolerance()) return;
       const moved = ids.reduce((next, id) => updateShape(next, id, (shape) => moveShape(shape, dx, dy)), base);
       apply(shiftMarkers(moved, markerIds, dx, dy));
     } else if (drag.kind === "marker") {
@@ -1041,7 +1050,11 @@
     }
   }
 
-  function onPointerUp() {
+  function onPointerUp(event: PointerEvent) {
+    if (event.type === "pointerup" && drag?.kind === "move" && drag.narrowTo && doc === drag.base) {
+      selectedIds = [drag.narrowTo];
+      invalidate(false);
+    }
     const transforming = drag?.kind === "move" || drag?.kind === "marker" || drag?.kind === "anchor" || drag?.kind === "rotate" || drag?.kind === "scale" || drag?.kind === "stretch" || drag?.kind === "shape";
     if (drag && transforming && doc !== (drag as { base: MapDocument }).base) {
       history.commit(doc);
@@ -1380,7 +1393,7 @@
       onRemove={removeLayerAndActivateNeighbour}
       onPickShape={(id) => {
         activeLayerId = findShape(doc, id)?.layer.id ?? activeLayerId;
-        selectedIds = expandToGroups(doc, [id]);
+        selectedIds = shapeSelectionIds(doc, [id]);
         selectedAnchors = {};
         invalidate(false);
       }}

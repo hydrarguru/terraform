@@ -119,6 +119,13 @@ describe("markers on shapes", () => {
     expect(markersInShapes(docOn(), [])).toEqual([]);
   });
 
+  test("selecting a contour on its own leaves markers attached to the land", () => {
+    const doc = docOn();
+    doc.layers[0]!.shapes.push({ ...square, id: "band", role: "contour" });
+    expect(markersInShapes(doc, ["band"])).toEqual([]);
+    expect(markersInShapes(doc, ["s", "band"])).toEqual(["in"]);
+  });
+
   test("moving the sea carries markers over open water but not markers on land", () => {
     const doc = docOn();
     const sea = { ...square, id: "sea", role: "sea" as const };

@@ -1,5 +1,5 @@
 import { type Bounds, hitShape, shapeBounds } from "../geometry/bezier";
-import type { AnchorPart } from "./ops";
+import { expandToGroups, findShape, type AnchorPart } from "./ops";
 import type { MapDocument, Shape } from "./vector";
 
 export function pickShape(
@@ -79,6 +79,11 @@ export function selectableIds(doc: MapDocument, candidateIds: string[]): string[
     .flatMap((layer) =>
       layer.shapes.filter((shape) => candidates.has(shape.id)).map((shape) => shape.id),
     );
+}
+
+export function shapeSelectionIds(doc: MapDocument, ids: string[]): string[] {
+  const groupSources = ids.filter((id) => findShape(doc, id)?.shape.role !== "contour");
+  return [...new Set([...ids, ...expandToGroups(doc, groupSources)])];
 }
 
 export function nearestShapeCenter(doc: MapDocument, from: { x: number; y: number }) {

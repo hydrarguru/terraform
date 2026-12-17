@@ -70,7 +70,7 @@ export function pickMarker(doc: MapDocument, x: number, y: number, radius: numbe
 
 export function markersInShapes(doc: MapDocument, shapeIds: string[]): string[] {
   const all = doc.layers.flatMap((layer) => layer.shapes);
-  const selected = all.filter((shape) => shapeIds.includes(shape.id));
+  const selected = all.filter((shape) => shape.role !== "contour" && shapeIds.includes(shape.id));
   const seas = selected.filter((shape) => shape.role === "sea");
   const lands = all.filter((shape) => shape.closed && !shape.role);
   const covers = (shapes: Shape[], marker: Marker) =>
