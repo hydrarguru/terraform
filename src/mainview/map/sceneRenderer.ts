@@ -133,6 +133,11 @@ export function createSceneRenderer(onMaterialLoad: () => void) {
       }
     },
 
+    dispose() {
+      for (const { image } of textures.values()) image.onload = null;
+      textures.clear();
+    },
+
     query: (bounds: Bounds) => index.query(bounds),
 
     draw(

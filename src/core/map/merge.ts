@@ -1,5 +1,5 @@
 import { fitClosedCurve } from "../geometry/fit";
-import { contourShapes, flatten, insidePolygon } from "../geometry/bezier";
+import { type Bounds, contourShapes, flatten, insidePolygon } from "../geometry/bezier";
 import { assembleRegions } from "../geometry/rings";
 import { type Point, traceContours } from "../geometry/trace";
 import { type Shape, newId } from "./vector";
@@ -42,37 +42,45 @@ export type Raster = {
   originX: number;
   originY: number;
   cell: number;
+  extent: number;
 };
 
-export function rasterise(shapes: Shape[], subtract: Shape[] = []): Raster {
+export function rasterise(shapes: Shape[], subtract: Shape[] = [], bounds?: Bounds): Raster {
   const outlines = shapes.map(outline);
   const cuts = subtract.map(outline);
-  const minX = Math.min(...outlines.map((o) => o.minX));
-  const minY = Math.min(...outlines.map((o) => o.minY));
-  const extent = Math.max(
-    ...outlines.map((o) => o.maxX - minX),
-    ...outlines.map((o) => o.maxY - minY),
-  );
+  const minX = bounds?.minX ?? Math.min(...outlines.map((o) => o.minX));
+  const minY = bounds?.minY ?? Math.min(...outlines.map((o) => o.minY));
+  const maxX = bounds?.maxX ?? Math.max(...outlines.map((o) => o.maxX));
+  const maxY = bounds?.maxY ?? Math.max(...outlines.map((o) => o.maxY));
+  const extent = Math.max(maxX - minX, maxY - minY);
   const cell = Math.max(extent, 1e-6) / GRID;
   const size = GRID + 2 * PADDING_CELLS + 1;
   const originX = minX - PADDING_CELLS * cell;
   const originY = minY - PADDING_CELLS * cell;
   const mask = new Uint8Array(size * size);
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const wx = originX + x * cell;
+  function paint(outline: Outline, value: number) {
+    const firstX = Math.max(0, Math.floor((outline.minX - originX) / cell));
+    const firstY = Math.max(0, Math.floor((outline.minY - originY) / cell));
+    const lastX = Math.min(size - 1, Math.ceil((outline.maxX - originX) / cell));
+    const lastY = Math.min(size - 1, Math.ceil((outline.maxY - originY) / cell));
+    for (let y = firstY; y <= lastY; y++) {
       const wy = originY + y * cell;
-      const covers = (o: Outline) =>
-        wx >= o.minX &&
-        wx <= o.maxX &&
-        wy >= o.minY &&
-        wy <= o.maxY &&
-        insidePolygon(o.points, wx, wy) &&
-        !o.holes.some((hole) => insidePolygon(hole, wx, wy));
-      if (outlines.some(covers) && !cuts.some(covers)) mask[y * size + x] = FULL;
+      if (wy < outline.minY || wy > outline.maxY) continue;
+      for (let x = firstX; x <= lastX; x++) {
+        const wx = originX + x * cell;
+        if (wx < outline.minX || wx > outline.maxX) continue;
+        if (
+          insidePolygon(outline.points, wx, wy) &&
+          !outline.holes.some((hole) => insidePolygon(hole, wx, wy))
+        ) {
+          mask[y * size + x] = value;
+        }
+      }
     }
   }
-  return { mask, size, originX, originY, cell };
+  for (const outline of outlines) paint(outline, FULL);
+  for (const cut of cuts) paint(cut, 0);
+  return { mask, size, originX, originY, cell, extent };
 }
 
 export const regionShape = (
