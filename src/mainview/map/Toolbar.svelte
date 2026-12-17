@@ -1,19 +1,21 @@
 <script lang="ts" module>
-  export type Tool = "select" | "direct" | "pen" | "shape" | "rotate" | "scale" | "marker" | "furniture" | "hand";
+  export type Tool = "select" | "direct" | "pen" | "path" | "shape" | "rotate" | "scale" | "marker" | "furniture" | "hand";
 </script>
 
 <script lang="ts">
   import { arrowNav } from "../ui/keyboard";
+  import type { LineKind } from "../../core/map/lines";
   import type { MarkerType } from "../../core/map/markerTypes";
   import type { FurnitureType } from "../../core/map/interior";
   import type { PrimitiveKind } from "../../core/map/primitives";
   import MarkerGlyph from "./MarkerGlyph.svelte";
-  import { Armchair, BedDouble, Circle, Cylinder, Hand, Library, Package, RectangleHorizontal, MousePointer2, PenTool, RotateCw, Scaling, Square, SquareDashedMousePointer, Triangle } from "@lucide/svelte";
+  import { Armchair, BedDouble, Circle, Cylinder, Hand, Library, Package, RectangleHorizontal, MousePointer2, PenTool, RotateCw, Route, Scaling, Square, SquareDashedMousePointer, Triangle } from "@lucide/svelte";
 
   let {
     tool,
     onChange,
     markerType,
+    pathKind,
     primitiveKind,
     furnitureType,
     interior = false,
@@ -21,6 +23,7 @@
     tool: Tool;
     onChange: (tool: Tool) => void;
     markerType: MarkerType;
+    pathKind: LineKind;
     primitiveKind: PrimitiveKind;
     furnitureType: FurnitureType;
     interior?: boolean;
@@ -34,6 +37,7 @@
     { id: "select", label: "Select", key: "V", icon: MousePointer2 },
     { id: "direct", label: "Direct select", key: "A", icon: SquareDashedMousePointer },
     { id: "pen", label: "Pen", key: "P", icon: PenTool },
+    { id: "path", label: "Path", key: "L", icon: Route },
     { id: "shape", label: "Shape", key: "U", icon: null },
     { id: "rotate", label: "Rotate", key: "R", icon: RotateCw },
     { id: "scale", label: "Scale", key: "S", icon: Scaling },
@@ -41,13 +45,13 @@
     { id: "furniture", label: "Furniture", key: "F", icon: null },
     { id: "hand", label: "Hand", key: "H", icon: Hand },
   ] as const;
-  const tools = $derived(allTools.filter((item) => interior || item.id !== "furniture"));
+  const tools = $derived(allTools.filter((item) => interior ? item.id !== "path" : item.id !== "furniture"));
 
   const label = (type: string) => type[0]!.toUpperCase() + type.slice(1);
 
   function describe(item: (typeof allTools)[number]) {
     const choice =
-      item.id === "marker" ? markerType : item.id === "shape" ? primitiveKind : item.id === "furniture" ? furnitureType : null;
+      item.id === "path" ? pathKind : item.id === "marker" ? markerType : item.id === "shape" ? primitiveKind : item.id === "furniture" ? furnitureType : null;
     if (choice === null) return { name: item.label, title: `${item.label} (${item.key})` };
     const name = `${item.label}: ${label(choice)}`;
     return { name, title: `${name} (${item.key}, again to cycle)` };

@@ -50,3 +50,8 @@ describe("furniture cursor", () => {
     expect(new Set(styles).size).toBe(types.length);
   });
 });
+
+test("the path cursor is a centred crosshair", () => {
+  expect(cursorStyle("path", "#000")).toBe(cursorStyle("shape", "#000"));
+  expect(cursorStyle("path", "#000")).toContain(" 12 12,");
+});

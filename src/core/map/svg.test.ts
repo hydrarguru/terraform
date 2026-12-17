@@ -54,6 +54,29 @@ describe("svg round trip", () => {
     expect(parseSvg(serializeSvg(sample()))).toEqual(sample());
   });
 
+  test("persists the kind of an open stroke without changing its style", () => {
+    const doc = sample();
+    const road = { ...doc.layers[0]!.shapes[1]!, line: "road" as const };
+    doc.layers[0]!.shapes[1] = road;
+    const svg = serializeSvg(doc);
+    expect(svg).toContain('data-line="road"');
+    expect(parseSvg(svg).layers[0]!.shapes[1]).toEqual(road);
+  });
+
+  test("ignores unsupported line metadata on open strokes and line metadata on closed shapes", () => {
+    const svg = serializeSvg(sample());
+    const annotated = svg
+      .replace('data-id="s1"', 'data-id="s1" data-line="road"')
+      .replace('data-id="s2"', 'data-id="s2" data-line="railway"');
+    expect(serializeSvg(parseSvg(annotated))).toBe(svg);
+  });
+
+  test("keeps SVG without line metadata byte-identical across a round trip", () => {
+    const svg = serializeSvg(sample());
+    expect(svg).not.toContain("data-line");
+    expect(serializeSvg(parseSvg(svg))).toBe(svg);
+  });
+
   test("closed shape writes the closing curve before Z and keeps its anchor count", () => {
     const text = serializeSvg(sample());
     expect(text).toMatch(/C[^MZ]*Z/);

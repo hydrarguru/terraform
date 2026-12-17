@@ -8,6 +8,8 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 
 ### Added
 
+- Map: draw roads, highways, tracks, trails, rivers and borders with the Path tool (`L`). Paths snap to nearby anchors, and Layers now toggles with `K`.
+
 - Map: a 3D view of the world map’s terrain and of interior maps.
 
 - Map: browse and download Patch materials in Material Browser, then use them offline in the terrain and interior generators.
