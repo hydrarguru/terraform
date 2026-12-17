@@ -4,6 +4,7 @@
   export type MapHost = {
     doc: HostDocument;
     activeLayerId: string;
+    view3d: boolean;
     commit: (next: HostDocument) => void;
     setActiveLayer: (id: string) => void;
     select: (ids: string[]) => void;
@@ -93,6 +94,7 @@
   import { IS_MAC, shortcut } from "../state/shortcuts";
   import SidebarToggle from "../shell/SidebarToggle.svelte";
   import ShapeBar from "./ShapeBar.svelte";
+  import Scene3D from "./Scene3D.svelte";
   import Toolbar, { type Tool } from "./Toolbar.svelte";
   import { PEN_CLOSE_PIXELS } from "./overlayRenderer";
 
@@ -201,6 +203,8 @@
   let menu = $state<(Point & { groups: MenuGroup[] }) | null>(null);
   let actionError = $state<string | null>(null);
   let loading = $state(true);
+  let view3d = $state(false);
+  const canShow3d = $derived(doc.layers.some((layer) => layer.shapes.some((shape) => shape.anchors.length >= 2)));
   let browsingMaterials = $state(false);
   let saveError = $state<string | null>(null);
 
@@ -265,6 +269,7 @@
   }
 
   function paint() {
+    if (view3d) return;
     const ratio = window.devicePixelRatio || 1;
     if (sceneDirty) {
       const background = getComputedStyle(stage).getPropertyValue("--color-paper-2").trim() || "#222";
@@ -371,6 +376,7 @@
   const host = $derived<MapHost>({
     doc,
     activeLayerId,
+    view3d,
     commit,
     setActiveLayer: (id) => (activeLayerId = id),
     select: (ids) => (selectedIds = ids),
@@ -1080,6 +1086,10 @@
     if (ignoresGlobalShortcuts(event.target as Element | null, event.key)) return;
     const modifier = event.metaKey || event.ctrlKey;
     const key = event.key.toLowerCase();
+    if (view3d) {
+      if (key === "escape" && !dialogOpen) setView3d(false);
+      return;
+    }
     const deleteKey = key === "delete" || key === "backspace";
     if (deleteKey && (IS_MAC ? event.metaKey : !modifier)) {
       event.preventDefault();
@@ -1137,7 +1147,7 @@
     shiftHeld = event.shiftKey;
     if (event.key !== " " || ignoresGlobalShortcuts(event.target as Element | null, event.key)) return;
     spaceHeld = false;
-    if (!spacePanned) recenter();
+    if (!view3d && !spacePanned) recenter();
   }
 
   function recenter() {
@@ -1149,6 +1159,17 @@
   }
 
   const dialogOpen = $derived(generating !== null || browsingMaterials || hostDialogOpen || choosingInterior || mergeChoice || choosingLevels || editingMarkerId !== null || deletingMarkerId !== null);
+
+  function setView3d(next: boolean) {
+    if (next && (dialogOpen || !canShow3d || drag)) return;
+    view3d = next;
+    if (next) {
+      menu = null;
+      spaceHeld = false;
+      spacePanned = false;
+      cancelAnimationFrame(flight);
+    } else invalidate(true);
+  }
 
   function setTool(next: Tool) {
     if (tool === "pen" && next !== "pen" && pen) finishPen();
@@ -1185,6 +1206,7 @@
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       observer.disconnect();
+      renderer.dispose();
       themeObserver.disconnect();
       cancelAnimationFrame(frame);
       cancelAnimationFrame(flight);
@@ -1197,7 +1219,7 @@
     <SidebarToggle open={sidebarOpen} onToggle={onToggleSidebar} />
     {#if barStart}
       {@render barStart(host)}
-    {:else}
+    {:else if !view3d}
       <button onclick={() => (generating = screenToWorld(camera, viewport.width / 2, viewport.height / 2))}>
         Generate terrain
       </button>
@@ -1205,12 +1227,15 @@
         Interior maps
       </button>
     {/if}
-    <button type="button" aria-haspopup="dialog" title="Open Material Browser" onclick={() => (browsingMaterials = true)}>Materials</button>
+    {#if !view3d}
+      <button type="button" aria-haspopup="dialog" title="Open Material Browser" onclick={() => (browsingMaterials = true)}>Materials</button>
+    {/if}
   </div>
   <input
     class="map-title"
     aria-label="Map name"
     title="Rename the map"
+    readonly={view3d}
     value={doc.name ?? mapFile ?? DEFAULT_NAME}
     onchange={(event) => commit(renameMap(doc, event.currentTarget.value.trim() || DEFAULT_NAME))}
     onkeydown={(event) => event.key === "Enter" && event.currentTarget.blur()}
@@ -1219,40 +1244,48 @@
     {#if actionError}<span class="error" role="alert">{actionError}</span>{/if}
     {#if saveError}<span class="error" role="alert">Could not save the map: {saveError}</span>{/if}
     <button
-      aria-pressed={showGrid}
-      disabled={gridSize === "off"}
-      onclick={() => saveShowGrid(localStorage, (showGrid = !showGrid))}
-      title={gridSize === "off" ? "Choose a grid size in Settings" : showGrid ? "Hide grid" : "Show grid"}
-    >
-      <Grid3x3 size={16} aria-hidden="true" />Grid
-    </button>
-    <button
-      disabled={!canRegenerate}
-      onclick={regenerateSelection}
-      title={canRegenerate
-        ? "Regenerate the selected terrain with a new seed"
-        : "Select generated terrain (merged terrain can't be regenerated)"}
-    >
-      <Dices size={16} aria-hidden="true" />Regenerate
-    </button>
-    <button
-      disabled={!canMerge}
-      onclick={mergeSelection}
-      title={canMerge
-        ? `Merge selected shapes (${shortcut(["Mod", "J"])})`
-        : "Select two or more land or lake shapes to merge"}
-    >
-      <Merge size={16} aria-hidden="true" />Merge
-    </button>
-    <button disabled={selectedIds.length === 0} onclick={deleteSelection} title="Delete selection ({DELETE_HINT})">
-      <Trash2 size={16} aria-hidden="true" />Delete
-    </button>
+      type="button"
+      onclick={() => setView3d(!view3d)}
+      disabled={!view3d && (loading || dialogOpen || !canShow3d)}
+    >{view3d ? "2D view" : "3D view"}</button>
+    {#if !view3d}
+      <button
+        aria-pressed={showGrid}
+        disabled={gridSize === "off"}
+        onclick={() => saveShowGrid(localStorage, (showGrid = !showGrid))}
+        title={gridSize === "off" ? "Choose a grid size in Settings" : showGrid ? "Hide grid" : "Show grid"}
+      >
+        <Grid3x3 size={16} aria-hidden="true" />Grid
+      </button>
+      <button
+        disabled={!canRegenerate}
+        onclick={regenerateSelection}
+        title={canRegenerate
+          ? "Regenerate the selected terrain with a new seed"
+          : "Select generated terrain (merged terrain can't be regenerated)"}
+      >
+        <Dices size={16} aria-hidden="true" />Regenerate
+      </button>
+      <button
+        disabled={!canMerge}
+        onclick={mergeSelection}
+        title={canMerge
+          ? `Merge selected shapes (${shortcut(["Mod", "J"])})`
+          : "Select two or more land or lake shapes to merge"}
+      >
+        <Merge size={16} aria-hidden="true" />Merge
+      </button>
+      <button disabled={selectedIds.length === 0} onclick={deleteSelection} title="Delete selection ({DELETE_HINT})">
+        <Trash2 size={16} aria-hidden="true" />Delete
+      </button>
+    {/if}
   </div>
 </div>
 <div class="map-stage" bind:this={stage}>
-  <canvas class="scene" bind:this={sceneCanvas}></canvas>
+  <canvas class="scene" class:hidden={view3d} bind:this={sceneCanvas}></canvas>
   <canvas
     class="overlay tool-{tool}"
+    class:hidden={view3d}
     style:cursor={overlayCursor}
     bind:this={overlayCanvas}
     onwheel={onWheel}
@@ -1263,70 +1296,76 @@
     onpointercancel={onPointerUp}
     ondblclick={onDoubleClick}
   ></canvas>
-  <Toolbar {tool} onChange={setTool} {markerType} {primitiveKind} {furnitureType} {interior} />
-  {#if tool === "marker"}<MarkerBar type={markerType} onChange={(type) => (markerType = type)} />{/if}
-  {#if tool === "furniture"}<FurnitureBar type={furnitureType} onChange={(type) => (furnitureType = type)} />{/if}
-  {#if tool === "shape"}<ShapeBar kind={primitiveKind} onChange={(kind) => (primitiveKind = kind)} />{/if}
-  {#if firstSelected}
-    <PropertiesBar
-      shape={firstSelected}
-      onChange={restyle}
-    />
-  {/if}
-  {#if tool === "rotate" || tool === "scale"}
-    <TransformBar
-      mode={tool}
-      bind:snap={snapRotation}
-      onRotate={(degrees) => commit(transformShapes(doc, selectedIds, { angle: (degrees * Math.PI) / 180 }))}
-      onScale={(factor) => commit(transformShapes(doc, selectedIds, { scale: factor }))}
-    />
+  {#if view3d}
+    <Scene3D {doc} {interior} onExit={() => setView3d(false)} />
+  {:else}
+    <Toolbar {tool} onChange={setTool} {markerType} {primitiveKind} {furnitureType} {interior} />
+    {#if tool === "marker"}<MarkerBar type={markerType} onChange={(type) => (markerType = type)} />{/if}
+    {#if tool === "furniture"}<FurnitureBar type={furnitureType} onChange={(type) => (furnitureType = type)} />{/if}
+    {#if tool === "shape"}<ShapeBar kind={primitiveKind} onChange={(kind) => (primitiveKind = kind)} />{/if}
+    {#if firstSelected}
+      <PropertiesBar
+        shape={firstSelected}
+        onChange={restyle}
+      />
+    {/if}
+    {#if tool === "rotate" || tool === "scale"}
+      <TransformBar
+        mode={tool}
+        bind:snap={snapRotation}
+        onRotate={(degrees) => commit(transformShapes(doc, selectedIds, { angle: (degrees * Math.PI) / 180 }))}
+        onScale={(factor) => commit(transformShapes(doc, selectedIds, { scale: factor }))}
+      />
+    {/if}
   {/if}
   <div class="side-stack">
-  {#if layersPane}
-    {@render layersPane(host)}
-  {:else}
-  <LayersPanel
-    open={layersOpen}
-    onToggleOpen={() => (layersOpen = !layersOpen)}
-    showColors={showLayerColors}
-    onToggleColors={() => (showLayerColors = !showLayerColors)}
-    {dimOthers}
-    onToggleDim={() => (dimOthers = !dimOthers)}
-    {showLocked}
-    onToggleLocked={() => (showLocked = !showLocked)}
-    onColor={(id, color) => commit(setLayerColor(doc, id, color))}
-    {doc}
-    {activeLayerId}
-    onSelect={(id) => (activeLayerId = id)}
-    onAdd={() => commit(addLayer(doc, `Layer ${doc.layers.length + 1}`))}
-    onRename={(id, name) => commit(renameLayer(doc, id, name))}
-    onToggle={(id, flag, value) => commit(setLayerFlag(doc, id, flag, value))}
-    onMove={moveLayer}
-    onReorder={(id, toIndex) => commit(reorderLayer(doc, id, toIndex))}
-    onRemove={removeLayerAndActivateNeighbour}
-    onPickShape={(id) => {
-      activeLayerId = findShape(doc, id)?.layer.id ?? activeLayerId;
-      selectedIds = expandToGroups(doc, [id]);
-      selectedAnchors = {};
-      invalidate(false);
-    }}
-    {selectedIds}
-    bind:renamingShapeId
-    onRenameShapes={(ids, name) => commit(renameShapes(doc, ids, name))}
-  />
-  {/if}
-  <MarkersPanel
-    {doc}
-    selectedId={selectedMarkerId}
-    {showMarkers}
-    onToggleMarkers={() => (showMarkers = !showMarkers)}
-    {showMarkerLabels}
-    onToggleLabels={() => (showMarkerLabels = !showMarkerLabels)}
-    onGoTo={goToMarker}
-    onEdit={(id) => (editingMarkerId = id)}
-    onColor={(id, color) => commit(updateMarker(doc, id, { color }))}
-    onRemove={(id) => (deletingMarkerId = id)}
-  />
+    {#if layersPane}
+      {@render layersPane(host)}
+    {:else}
+    <LayersPanel
+      open={layersOpen}
+      onToggleOpen={() => (layersOpen = !layersOpen)}
+      showColors={showLayerColors}
+      onToggleColors={() => (showLayerColors = !showLayerColors)}
+      {dimOthers}
+      onToggleDim={() => (dimOthers = !dimOthers)}
+      {showLocked}
+      onToggleLocked={() => (showLocked = !showLocked)}
+      onColor={(id, color) => commit(setLayerColor(doc, id, color))}
+      {doc}
+      {activeLayerId}
+      onSelect={(id) => (activeLayerId = id)}
+      onAdd={() => commit(addLayer(doc, `Layer ${doc.layers.length + 1}`))}
+      onRename={(id, name) => commit(renameLayer(doc, id, name))}
+      onToggle={(id, flag, value) => commit(setLayerFlag(doc, id, flag, value))}
+      onMove={moveLayer}
+      onReorder={(id, toIndex) => commit(reorderLayer(doc, id, toIndex))}
+      onRemove={removeLayerAndActivateNeighbour}
+      onPickShape={(id) => {
+        activeLayerId = findShape(doc, id)?.layer.id ?? activeLayerId;
+        selectedIds = expandToGroups(doc, [id]);
+        selectedAnchors = {};
+        invalidate(false);
+      }}
+      {selectedIds}
+      bind:renamingShapeId
+      onRenameShapes={(ids, name) => commit(renameShapes(doc, ids, name))}
+    />
+    {/if}
+    {#if !view3d}
+    <MarkersPanel
+      {doc}
+      selectedId={selectedMarkerId}
+      {showMarkers}
+      onToggleMarkers={() => (showMarkers = !showMarkers)}
+      {showMarkerLabels}
+      onToggleLabels={() => (showMarkerLabels = !showMarkerLabels)}
+      onGoTo={goToMarker}
+      onEdit={(id) => (editingMarkerId = id)}
+      onColor={(id, color) => commit(updateMarker(doc, id, { color }))}
+      onRemove={(id) => (deletingMarkerId = id)}
+    />
+    {/if}
   </div>
   {#if loading}<p class="hint map-loading">Loading map</p>{/if}
 </div>
@@ -1447,6 +1486,11 @@
     width: 100%;
     height: 100%;
     touch-action: none;
+  }
+
+  canvas.hidden {
+    visibility: hidden;
+    pointer-events: none;
   }
 
   .scene {

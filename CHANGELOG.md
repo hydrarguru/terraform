@@ -8,6 +8,8 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 
 ### Added
 
+- Map: a 3D view of the world map’s terrain and of interior maps.
+
 - Map: browse and download Patch materials in Material Browser, then use them offline in the terrain and interior generators.
 
 - Entries: only place, city, castle, port, ruins, village, temple, tavern and dungeon entries can have an interior map. Other types no longer show the interior controls.

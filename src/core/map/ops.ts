@@ -453,12 +453,14 @@ function addFilledLayer(doc: MapDocument, name: string, content: Partial<Layer>)
   return { ...added, layers: [...doc.layers, { ...layer, ...content }] };
 }
 
+export const FLOORS_LAYER = "Floors";
+export const WALLS_LAYER = "Walls";
 export const DETAILS_LAYER = "Doors & fixtures";
 
 export function addInterior(doc: MapDocument, interior: Interior): MapDocument {
   const layers: [string, Partial<Layer>][] = [
-    ["Floors", { shapes: interior.floors }],
-    ["Walls", { shapes: interior.walls }],
+    [FLOORS_LAYER, { shapes: interior.floors }],
+    [WALLS_LAYER, { shapes: interior.walls }],
     [DETAILS_LAYER, { shapes: interior.details }],
   ];
   return layers.reduce((next, [name, content]) => addFilledLayer(next, name, content), doc);

@@ -13,6 +13,21 @@ export type Fixture = { type: FixtureType; x: number; y: number };
 export const FURNITURE_TYPES = ["table", "chair", "bed", "chest", "shelf", "barrel"] as const;
 export type FurnitureType = (typeof FURNITURE_TYPES)[number];
 export const DEFAULT_FURNITURE_TYPE: FurnitureType = FURNITURE_TYPES[0];
+export const PROP_HEIGHTS = new Map<string, number>(
+  Object.entries({
+    table: 4.5,
+    chair: 3.2,
+    bed: 3.5,
+    chest: 3,
+    shelf: 7,
+    barrel: 4,
+    bar: 5.5,
+    hearth: 5,
+    stairs: 1.5,
+  } satisfies Record<FurnitureType | FixtureType, number>),
+);
+export const DEFAULT_PROP_HEIGHT = 2.5;
+
 export const nextFurnitureType = (type: FurnitureType, step: 1 | -1): FurnitureType =>
   FURNITURE_TYPES[
     (FURNITURE_TYPES.indexOf(type) + step + FURNITURE_TYPES.length) % FURNITURE_TYPES.length

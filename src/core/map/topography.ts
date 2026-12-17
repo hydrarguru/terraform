@@ -36,7 +36,7 @@ function squaredDistances1d(line: Float64Array, length: number): Float64Array {
   return result;
 }
 
-function distanceFromOutside(mask: Uint8Array, size: number): Float64Array {
+export function distanceFromOutside(mask: Uint8Array, size: number): Float64Array {
   const grid = Float64Array.from(mask, (inside) => (inside ? FAR : 0));
   const line = new Float64Array(size);
   const pass = (read: (i: number, j: number) => number) => (i: number) => {

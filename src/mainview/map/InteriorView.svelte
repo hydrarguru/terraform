@@ -29,7 +29,9 @@
 <MapCanvas {...canvasProps} bind:this={canvas} hostDialogOpen={generating} interior>
   {#snippet barStart(host)}
     <button onclick={onBackToWorld}>Back to world map</button>
-    <button onclick={() => (generating = true)}>Generate interior</button>
+    {#if !host.view3d}
+      <button onclick={() => (generating = true)}>Generate interior</button>
+    {/if}
     {#if generating}
       <InteriorDialog onGenerate={(params) => generate(host, params)} onClose={() => (generating = false)} />
     {/if}
