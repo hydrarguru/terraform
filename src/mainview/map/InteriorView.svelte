@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ArrowLeft, DoorOpen } from "@lucide/svelte";
   import type { ComponentProps } from "svelte";
   import { renameShapes, replaceWithInterior, setLayerFlag } from "../../core/map/ops";
   import { generateInterior } from "../../core/map/interior";
@@ -28,9 +29,9 @@
 
 <MapCanvas {...canvasProps} bind:this={canvas} hostDialogOpen={generating} interior>
   {#snippet barStart(host)}
-    <button onclick={onBackToWorld}>Back to world map</button>
+    <button onclick={onBackToWorld}><ArrowLeft class="button-icon" size={16} aria-hidden="true" />Back to world map</button>
     {#if !host.view3d}
-      <button onclick={() => (generating = true)}>Generate interior</button>
+      <button onclick={() => (generating = true)}><DoorOpen class="button-icon" size={16} aria-hidden="true" />Generate interior</button>
     {/if}
     {#if generating}
       <InteriorDialog onGenerate={(params) => generate(host, params)} onClose={() => (generating = false)} />

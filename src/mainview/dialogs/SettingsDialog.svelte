@@ -29,6 +29,7 @@
     cursorMode = $bindable(),
     cursorFill = $bindable(),
     gridSize = $bindable(),
+    showButtonIcons = $bindable(),
     uiFont = $bindable(),
     writingFont = $bindable(),
     readingFont = $bindable(),
@@ -43,6 +44,7 @@
     cursorMode: CursorMode;
     cursorFill: CursorFill;
     gridSize: GridSize;
+    showButtonIcons: boolean;
     uiFont: EditorFont;
     writingFont: EditorFont;
     readingFont: EditorFont;
@@ -131,6 +133,13 @@
           {#each Object.entries(THEME_LABELS) as [value, label] (value)}
             <button aria-pressed={theme === value} onclick={() => (theme = value as Theme)}>{label}</button>
           {/each}
+        </div>
+      </div>
+      <div class="setting">
+        <span id="button-icons-label">Button icons</span>
+        <div class="segmented" role="group" aria-labelledby="button-icons-label">
+          <button aria-pressed={showButtonIcons} onclick={() => (showButtonIcons = true)}>Show</button>
+          <button aria-pressed={!showButtonIcons} onclick={() => (showButtonIcons = false)}>Hide</button>
         </div>
       </div>
       <div class="setting">

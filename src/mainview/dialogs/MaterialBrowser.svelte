@@ -105,7 +105,7 @@
                     {#if downloading === hit.id}
                       Downloading…
                     {:else}
-                      <Download size={14} aria-hidden="true" />
+                      <Download class="button-icon" size={14} aria-hidden="true" />
                       Download
                     {/if}
                   </button>

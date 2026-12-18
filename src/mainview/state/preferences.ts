@@ -37,6 +37,7 @@ export const EDITOR_FONT_STACKS: Record<EditorFont, string> = {
 const CURSOR_FILL_KEY = "terra.cursor.fill";
 const GRID_KEY = "terra.grid";
 const SHOW_GRID_KEY = "terra.grid.visible";
+const BUTTON_ICONS_KEY = "terra.buttonIcons";
 const CURSOR_KEY = "terra.cursor";
 const THEME_KEY = "terra.theme";
 const ENTRY_MODE_KEY = "terra.entry.mode";
@@ -86,6 +87,12 @@ export const readShowGrid = (storage: KeyValueStorage): boolean =>
 
 export const saveShowGrid = (storage: KeyValueStorage, shown: boolean): void =>
   storage.setItem(SHOW_GRID_KEY, shown ? "shown" : "hidden");
+
+export const readShowButtonIcons = (storage: KeyValueStorage): boolean =>
+  storage.getItem(BUTTON_ICONS_KEY) !== "hidden";
+
+export const saveShowButtonIcons = (storage: KeyValueStorage, shown: boolean): void =>
+  storage.setItem(BUTTON_ICONS_KEY, shown ? "shown" : "hidden");
 
 export const readEntryMode = (storage: KeyValueStorage): EntryMode =>
   readChoice(storage, ENTRY_MODE_KEY, ENTRY_MODES);

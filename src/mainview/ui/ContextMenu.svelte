@@ -1,6 +1,8 @@
 <script lang="ts" module>
+  import type { LucideIcon } from "@lucide/svelte";
   export type MenuItem = {
     label: string;
+    icon: LucideIcon;
     hint?: string;
     disabled?: boolean;
     danger?: boolean;
@@ -77,6 +79,7 @@
           onclick={() => choose(item)}
         >
           <span class="label">
+            <item.icon class="button-icon" size={16} aria-hidden="true" />
             {#if item.color}<i class="dot" style:background={item.color}></i>{/if}{item.label}
           </span>
           {#if item.hint}<kbd>{item.hint}</kbd>{/if}

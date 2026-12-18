@@ -65,7 +65,7 @@
 {#if entries.length === 0}
   <div class="empty">
     <p>No entries yet.</p>
-    <button class="primary" onclick={onNew}><Plus size={16} aria-hidden="true" />New entry</button>
+    <button class="primary" onclick={onNew}><Plus class="button-icon" size={16} aria-hidden="true" />New entry</button>
   </div>
 {:else}
   <ul class="entry-list" use:arrowNav={{ selector: "button", orientation: "vertical" }}>
