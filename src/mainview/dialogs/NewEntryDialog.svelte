@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DialogHeader from "./DialogHeader.svelte";
   import { cubicOut } from "svelte/easing";
   import { fade, fly } from "svelte/transition";
   import { modal } from "../ui/keyboard";
@@ -31,7 +32,7 @@
 
 <div class="backdrop" role="presentation" transition:fade|global={{ duration: 150 }}>
   <div class="dialog" role="dialog" transition:fly|global={{ y: 12, duration: 200, easing: cubicOut }} aria-modal="true" aria-labelledby="new-entry-title" use:modal>
-    <h2 id="new-entry-title">New entry</h2>
+    <DialogHeader id="new-entry-title" title="New entry" onClose={onCancel} />
     <form onsubmit={submit}>
     <label>
       Name
@@ -45,7 +46,6 @@
     </label>
     {#if error}<p class="error">{error}</p>{/if}
     <div class="row">
-      <button type="button" onclick={onCancel}>Cancel</button>
       <button type="submit" class="primary" disabled={name.trim() === ""}>Create</button>
     </div>
     </form>

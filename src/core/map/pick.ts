@@ -108,3 +108,15 @@ export function nearestShapeCenter(doc: MapDocument, from: { x: number; y: numbe
   }
   return best;
 }
+
+export function materialTargets(
+  doc: MapDocument,
+  selected: string[],
+  hit: string | null,
+): string[] {
+  if (!hit) return [];
+  return selectableIds(doc, selected.includes(hit) ? selected : [hit]).filter((id) => {
+    const shape = findShape(doc, id)?.shape;
+    return shape && !shape.locked && shape.fill !== null;
+  });
+}

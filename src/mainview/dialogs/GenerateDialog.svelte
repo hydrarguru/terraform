@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DialogHeader from "./DialogHeader.svelte";
   import { cubicOut } from "svelte/easing";
   import { fade, fly } from "svelte/transition";
   import { CELL_SIZE, DEFAULT_TOPOGRAPHY_LEVELS, LAND_FILL, MAX_TOPOGRAPHY_LEVELS, MIN_TOPOGRAPHY_LEVELS, WATER_FILL, rollSeed } from "../../core/map/generate";
@@ -12,11 +13,8 @@
     type TerrainStyle,
   } from "../../core/map/terrain";
   import { pathData } from "../../core/map/svg";
-  import type { Material, Shape } from "../../core/map/vector";
+  import type { Shape } from "../../core/map/vector";
   import { type GenerateParams, generateInWorker } from "../map/generateWorker";
-  import MaterialPicker from "../map/MaterialPicker.svelte";
-  import MaterialPattern from "../map/MaterialPattern.svelte";
-  import { terrainMaterials } from "../map/materials";
   import { modal } from "../ui/keyboard";
   import Select, { type SelectOption } from "../ui/Select.svelte";
 
@@ -84,9 +82,6 @@
   const size = $derived(sizeChoice === CUSTOM ? Math.round(customSize) : (sizeChoice as number));
   const sizeValid = $derived(Number.isInteger(size) && size >= MIN_CELLS && size <= MAX_CELLS);
   let style = $state<TerrainStyle>({ ...DEFAULT_STYLE });
-  let selectedMaterial = $state<Material>();
-  let loadingMaterial = $state(false);
-  const material = $derived(preset === "lake" ? undefined : selectedMaterial);
   let topography = $state(false);
   let levels = $state(DEFAULT_TOPOGRAPHY_LEVELS);
   const topographyParam = $derived(topography ? levels : undefined);
@@ -145,7 +140,7 @@
     busy = true;
     error = null;
     try {
-      await onGenerate({ preset, seed, size, ...style, topography: topographyParam, material });
+      await onGenerate({ preset, seed, size, ...style, topography: topographyParam });
       onClose();
     } catch (failure) {
       error = failure instanceof Error ? failure.message : String(failure);
@@ -159,7 +154,7 @@
 
 <div class="backdrop" role="presentation" transition:fade|global={{ duration: 150 }} onclick={(event) => event.target === event.currentTarget && onClose()}>
   <div class="dialog generate" role="dialog" transition:fly|global={{ y: 12, duration: 200, easing: cubicOut }} aria-modal="true" aria-labelledby="generate-title" use:modal>
-    <h2 id="generate-title">Generate terrain</h2>
+    <DialogHeader id="generate-title" title="Generate terrain" onClose={onClose} />
     <div class="body">
       <div class="preview" class:empty={!previewable} style:--preview-background={previewBackground}>
         {#if previewable}
@@ -168,11 +163,10 @@
             role="img"
             aria-label="Terrain preview"
           >
-            {#if material}<MaterialPattern id="terrain-preview-material" {material} />{/if}
             {#each previewShapes as shape (shape.id)}
               <path
                 d={pathData(shape)}
-                fill={shape.role === "lake" && !showWater ? "none" : material && !shape.role ? "url(#terrain-preview-material)" : (shape.fill ?? "none")}
+                fill={shape.role === "lake" && !showWater ? "none" : (shape.fill ?? "none")}
                 stroke={shape.stroke ?? "none"}
                 stroke-width={shape.strokeWidth}
                 fill-rule="evenodd"
@@ -233,9 +227,7 @@
           {sizeValid ? sizeInfo(size) : `Enter ${MIN_CELLS}–${MAX_CELLS} cells.`}
           {#if size >= SLOW_CELLS}Large areas can take a while to generate.{/if}
         </span>
-        <div class="wide" hidden={preset === "lake"}>
-          <MaterialPicker label="Land material" choices={terrainMaterials} size={96} bind:material={selectedMaterial} bind:loading={loadingMaterial} />
-        </div>
+
         <hr class="separator" />
         {#each SLIDERS as { key, label, min, max, step, hint }, index (key)}
           <label class="slider">
@@ -265,8 +257,7 @@
     <hr class="separator" />
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     <div class="row">
-      <button class="danger" onclick={onClose}>Cancel</button>
-      <button class="primary" disabled={busy || (preset !== "lake" && loadingMaterial)} onclick={submit}>{busy ? "Generating" : "Generate"}</button>
+      <button class="primary" disabled={busy} onclick={submit}>{busy ? "Generating" : "Generate"}</button>
     </div>
   </div>
 </div>

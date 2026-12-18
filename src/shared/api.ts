@@ -28,6 +28,7 @@ export type Api = {
   searchPatchMaterials(params: { query: string; cursor?: string }): Promise<PatchMaterialPage>;
   listPatchMaterials(params: {}): Promise<SavedPatchMaterial[]>;
   readPatchMaterial(params: { id: string }): Promise<DownloadedPatchMaterial>;
+  deletePatchMaterial(params: { id: string }): Promise<void>;
   downloadPatchMaterial(params: { id: string }): Promise<SavedPatchMaterial>;
   tags(params: {}): Promise<{ tag: string; count: number }[]>;
   search(params: { query: string; filter?: SearchFilter }): Promise<string[]>;

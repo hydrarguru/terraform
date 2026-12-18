@@ -16,7 +16,7 @@
 
 <script lang="ts">
   import { type Snippet, onMount, untrack } from "svelte";
-  import type { Anchor, MapDocument, Shape } from "../../core/map/vector";
+  import type { Anchor, MapDocument, Material, Shape } from "../../core/map/vector";
   import { LINE_KINDS, LINE_PRESETS, type LineKind, nextLineKind } from "../../core/map/lines";
   import { snapToPaths } from "../../core/map/snap";
   import { DEFAULT_MARKER_TYPE, type MarkerType, canHaveInterior, nextMarkerType } from "../../core/map/markerTypes";
@@ -59,13 +59,14 @@
     transformShapes,
     setShapesLocked,
     setShapeLineKind,
+    editMaterials,
     updateShape,
   } from "../../core/map/ops";
   import { FURNITURE_TYPES, type FurnitureType, TILE_SIZE, furnitureShapes, nextFurnitureType } from "../../core/map/interior";
   import FurnitureBar from "./FurnitureBar.svelte";
   import { PRIMITIVE_KINDS, type PrimitiveKind, nextPrimitiveKind, primitiveAnchors } from "../../core/map/primitives";
   import { type PenState, penDrag, penFinish, penPress, penUndo } from "../../core/map/pen";
-  import { anchorsInRect, nearestShapeCenter, pickAnchorPart, pickShape, selectableIds, shapeSelectionIds } from "../../core/map/pick";
+  import { materialTargets, anchorsInRect, nearestShapeCenter, pickAnchorPart, pickShape, selectableIds, shapeSelectionIds } from "../../core/map/pick";
   import { parseSvg, serializeSvg } from "../../core/map/svg";
   import { type Camera, type Viewport, MAX_ZOOM, centerOn, panBy, screenToWorld, viewBounds, zoomAt } from "../../core/geometry/viewCamera";
   import { Box, Dices, DoorOpen, Layers, Lock, LockOpen, Map as MapIcon, MapPin, Merge, Mountain, Pencil, Redo2, Trash2, Undo2, Ungroup, Waves } from "@lucide/svelte";
@@ -84,6 +85,7 @@
   import DeleteMarkerDialog from "../dialogs/DeleteMarkerDialog.svelte";
   import TopographyDialog from "../dialogs/TopographyDialog.svelte";
   import MarkerDialog from "../dialogs/MarkerDialog.svelte";
+  import MaterialsPanel from "./MaterialsPanel.svelte";
   import MarkersPanel from "./MarkersPanel.svelte";
   import OpenInteriorDialog from "../dialogs/OpenInteriorDialog.svelte";
   import MergeLayerDialog, { NEW_LAYER } from "../dialogs/MergeLayerDialog.svelte";
@@ -289,6 +291,7 @@
         ratio,
         background,
         focus >= 0 ? focus : null,
+        materialPreview,
       );
     }
     if (overlayDirty) {
@@ -659,6 +662,46 @@
   };
 
   const tolerance = () => PICK_PIXELS / camera.zoom;
+
+  const defaultTileSize = $derived(interior ? 32 : 96);
+  const textured = $derived(selectedShapes.filter(shape => shape.material && !shape.locked && !findShape(doc, shape.id)?.layer.locked));
+  const tileSize = $derived(textured[0]?.material?.size);
+  let materialDrag: { material: Material; image: HTMLImageElement } | undefined;
+  let materialPreview: { ids: Set<string>; material: Material; image: HTMLImageElement } | undefined;
+
+  function startMaterial(image: HTMLImageElement) {
+    materialDrag = { image, material: {tile: image.src, size: defaultTileSize} };
+  }
+
+  function materialIds(event: PointerEvent) {
+    if (document.elementFromPoint(event.clientX, event.clientY) !== overlayCanvas) return [];
+    return materialTargets(doc, selectedIds, pickAt(worldPoint(event)));
+  }
+
+  function previewMaterial(event: PointerEvent) {
+    if (!materialDrag) return;
+    const ids = materialIds(event);
+    if (ids.length === (materialPreview?.ids.size ?? 0) && ids.every(id => materialPreview?.ids.has(id))) return;
+    materialPreview = ids.length ? { ...materialDrag, ids: new Set(ids) } : undefined;
+    sceneDirty = true;
+    paint();
+  }
+
+  function finishMaterial(event?: PointerEvent) {
+    const material = materialDrag?.material;
+    materialDrag = undefined;
+    materialPreview = undefined;
+    invalidate(true);
+    if (!material || !event) return;
+    const ids = materialIds(event);
+    if (!ids.length) return;
+    commit(editMaterials(doc, ids, material));
+    if (!selectedIds.includes(ids[0]!)) {
+      selectedIds = ids;
+      selectedAnchors = {};
+      selectedMarkerId = null;
+    }
+  }
 
   function pickAt(point: Point): string | null {
     const reach = tolerance();
@@ -1338,6 +1381,9 @@
     {#if firstSelected}
       <PropertiesBar
         shape={firstSelected}
+        materialScale={tileSize ? Math.round(tileSize / defaultTileSize * 100) : undefined}
+        mixedScale={textured.some(shape => shape.material?.size !== tileSize)}
+        onMaterialChange={(percent) => commit(editMaterials(doc, textured.map(shape => shape.id), percent === null ? null : defaultTileSize * percent / 100))}
         onChange={restyle}
         onLineChange={!interior && !firstSelected.closed && !firstSelected.role ? restyleLineKind : undefined}
         lineChangeDisabled={firstSelected.locked || findShape(doc, firstSelected.id)?.layer.locked}
@@ -1399,6 +1445,9 @@
       onColor={(id, color) => commit(updateMarker(doc, id, { color }))}
       onRemove={(id) => (deletingMarkerId = id)}
     />
+    {#if !browsingMaterials}
+      <MaterialsPanel onStart={startMaterial} onMove={previewMaterial} onEnd={finishMaterial} />
+    {/if}
     {/if}
   </div>
   {#if loading}<p class="hint map-loading">Loading map</p>{/if}

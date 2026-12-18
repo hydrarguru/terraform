@@ -86,6 +86,7 @@ const handlers: Api = {
   searchPatchMaterials: ({ query, cursor }) => requireMaterials().search(query, cursor),
   listPatchMaterials: () => requireMaterials().list(),
   readPatchMaterial: ({ id }) => requireMaterials().readSaved(id),
+  deletePatchMaterial: ({ id }) => requireMaterials().remove(id),
   async downloadPatchMaterial({ id }) {
     const { title, credit } = await requireMaterials().download(id);
     return { id, title, credit };

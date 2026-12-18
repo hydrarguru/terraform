@@ -8,6 +8,7 @@ import {
   LAYER_COLORS,
   type Layer,
   type MapDocument,
+  type Material,
   type Shape,
   emptyDocument,
   layerColor,
@@ -497,3 +498,24 @@ export function addInterior(doc: MapDocument, interior: Interior): MapDocument {
 
 export const replaceWithInterior = (doc: MapDocument, interior: Interior): MapDocument =>
   addInterior({ ...doc, layers: [] }, interior);
+
+export function editMaterials(doc: MapDocument, ids: string[], change: Material | number | null) {
+  const targets = new Set(ids);
+  return {
+    ...doc,
+    layers: doc.layers.map((layer) => {
+      if (layer.locked || !layer.visible) return layer;
+      return {
+        ...layer,
+        shapes: layer.shapes.map((shape) => {
+          if (!targets.has(shape.id) || shape.locked || shape.fill === null) return shape;
+          if (typeof change === "number")
+            return shape.material
+              ? { ...shape, material: { ...shape.material, size: change } }
+              : shape;
+          return { ...shape, material: change ?? undefined };
+        }),
+      };
+    }),
+  };
+}

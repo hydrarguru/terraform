@@ -33,6 +33,7 @@ export function createService(
   | "searchPatchMaterials"
   | "listPatchMaterials"
   | "readPatchMaterial"
+  | "deletePatchMaterial"
   | "downloadPatchMaterial"
 > {
   const index = async () => buildIndex(await world.listEntries());

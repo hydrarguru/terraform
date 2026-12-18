@@ -3,6 +3,7 @@
 </script>
 
 <script lang="ts">
+  import DialogHeader from "./DialogHeader.svelte";
   import { untrack } from "svelte";
   import { cubicOut } from "svelte/easing";
   import { fade, fly } from "svelte/transition";
@@ -38,13 +39,12 @@
 
 <div class="backdrop" role="presentation" transition:fade|global={{ duration: 150 }} onclick={(event) => event.target === event.currentTarget && onClose()}>
   <div class="dialog" role="dialog" transition:fly|global={{ y: 12, duration: 200, easing: cubicOut }} aria-modal="true" aria-labelledby="merge-title" use:modal>
-    <h2 id="merge-title">Merge across layers</h2>
+    <DialogHeader id="merge-title" title="Merge across layers" onClose={onClose} />
     <label>
       Place the merged object on
       <Select bind:value={target} label="Target layer" options={options} />
     </label>
     <div class="row">
-      <button onclick={onClose}>Cancel</button>
       <button class="primary" onclick={submit}>Merge</button>
     </div>
   </div>

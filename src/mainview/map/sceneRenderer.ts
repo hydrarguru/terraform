@@ -30,14 +30,20 @@ export function createSceneRenderer(onMaterialLoad: () => void, lineOptions?: Li
     { image: HTMLImageElement; patterns: Map<number, CanvasPattern> }
   >();
 
-  function patternFor(ctx: CanvasRenderingContext2D, { tile, size }: Material) {
+  function patternFor(
+    ctx: CanvasRenderingContext2D,
+    { tile, size }: Material,
+    decoded?: HTMLImageElement,
+  ) {
     let texture = textures.get(tile);
     if (!texture) {
-      const image = new Image();
+      const image = decoded ?? new Image();
       texture = { image, patterns: new Map() };
       textures.set(tile, texture);
-      image.onload = onMaterialLoad;
-      image.src = tile;
+      if (!decoded) {
+        image.onload = onMaterialLoad;
+        image.src = tile;
+      }
     }
     const { image, patterns } = texture;
     if (!image.complete || !image.naturalWidth) return null;
@@ -148,6 +154,7 @@ export function createSceneRenderer(onMaterialLoad: () => void, lineOptions?: Li
       ratio: number,
       background: string,
       focusLayer: number | null = null,
+      preview?: { ids: Set<string>; material: Material; image: HTMLImageElement },
     ) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.fillStyle = background;
@@ -175,7 +182,9 @@ export function createSceneRenderer(onMaterialLoad: () => void, lineOptions?: Li
         ctx.globalAlpha = focusLayer !== null && layer !== focusLayer ? DIMMED_ALPHA : 1;
         const path = pathFor(shape, level);
         if (shape.fill !== null) {
-          ctx.fillStyle = (shape.material && patternFor(ctx, shape.material)) || shape.fill;
+          const hover = preview?.ids.has(shape.id) ? preview : undefined;
+          const material = hover?.material ?? shape.material;
+          ctx.fillStyle = (material && patternFor(ctx, material, hover?.image)) || shape.fill;
           ctx.fill(path, "evenodd");
         }
         for (const { color, width, dash } of strokePasses(shape, camera.zoom, lineOptions)) {

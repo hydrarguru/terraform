@@ -7,7 +7,7 @@ export default {
   app: {
     name: "Terraform",
     identifier: "dev.terra.editor",
-    version: "1.19.0",
+    version: "1.20.0",
   },
   release: {
     baseUrl: "https://github.com/hydrarguru/terraform/releases/latest/download",

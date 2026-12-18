@@ -5,12 +5,15 @@
   export type StylePatch = Partial<Pick<Shape, "fill" | "stroke" | "strokeWidth">>;
 
   let {
-    shape,
+    shape, materialScale, mixedScale, onMaterialChange,
     onChange,
     onLineChange,
     lineChangeDisabled = false,
   }: {
     shape: Shape;
+    materialScale?: number;
+    mixedScale: boolean;
+    onMaterialChange: (percent: number | null) => void;
     onChange: (patch: StylePatch) => void;
     onLineChange?: (kind: LineKind | undefined) => void;
     lineChangeDisabled?: boolean;
@@ -51,6 +54,19 @@
         <input type="checkbox" aria-label="No fill" checked={shape.fill === null} onchange={(e) => onChange({ fill: e.currentTarget.checked ? null : "#6a9a55" })} />
         None
       </label>
+    </div>
+  {/if}
+  {#if materialScale !== undefined}
+    <div class="section" role="group" aria-label="Material">
+      <label>Scale
+        <input type="number" aria-label="Material scale percent" min="1" max="1000" step="1"
+          placeholder="Mixed" value={mixedScale ? "" : materialScale}
+          onchange={({currentTarget: input}) => {
+            if (input.value && input.validity.valid) onMaterialChange(input.valueAsNumber);
+            else input.value = mixedScale ? "" : String(materialScale);
+          }} />%
+      </label>
+      <button type="button" onclick={() => onMaterialChange(null)}>Remove material</button>
     </div>
   {/if}
   <div class="section" role="group" aria-label="Stroke">

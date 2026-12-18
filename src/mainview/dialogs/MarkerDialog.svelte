@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DialogHeader from "./DialogHeader.svelte";
   import { untrack } from "svelte";
   import { cubicOut } from "svelte/easing";
   import { fade, fly } from "svelte/transition";
@@ -58,7 +59,7 @@
 
 <div class="backdrop" role="presentation" transition:fade|global={{ duration: 150 }}>
   <div class="dialog" role="dialog" transition:fly|global={{ y: 12, duration: 200, easing: cubicOut }} aria-modal="true" aria-labelledby="marker-title" use:modal>
-    <h2 id="marker-title">Edit marker</h2>
+    <DialogHeader id="marker-title" title="Edit marker" onClose={onCancel} />
     <form onsubmit={submit}>
       <label>
         Label
@@ -82,7 +83,6 @@
       {/if}
       {#if error}<p class="error">{error}</p>{/if}
       <div class="row">
-        <button type="button" onclick={onCancel}>Cancel</button>
         <button type="submit" class="primary">Save</button>
       </div>
     </form>

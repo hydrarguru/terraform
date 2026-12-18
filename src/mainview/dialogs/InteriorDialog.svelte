@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DialogHeader from "./DialogHeader.svelte";
   import { Dices, Info } from "@lucide/svelte";
   import { cubicOut } from "svelte/easing";
   import { fade, fly } from "svelte/transition";
@@ -15,10 +16,6 @@
     layoutInterior,
   } from "../../core/map/interior";
   import { pathData } from "../../core/map/svg";
-  import type { Material } from "../../core/map/vector";
-  import MaterialPicker from "../map/MaterialPicker.svelte";
-  import MaterialPattern from "../map/MaterialPattern.svelte";
-  import { floorMaterials } from "../map/materials";
   import { modal } from "../ui/keyboard";
   import Select from "../ui/Select.svelte";
 
@@ -60,13 +57,11 @@
   let kind = $state<InteriorKind>("tavern");
   let size = $state<InteriorSize>("medium");
   let seed = $state(rollSeed());
-  let material = $state<Material>();
-  let loadingMaterial = $state(false);
   let options = $state<Required<InteriorOptions>>({ roomSize: 1, rooms: 0, exits: 1, extraDoors: 0, windows: 0.3 });
   let busy = $state(false);
   let error = $state<string | null>(null);
 
-  const params = $derived<Params>({ kind, size, seed: Math.round(seed) || 0, ...options, material });
+  const params = $derived<Params>({ kind, size, seed: Math.round(seed) || 0, ...options });
   const layout = $derived(layoutInterior(params));
   const preview = $derived(generateInterior({ ...params, origin: { x: 0, y: 0 } }));
   const previewShapes = $derived([...preview.floors, ...preview.walls, ...preview.details]);
@@ -94,15 +89,14 @@
 
 <div class="backdrop" role="presentation" transition:fade|global={{ duration: 150 }} onclick={(event) => event.target === event.currentTarget && onClose()}>
   <div class="dialog interior" role="dialog" transition:fly|global={{ y: 12, duration: 200, easing: cubicOut }} aria-modal="true" aria-labelledby="interior-title" use:modal>
-    <h2 id="interior-title">Generate interior</h2>
+    <DialogHeader id="interior-title" title="Generate interior" onClose={onClose} />
     <div class="body">
       <div class="preview">
         <svg viewBox="{-extentX} {-extentY} {extentX * 2} {extentY * 2}" role="img" aria-label="Interior preview">
-          {#if material}<MaterialPattern id="interior-preview-material" {material} />{/if}
           {#each previewShapes as shape (shape.id)}
             <path
               d={pathData(shape)}
-              fill={shape.material ? "url(#interior-preview-material)" : (shape.fill ?? "none")}
+              fill={(shape.fill ?? "none")}
               stroke={shape.stroke ?? "none"}
               stroke-width={shape.strokeWidth}
               vector-effect="non-scaling-stroke"
@@ -131,7 +125,6 @@
           </span>
         </label>
         <span class="info wide">{sizeInfo}</span>
-        <MaterialPicker label="Floor material" choices={floorMaterials} size={32} bind:material bind:loading={loadingMaterial} />
         <hr class="separator" />
         {#each SLIDERS as { key, label, step, hint, display }, index (key)}
           <label class="slider">
@@ -157,8 +150,7 @@
     <hr class="separator" />
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     <div class="row">
-      <button class="danger" onclick={onClose}>Cancel</button>
-      <button class="primary" disabled={busy || loadingMaterial} onclick={submit}>{busy ? "Generating" : "Generate"}</button>
+      <button class="primary" disabled={busy} onclick={submit}>{busy ? "Generating" : "Generate"}</button>
     </div>
   </div>
 </div>

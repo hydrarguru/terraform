@@ -179,6 +179,10 @@ export function createPatchMaterials(
       return saved.sort((a, b) => a.title.localeCompare(b.title));
     },
 
+    async remove(id: string): Promise<void> {
+      await rm(materialPath(id), { force: true });
+    },
+
     async readSaved(id: string): Promise<DownloadedPatchMaterial> {
       const saved = await read(materialPath(id));
       if (!saved) throw new Error("This material is not downloaded in this world.");

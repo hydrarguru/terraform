@@ -81,6 +81,11 @@ test("downloads the base color once and reuses it with a fresh offline library i
   });
   expect(await reopened.list()).toEqual([metadata]);
   expect(await reopened.readSaved(id)).toEqual(tile);
+  await expect(reopened.remove("../secret")).rejects.toThrow("Invalid Patch material");
+  await reopened.remove(id);
+  expect(await reopened.list()).toEqual([]);
+  await expect(reopened.readSaved(id)).rejects.toThrow("not downloaded");
+  await reopened.remove(id);
   await expect(reopened.search("grass")).rejects.toThrow("offline");
 });
 

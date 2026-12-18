@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DialogHeader from "./DialogHeader.svelte";
   import { cubicOut } from "svelte/easing";
   import { fade, fly } from "svelte/transition";
   import { modal } from "../ui/keyboard";
@@ -123,7 +124,7 @@
 
 <div class="backdrop" role="presentation" transition:fade|global={{ duration: 150 }} onclick={(event) => event.target === event.currentTarget && onClose()}>
   <div class="dialog settings" role="dialog" transition:fly|global={{ y: 12, duration: 200, easing: cubicOut }} aria-modal="true" aria-labelledby="settings-title" use:modal>
-    <h2 id="settings-title">Settings</h2>
+    <DialogHeader id="settings-title" title="Settings" onClose={onClose} />
 
     <section aria-labelledby="appearance-title">
       <h3 id="appearance-title">Appearance</h3>
@@ -274,8 +275,5 @@
       </dl>
     </section>
 
-    <div class="row">
-      <button class="primary" onclick={onClose}>Done</button>
-    </div>
   </div>
 </div>
