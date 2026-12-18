@@ -6,6 +6,12 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 
 ## [Unreleased]
 
+## [1.21.1] - 2026-12-18
+
+### Fixed
+
+- App: the Windows build uses a 256 px icon, so the release builds again. 1.21.0 was tagged but never released.
+
 ## [1.21.0] - 2026-12-18
 
 ### Added
@@ -191,7 +197,8 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 - The write caret is tracked, so toggling preview does not reset it.
 - The stored type is kept when saving an entry whose read fails.
 
-[Unreleased]: https://github.com/hydrarguru/terraform/compare/v1.21.0...HEAD
+[Unreleased]: https://github.com/hydrarguru/terraform/compare/v1.21.1...HEAD
+[1.21.1]: https://github.com/hydrarguru/terraform/compare/v1.21.0...v1.21.1
 [1.21.0]: https://github.com/hydrarguru/terraform/compare/v1.17.0...v1.21.0
 [1.17.0]: https://github.com/hydrarguru/terraform/compare/v1.16.0...v1.17.0
 [1.16.0]: https://github.com/hydrarguru/terraform/compare/v1.15.0...v1.16.0
