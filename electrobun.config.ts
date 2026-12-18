@@ -34,7 +34,8 @@ export default {
     },
     win: {
       bundleCEF: false,
-      icon: iconPng,
+      // Windows .ico entries are capped at 256 px.
+      icon: `${iconset}/icon_256x256.png`,
     },
   },
 } satisfies ElectrobunConfig;
