@@ -1,3 +1,30 @@
+import type { Point } from "../../core/geometry/trace";
+import { paintShapes } from "../../core/map/ops";
+import type { MapDocument, PaintStroke } from "../../core/map/vector";
+
+export type Brush = { ids: Set<string>; stroke: PaintStroke; pointer: number };
+
+export function startBrush(
+  ids: string[],
+  pointer: number,
+  style: Omit<PaintStroke, "points">,
+  point: Point,
+): Brush | undefined {
+  if (ids.length === 0) return undefined;
+  return { ids: new Set(ids), pointer, stroke: { ...style, points: [point] } };
+}
+
+export function extendBrush({ stroke }: Brush, point: Point) {
+  const last = stroke.points.at(-1)!;
+  if (last.x !== point.x || last.y !== point.y) stroke.points.push(point);
+}
+
+export function finishBrush(doc: MapDocument, brush: Brush, end: Point | null) {
+  if (!end) return doc;
+  extendBrush(brush, end);
+  return paintShapes(doc, [...brush.ids], brush.stroke);
+}
+
 export function adjustBrush(
   diameter: number,
   opacity: number,

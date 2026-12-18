@@ -16,7 +16,7 @@
 
 <script lang="ts">
   import { type Snippet, onMount, untrack } from "svelte";
-  import type { Anchor, MapDocument, Material, PaintStroke, Shape } from "../../core/map/vector";
+  import type { Anchor, MapDocument, Material, Shape } from "../../core/map/vector";
   import { LINE_KINDS, LINE_PRESETS, type LineKind, nextLineKind } from "../../core/map/lines";
   import { snapToPaths } from "../../core/map/snap";
   import { DEFAULT_MARKER_TYPE, type MarkerType, canHaveInterior, nextMarkerType } from "../../core/map/markerTypes";
@@ -29,7 +29,6 @@
   import { unionShapes } from "../../core/map/merge";
   import { createSea } from "../../core/map/sea";
   import {
-    paintShapes,
     type AnchorPart,
     addLayer,
     addShape,
@@ -102,7 +101,7 @@
   import PathBar from "./PathBar.svelte";
   import ShapeBar from "./ShapeBar.svelte";
   import Scene3D from "./Scene3D.svelte";
-  import { adjustBrush } from "./brush";
+  import { type Brush, adjustBrush, extendBrush, finishBrush, startBrush } from "./brush";
   import Toolbar, { type Tool } from "./Toolbar.svelte";
   import { PEN_CLOSE_PIXELS } from "./overlayRenderer";
 
@@ -684,16 +683,8 @@
   let color = $state("#568053");
   let pigment = $state.raw<{ tile: string; title: string } | null>(null);
   let brushCenter = $state.raw<Point | null>(null);
-  let brush: { ids: Set<string>; stroke: PaintStroke; pointer: number } | undefined;
+  let brush: Brush | undefined;
   const paintIds = $derived(tool === "paint" ? materialTargets(doc, selectedIds, selectedIds[0] ?? null) : []);
-
-  function extendStroke(point: Point) {
-    if (!brush) return;
-    const points = brush.stroke.points;
-    const last = points.at(-1)!;
-    if (last.x !== point.x || last.y !== point.y) points.push(point);
-    invalidate(true);
-  }
 
   let materialDrag: { material: Material; image: HTMLImageElement } | undefined;
   let materialPreview: { ids: Set<string>; material: Material; image: HTMLImageElement } | undefined;
@@ -1047,18 +1038,12 @@
     const point = worldPoint(event);
     if (tool === "paint") {
       brushCenter = screenPoint(event);
-      if (!paintIds.length) return;
-      brush = {
-        pointer: event.pointerId,
-        ids: new Set(paintIds),
-        stroke: {
-          source: pigment ? { tile: pigment.tile, size: defaultTileSize } : color,
-          width: diameter / camera.zoom,
-          opacity: opacityPercent / 100,
-          points: [point],
-        },
-      };
-      invalidate(true);
+      brush = startBrush(paintIds, event.pointerId, {
+        source: pigment ? { tile: pigment.tile, size: defaultTileSize } : color,
+        width: diameter / camera.zoom,
+        opacity: opacityPercent / 100,
+      }, point);
+      if (brush) invalidate(true);
     }
     else if (tool === "marker") pressMarkerTool(point);
     else if (tool === "furniture") pressFurnitureTool(point);
@@ -1089,7 +1074,8 @@
     cursor = point;
     if (tool === "paint") brushCenter = screenPoint(event);
     if (brush?.pointer === event.pointerId) {
-      extendStroke(point);
+      extendBrush(brush, point);
+      invalidate(true);
       return;
     }
     if (!drag) {
@@ -1148,11 +1134,8 @@
 
   function onPointerUp(event: PointerEvent) {
     if (brush?.pointer === event.pointerId) {
-      if (event.type === "pointerup") {
-        extendStroke(worldPoint(event));
-        const next = paintShapes(doc, [...brush.ids], brush.stroke);
-        if (next !== doc) commit(next);
-      }
+      const next = finishBrush(doc, brush, event.type === "pointerup" ? worldPoint(event) : null);
+      if (next !== doc) commit(next);
       brush = undefined;
       invalidate(true);
       return;

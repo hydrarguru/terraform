@@ -77,3 +77,14 @@ test("a missed stroke leaves the document unchanged and a crossing stroke paints
   doc.layers[0]!.locked = true;
   expect(paintShapes(doc, ["a"], ink)).toBe(doc);
 });
+test("a stored stroke keeps only the points that shape it", () => {
+  const right = Array.from({ length: 41 }, (_, i) => ({ x: i * 0.5, y: 10 + (i % 2) * 0.1 }));
+  const down = Array.from({ length: 20 }, (_, i) => ({ x: 20, y: 10.5 + i * 0.5 }));
+  const wobbly = { ...ink, points: [...right, ...down] };
+  const stored = paintShapes(fixture(), ["a"], wobbly).layers[0]!.shapes[0]!.paint![0]!;
+  expect(stored.points).toEqual([
+    { x: 0, y: 10 },
+    { x: 20, y: 10 },
+    { x: 20, y: 20 },
+  ]);
+});

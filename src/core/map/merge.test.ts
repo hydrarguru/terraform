@@ -84,4 +84,31 @@ describe("carving lakes out of land", () => {
     const lake = (x: number): Shape => ({ ...square(x, 0, 100), role: "lake" });
     expect(unionShapes([lake(0), lake(60)])[0]!.role).toBe("lake");
   });
+
+  test("paint on merged shapes carries over once", () => {
+    const stroke = {
+      source: "#123456",
+      width: 4,
+      opacity: 1,
+      points: [
+        { x: 50, y: 50 },
+        { x: 120, y: 50 },
+      ],
+    };
+    const copy = { ...stroke, points: stroke.points.map((point) => ({ ...point })) };
+    const merged = unionShapes([
+      { ...square(0, 0, 100), paint: [stroke] },
+      { ...square(60, 0, 100), paint: [copy] },
+    ]);
+    expect(merged[0]!.paint).toEqual([stroke]);
+  });
+
+  test("paint goes only to the island it crosses", () => {
+    const stroke = { source: "#123456", width: 4, opacity: 1, points: [{ x: 10, y: 10 }] };
+    const parts = unionShapes([{ ...square(0, 0, 50), paint: [stroke] }, square(200, 0, 50)]);
+    const painted = parts.find((part) => shapeBounds(part).maxX < 100);
+    const plain = parts.find((part) => shapeBounds(part).minX > 100);
+    expect(painted!.paint).toEqual([stroke]);
+    expect(plain!.paint).toBeUndefined();
+  });
 });
