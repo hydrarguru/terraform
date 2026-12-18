@@ -15,8 +15,6 @@
   import SidebarToggle from "./shell/SidebarToggle.svelte";
   import WindowControls from "./shell/WindowControls.svelte";
   import { IS_WINDOWS } from "./state/shortcuts";
-  import InteriorView from "./map/InteriorView.svelte";
-  import MapCanvas from "./map/MapCanvas.svelte";
   import NewEntryDialog from "./dialogs/NewEntryDialog.svelte";
   import SettingsDialog from "./dialogs/SettingsDialog.svelte";
   import Splash from "./shell/Splash.svelte";
@@ -347,39 +345,61 @@
       <div class="sidebar-backdrop" role="presentation" onclick={toggleSidebar}></div>
     {/if}
     <section class="content">
+      {#snippet mapLoading(failed = false)}
+        <div class="entry-bar">
+          <SidebarToggle open={sidebarOpen} onToggle={toggleSidebar} />
+        </div>
+        {#if failed}
+          <p class="hint" role="alert">The map could not load.</p>
+        {:else}
+          <p class="hint" role="status">Loading map…</p>
+        {/if}
+      {/snippet}
       {#if mapOpen}
         {#key `${openMap}:${mapRevision}`}
           {#if openMap}
-            <InteriorView
-              {sidebarOpen}
-              onToggleSidebar={toggleSidebar}
-              {cursorMode}
-              {cursorFill}
-              {gridSize}
-              {entries}
-              onOpenEntry={(name) => afterSave(() => show(name))}
-              onCreateEntry={createLinkedEntry}
-              onDeleteEntry={deleteEntry}
-              mapName={openMap}
-              onOpenMap={(name) => afterSave(() => switchMap(name))}
-              onBackToWorld={() => afterSave(() => switchMap(null))}
-              bind:this={mapCanvas}
-            />
+            {#await import("./map/InteriorView.svelte")}
+              {@render mapLoading()}
+            {:then { default: InteriorView }}
+              <InteriorView
+                {sidebarOpen}
+                onToggleSidebar={toggleSidebar}
+                {cursorMode}
+                {cursorFill}
+                {gridSize}
+                {entries}
+                onOpenEntry={(name) => afterSave(() => show(name))}
+                onCreateEntry={createLinkedEntry}
+                onDeleteEntry={deleteEntry}
+                mapName={openMap}
+                onOpenMap={(name) => afterSave(() => switchMap(name))}
+                onBackToWorld={() => afterSave(() => switchMap(null))}
+                bind:this={mapCanvas}
+              />
+            {:catch}
+              {@render mapLoading(true)}
+            {/await}
           {:else}
-            <MapCanvas
-              {sidebarOpen}
-              onToggleSidebar={toggleSidebar}
-              {cursorMode}
-              {cursorFill}
-              {gridSize}
-              {entries}
-              onOpenEntry={(name) => afterSave(() => show(name))}
-              onCreateEntry={createLinkedEntry}
-              onDeleteEntry={deleteEntry}
-              mapName={null}
-              onOpenMap={(name) => afterSave(() => switchMap(name))}
-              bind:this={mapCanvas}
-            />
+            {#await import("./map/MapCanvas.svelte")}
+              {@render mapLoading()}
+            {:then { default: MapCanvas }}
+              <MapCanvas
+                {sidebarOpen}
+                onToggleSidebar={toggleSidebar}
+                {cursorMode}
+                {cursorFill}
+                {gridSize}
+                {entries}
+                onOpenEntry={(name) => afterSave(() => show(name))}
+                onCreateEntry={createLinkedEntry}
+                onDeleteEntry={deleteEntry}
+                mapName={null}
+                onOpenMap={(name) => afterSave(() => switchMap(name))}
+                bind:this={mapCanvas}
+              />
+            {:catch}
+              {@render mapLoading(true)}
+            {/await}
           {/if}
         {/key}
       {:else}

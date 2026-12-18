@@ -12,6 +12,15 @@ export default defineConfig({
   build: {
     outDir: "../../dist",
     emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        onlyExplicitManualChunks: true,
+        manualChunks(id) {
+          if (id.endsWith("/three/build/three.core.js")) return "three-core";
+          if (id.endsWith("/three/build/three.module.js")) return "three-renderer";
+        },
+      },
+    },
   },
   server: {
     port: 5173,

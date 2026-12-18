@@ -29,6 +29,7 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 - App: the desktop icon matches the globe in the startup animation.
 - Map: Generate interior gives each piece of furniture its own group, so furniture can be moved apart from the plan.
 - Map: terrain generation items in the context menu are greyed out in the interior view.
+- App: the map views and three.js load on demand, which halves the startup bundle.
 
 ## [1.17.0] - 2026-12-16
 
