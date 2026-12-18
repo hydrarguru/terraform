@@ -6,16 +6,14 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 
 ## [Unreleased]
 
+## [1.21.0] - 2026-12-18
+
 ### Added
 
-- Free Paint (`B`) blends solid colors and saved materials inside selected map shapes. Scroll to resize the brush.
-
+- Map: Free Paint (`B`) blends solid colors and saved materials inside selected map shapes. Scroll to resize the brush, and hold Shift while scrolling to change opacity.
 - Map: draw roads, highways, tracks, trails, rivers and borders with the Path tool (`L`). Paths snap to nearby anchors, and Layers now toggles with `K`.
-
 - Map: a 3D view of the world map’s terrain and of interior maps.
-
-- Map: browse and download Patch materials in Material Browser, then use them offline in the terrain and interior generators.
-
+- Map: browse and download Patch materials in Material Browser, and delete downloads you no longer need. Drag a saved material from the Materials panel onto shapes to preview and apply it, then set its scale from the shape toolbar.
 - Entries: only place, city, castle, port, ruins, village, temple, tavern and dungeon entries can have an interior map. Other types no longer show the interior controls.
 - Entries: a Preview interior button shows the entry's interior map in a pane on the right. It is greyed out when the entry has no interior drawn.
 - Map: Ungroup in the context menu splits grouped shapes apart.
@@ -34,6 +32,8 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 - Map: Generate interior gives each piece of furniture its own group, so furniture can be moved apart from the plan.
 - Map: terrain generation items in the context menu are greyed out in the interior view.
 - App: the map views and three.js load on demand, which halves the startup bundle.
+- Map: the terrain and interior generators no longer pick a material. Apply materials on the map instead.
+- App: dialogs have a close button in their header.
 
 ## [1.17.0] - 2026-12-16
 
@@ -191,7 +191,8 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 - The write caret is tracked, so toggling preview does not reset it.
 - The stored type is kept when saving an entry whose read fails.
 
-[Unreleased]: https://github.com/hydrarguru/terraform/compare/v1.17.0...HEAD
+[Unreleased]: https://github.com/hydrarguru/terraform/compare/v1.21.0...HEAD
+[1.21.0]: https://github.com/hydrarguru/terraform/compare/v1.17.0...v1.21.0
 [1.17.0]: https://github.com/hydrarguru/terraform/compare/v1.16.0...v1.17.0
 [1.16.0]: https://github.com/hydrarguru/terraform/compare/v1.15.0...v1.16.0
 [1.15.0]: https://github.com/hydrarguru/terraform/compare/v1.8.0...v1.15.0
