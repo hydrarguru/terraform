@@ -27,6 +27,7 @@
     EDITOR_FONT_STACKS,
     readCursorFill,
     readGridSize,
+    readShowButtonIcons,
     readCursorMode,
     readReadingFont,
     readTheme,
@@ -36,6 +37,7 @@
     resolveTheme,
     saveCursorFill,
     saveGridSize,
+    saveShowButtonIcons,
     saveCursorMode,
     saveReadingFont,
     saveTheme,
@@ -74,6 +76,7 @@
   let zoomLevel = $state(readZoom(localStorage));
   let cursorMode = $state(readCursorMode(localStorage));
   let cursorFill = $state(readCursorFill(localStorage));
+  let showButtonIcons = $state(readShowButtonIcons(localStorage));
   let gridSize = $state(readGridSize(localStorage));
   let uiFont = $state(readUiFont(localStorage));
   let writingFont = $state(readWritingFont(localStorage));
@@ -90,6 +93,10 @@
   $effect(() => saveCursorMode(localStorage, cursorMode));
   $effect(() => saveCursorFill(localStorage, cursorFill));
   $effect(() => saveGridSize(localStorage, gridSize));
+  $effect(() => {
+    document.documentElement.dataset.buttonIcons = showButtonIcons ? "shown" : "hidden";
+    saveShowButtonIcons(localStorage, showButtonIcons);
+  });
   $effect(() => {
     document.documentElement.style.setProperty("--font-ui", EDITOR_FONT_STACKS[uiFont]);
     saveUiFont(localStorage, uiFont);
@@ -304,7 +311,7 @@
     <aside class="sidebar" aria-label="Entries" inert={!sidebarOpen}>
       <div class="sidebar-head">
         <p class="world" title={worldPath}>{worldName}</p>
-        <button class="primary" onclick={() => (creating = true)}><Plus size={16} aria-hidden="true" />New entry</button>
+        <button class="primary" onclick={() => (creating = true)}><Plus class="button-icon" size={16} aria-hidden="true" />New entry</button>
       </div>
       <input type="search" placeholder="Search entries" aria-label="Search entries" bind:value={query} />
       <div class="chips" role="group" aria-label="Filters">
@@ -356,6 +363,7 @@
               {cursorMode}
               {cursorFill}
               {gridSize}
+              onGridSizeChange={(size) => (gridSize = size)}
               {entries}
               onOpenEntry={(name) => afterSave(() => show(name))}
               onCreateEntry={createLinkedEntry}
@@ -372,6 +380,7 @@
               {cursorMode}
               {cursorFill}
               {gridSize}
+              onGridSizeChange={(size) => (gridSize = size)}
               {entries}
               onOpenEntry={(name) => afterSave(() => show(name))}
               onCreateEntry={createLinkedEntry}
@@ -452,6 +461,7 @@
     bind:cursorMode
     bind:cursorFill
     bind:gridSize
+    bind:showButtonIcons
     bind:uiFont
     bind:writingFont
     bind:readingFont

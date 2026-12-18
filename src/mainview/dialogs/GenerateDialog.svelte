@@ -190,7 +190,7 @@
           title={showWater ? "Hide water in the preview" : "Show water in the preview"}
           onclick={() => (showWater = !showWater)}
         >
-          <Waves size={14} aria-hidden="true" />
+          <Waves class="button-icon" size={14} aria-hidden="true" />
           Water
         </button>
       </div>

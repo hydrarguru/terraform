@@ -8,6 +8,8 @@ import {
   readEntryMode,
   readGridSize,
   readShowGrid,
+  readShowButtonIcons,
+  saveShowButtonIcons,
   saveShowGrid,
   saveGridSize,
   readTheme,
@@ -72,6 +74,17 @@ describe("grid visibility", () => {
     expect(readShowGrid(storage)).toBe(false);
     saveShowGrid(storage, true);
     expect(readShowGrid(storage)).toBe(true);
+  });
+});
+
+describe("button icon visibility", () => {
+  test("defaults to shown and persists both visibility choices", () => {
+    const storage = memory();
+    expect(readShowButtonIcons(storage)).toBe(true);
+    saveShowButtonIcons(storage, false);
+    expect(readShowButtonIcons(storage)).toBe(false);
+    saveShowButtonIcons(storage, true);
+    expect(readShowButtonIcons(storage)).toBe(true);
   });
 });
 

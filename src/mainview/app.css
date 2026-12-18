@@ -142,6 +142,10 @@ button {
     border-color var(--dur-micro) var(--ease-out);
 }
 
+:root[data-button-icons="hidden"] .button-icon {
+  display: none;
+}
+
 button:hover {
   background: var(--color-paper-3);
 }

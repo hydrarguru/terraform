@@ -25,6 +25,8 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 
 ### Changed
 
+- Map: the Grid button has a size menu. Regenerate, Merge and Delete move out of the map bar and stay in the context menu and keyboard shortcuts.
+- App: buttons and context menu items have icons, which Settings can hide.
 - Map: click an individual topography contour to select it, or click exposed land to select the whole terrain group.
 - App: the desktop icon matches the globe in the startup animation.
 - Map: Generate interior gives each piece of furniture its own group, so furniture can be moved apart from the plan.

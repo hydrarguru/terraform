@@ -495,15 +495,15 @@
           <button
             aria-pressed={mode === "preview"}
             onclick={() => mode !== "preview" && setMode("preview")}
-            title="Toggle Read/Write ({shortcut(['Mod', 'E'])})"><BookOpen size={16} aria-hidden="true" /><span>Read</span></button
+            title="Toggle Read/Write ({shortcut(['Mod', 'E'])})"><BookOpen class="button-icon" size={16} aria-hidden="true" /><span>Read</span></button
           >
           <button
             aria-pressed={mode === "write"}
             onclick={() => mode !== "write" && setMode("write")}
-            title="Toggle Read/Write ({shortcut(['Mod', 'E'])})"><PenLine size={16} aria-hidden="true" /><span>Write</span></button
+            title="Toggle Read/Write ({shortcut(['Mod', 'E'])})"><PenLine class="button-icon" size={16} aria-hidden="true" /><span>Write</span></button
           >
           <button aria-pressed={mode === "split"} onclick={() => setMode("split")} title="Write and preview side by side"
-            ><Columns2 size={16} aria-hidden="true" /><span>Split</span></button
+            ><Columns2 class="button-icon" size={16} aria-hidden="true" /><span>Split</span></button
           >
         </div>
         {#if canHaveInterior(entry.type)}
@@ -513,7 +513,7 @@
           disabled={!interiorSvg}
           onclick={() => (interiorOpen = !interiorOpen)}
           title={interiorSvg ? "Show this entry's interior map" : "No interior map drawn for this entry"}
-          ><MapIcon size={16} aria-hidden="true" /><span>Preview interior</span></button
+          ><MapIcon class="button-icon" size={16} aria-hidden="true" /><span>Preview interior</span></button
         >
         {/if}
         <span class="save-state" class:failed={saveError} role="status">

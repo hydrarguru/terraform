@@ -68,7 +68,8 @@
   import { anchorsInRect, nearestShapeCenter, pickAnchorPart, pickShape, selectableIds, shapeSelectionIds } from "../../core/map/pick";
   import { parseSvg, serializeSvg } from "../../core/map/svg";
   import { type Camera, type Viewport, MAX_ZOOM, centerOn, panBy, screenToWorld, viewBounds, zoomAt } from "../../core/geometry/viewCamera";
-  import { Dices, Grid3x3, Merge, Trash2 } from "@lucide/svelte";
+  import { Box, Dices, DoorOpen, Layers, Lock, LockOpen, Map as MapIcon, MapPin, Merge, Mountain, Pencil, Redo2, Trash2, Undo2, Ungroup, Waves } from "@lucide/svelte";
+  import GridMenu from "./GridMenu.svelte";
   import { cubicInOut } from "svelte/easing";
   import ContextMenu, { type MenuGroup, type MenuItem } from "../ui/ContextMenu.svelte";
   import { api } from "../state/api";
@@ -123,6 +124,7 @@
     cursorMode,
     cursorFill,
     gridSize,
+    onGridSizeChange,
     entries,
     onOpenEntry,
     onCreateEntry,
@@ -139,6 +141,7 @@
     cursorMode: CursorMode;
     cursorFill: CursorFill;
     gridSize: GridSize;
+    onGridSizeChange: (size: GridSize) => void;
     entries: EntrySummary[];
     onOpenEntry: (name: string) => void;
     onCreateEntry: (name: string, type: EntryType) => Promise<string | null>;
@@ -495,9 +498,9 @@
         x: event.clientX,
         y: event.clientY,
         groups: [[
-          { label: "Edit marker", run: () => (editingMarkerId = markerId) },
-          ...(interiorEntry(markerId) ? [{ label: "Open interior map", run: () => onOpenMap(interiorEntry(markerId)!) }] : []),
-          { label: "Delete", hint: DELETE_HINT, danger: true, run: deleteSelection },
+          { label: "Edit marker", icon: MapPin, run: () => (editingMarkerId = markerId) },
+          ...(interiorEntry(markerId) ? [{ label: "Open interior map", icon: DoorOpen, run: () => onOpenMap(interiorEntry(markerId)!) }] : []),
+          { label: "Delete", icon: Trash2, hint: DELETE_HINT, danger: true, run: deleteSelection },
         ]],
       };
       return;
@@ -547,35 +550,36 @@
   const DELETE_HINT = IS_MAC ? shortcut(["Mod", "⌫"]) : "Del";
 
   function menuGroups(onShape: boolean): MenuGroup[] {
-    const generateHere: MenuItem = { label: "Generate terrain…", disabled: interior, run: () => (generating = menuWorld) };
+    const generateHere: MenuItem = { label: "Generate terrain", icon: Mountain, disabled: interior, run: () => (generating = menuWorld) };
     const edit: MenuGroup = [
-      { label: "Undo", hint: shortcut(["Mod", "Z"]), disabled: !history.canUndo && !pen, run: undo },
-      { label: "Redo", hint: shortcut(["Mod", "Shift", "Z"]), disabled: !history.canRedo || !!pen, run: redo },
+      { label: "Undo", icon: Undo2, hint: shortcut(["Mod", "Z"]), disabled: !history.canUndo && !pen, run: undo },
+      { label: "Redo", icon: Redo2, hint: shortcut(["Mod", "Shift", "Z"]), disabled: !history.canRedo || !!pen, run: redo },
     ];
-    if (!onShape) return [edit, [generateHere, { label: "Generate sea", disabled: interior, run: () => addSea() }]];
+    if (!onShape) return [edit, [generateHere, { label: "Generate sea", icon: Waves, disabled: interior, run: () => addSea() }]];
     return [
       edit,
       [
         generateHere,
-        { label: "Generate sea around selection", disabled: interior, run: () => addSea(selectedShapes) },
-        { label: "Regenerate terrain", disabled: interior || !canRegenerate, run: regenerateSelection },
-        { label: "Add topography…", disabled: interior || !canAddTopography, run: () => (choosingLevels = true) },
-        { label: "Merge", hint: shortcut(["Mod", "J"]), disabled: !canMerge, run: mergeSelection },
-        { label: allLocked ? "Unlock" : "Lock", hint: shortcut(["Mod", "L"]), run: toggleLock },
-        { label: "Rename", disabled: !singleObjectSelected, run: renameSelection },
-        { label: "Ungroup", disabled: !hasGroup || hasLocked, run: ungroupSelection },
+        { label: "Generate sea around selection", icon: Waves, disabled: interior, run: () => addSea(selectedShapes) },
+        { label: "Regenerate terrain", icon: Dices, disabled: interior || !canRegenerate, run: regenerateSelection },
+        { label: "Add topography", icon: Layers, disabled: interior || !canAddTopography, run: () => (choosingLevels = true) },
+        { label: "Merge", icon: Merge, hint: shortcut(["Mod", "J"]), disabled: !canMerge, run: mergeSelection },
+        { label: allLocked ? "Unlock" : "Lock", icon: allLocked ? LockOpen : Lock, hint: shortcut(["Mod", "L"]), run: toggleLock },
+        { label: "Rename", icon: Pencil, disabled: !singleObjectSelected, run: renameSelection },
+        { label: "Ungroup", icon: Ungroup, disabled: !hasGroup || hasLocked, run: ungroupSelection },
       ],
       ...(moveTargets.length > 0
         ? [
             moveTargets.map(({ layer, index }) => ({
               label: `Move to ${layer.name}`,
+              icon: Layers,
               color: layerColor(layer, index),
               disabled: layer.locked || hasLocked,
               run: () => moveSelectionToLayer(layer.id),
             })),
           ]
         : []),
-      [{ label: "Delete", hint: DELETE_HINT, danger: true, run: deleteSelection }],
+      [{ label: "Delete", icon: Trash2, hint: DELETE_HINT, danger: true, run: deleteSelection }],
     ];
   }
 
@@ -1268,14 +1272,14 @@
       {@render barStart(host)}
     {:else if !view3d}
       <button onclick={() => (generating = screenToWorld(camera, viewport.width / 2, viewport.height / 2))}>
-        Generate terrain
+        <Mountain class="button-icon" size={16} aria-hidden="true" />Generate terrain
       </button>
       <button disabled={!entries.some(({ type }) => canHaveInterior(type))} title={!entries.some(({ type }) => canHaveInterior(type)) ? "Create a place, city, building or similar entry first" : "Open an entry's interior map"} onclick={() => (choosingInterior = true)}>
-        Interior maps
+        <DoorOpen class="button-icon" size={16} aria-hidden="true" />Interior maps
       </button>
     {/if}
     {#if !view3d}
-      <button type="button" aria-haspopup="dialog" title="Open Material Browser" onclick={() => (browsingMaterials = true)}>Materials</button>
+      <button type="button" aria-haspopup="dialog" title="Open Material Browser" onclick={() => (browsingMaterials = true)}><Layers class="button-icon" size={16} aria-hidden="true" />Materials</button>
     {/if}
   </div>
   <input
@@ -1294,37 +1298,17 @@
       type="button"
       onclick={() => setView3d(!view3d)}
       disabled={!view3d && (loading || dialogOpen || !canShow3d)}
-    >{view3d ? "2D view" : "3D view"}</button>
+    >{#if view3d}<MapIcon class="button-icon" size={16} aria-hidden="true" />{:else}<Box class="button-icon" size={16} aria-hidden="true" />{/if}{view3d ? "2D view" : "3D view"}</button>
     {#if !view3d}
-      <button
-        aria-pressed={showGrid}
-        disabled={gridSize === "off"}
-        onclick={() => saveShowGrid(localStorage, (showGrid = !showGrid))}
-        title={gridSize === "off" ? "Choose a grid size in Settings" : showGrid ? "Hide grid" : "Show grid"}
-      >
-        <Grid3x3 size={16} aria-hidden="true" />Grid
-      </button>
-      <button
-        disabled={!canRegenerate}
-        onclick={regenerateSelection}
-        title={canRegenerate
-          ? "Regenerate the selected terrain with a new seed"
-          : "Select generated terrain (merged terrain can't be regenerated)"}
-      >
-        <Dices size={16} aria-hidden="true" />Regenerate
-      </button>
-      <button
-        disabled={!canMerge}
-        onclick={mergeSelection}
-        title={canMerge
-          ? `Merge selected shapes (${shortcut(["Mod", "J"])})`
-          : "Select two or more land or lake shapes to merge"}
-      >
-        <Merge size={16} aria-hidden="true" />Merge
-      </button>
-      <button disabled={selectedIds.length === 0} onclick={deleteSelection} title="Delete selection ({DELETE_HINT})">
-        <Trash2 size={16} aria-hidden="true" />Delete
-      </button>
+      <GridMenu
+        size={gridSize}
+        shown={showGrid}
+        onToggle={() => saveShowGrid(localStorage, (showGrid = !showGrid))}
+        onSelect={(size) => {
+          onGridSizeChange(size);
+          if (size !== "off") saveShowGrid(localStorage, (showGrid = true));
+        }}
+      />
     {/if}
   </div>
 </div>
@@ -1480,12 +1464,14 @@
 <style>
   .map-bar {
     display: grid;
-    grid-template-columns: 1fr auto 1fr;
+    flex: none;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     padding-left: calc(var(--space-sm) + var(--rule-hair) + 4px);
   }
 
   .bar-side {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-sm);
     min-width: 0;
@@ -1493,6 +1479,20 @@
 
   .bar-side.end {
     justify-content: flex-end;
+  }
+
+  .bar-side .error {
+    overflow-wrap: anywhere;
+  }
+
+  @container (max-width: 72rem) {
+    .map-bar {
+      grid-template-columns: minmax(0, 1fr) clamp(7ch, 18%, 22ch);
+    }
+
+    .bar-side.end {
+      grid-column: 1 / -1;
+    }
   }
 
   .map-title {
