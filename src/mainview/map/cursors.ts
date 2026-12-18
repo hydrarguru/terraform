@@ -14,6 +14,12 @@ type Icon = {
 type CursorTool = Tool | "stretch";
 
 const ICONS: Record<Exclude<CursorTool, "marker" | "furniture" | "path">, Icon> = {
+  paint: {
+    lines: '<path d="M12 3v4m0 10v4M3 12h4m10 0h4"/>',
+    fillable: '<circle cx="12" cy="12" r="2.5"/>',
+    filledExtra: "",
+    hotspot: [12, 12],
+  },
   stretch: {
     lines: '<path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4M12 5v14"/>',
     fillable: "",

@@ -16,7 +16,7 @@
 
 <script lang="ts">
   import { type Snippet, onMount, untrack } from "svelte";
-  import type { Anchor, MapDocument, Material, Shape } from "../../core/map/vector";
+  import type { Anchor, MapDocument, Material, PaintStroke, Shape } from "../../core/map/vector";
   import { LINE_KINDS, LINE_PRESETS, type LineKind, nextLineKind } from "../../core/map/lines";
   import { snapToPaths } from "../../core/map/snap";
   import { DEFAULT_MARKER_TYPE, type MarkerType, canHaveInterior, nextMarkerType } from "../../core/map/markerTypes";
@@ -29,6 +29,7 @@
   import { unionShapes } from "../../core/map/merge";
   import { createSea } from "../../core/map/sea";
   import {
+    paintShapes,
     type AnchorPart,
     addLayer,
     addShape,
@@ -101,6 +102,7 @@
   import PathBar from "./PathBar.svelte";
   import ShapeBar from "./ShapeBar.svelte";
   import Scene3D from "./Scene3D.svelte";
+  import { adjustBrush } from "./brush";
   import Toolbar, { type Tool } from "./Toolbar.svelte";
   import { PEN_CLOSE_PIXELS } from "./overlayRenderer";
 
@@ -167,6 +169,7 @@
     v: "select",
     a: "direct",
     p: "pen",
+    b: "paint",
     r: "rotate",
     s: "scale",
     h: "hand",
@@ -292,6 +295,7 @@
         background,
         focus >= 0 ? focus : null,
         materialPreview,
+        brush,
       );
     }
     if (overlayDirty) {
@@ -519,7 +523,8 @@
   }
 
   const overlayCursor = $derived.by(() => {
-    if (cursorMode !== "custom") return panning ? "grabbing" : undefined;
+    if (cursorMode !== "custom") return panning ? "grabbing" : tool === "paint" ? "crosshair" : undefined;
+    if (tool === "paint" && !panning) return cursorStyle("paint", pigment ? activeColor : color, cursorFill === "filled");
     return cursorStyle(panning ? "hand" : tool === "scale" && (shiftHeld || drag?.kind === "stretch") ? "stretch" : tool, activeColor, cursorFill === "filled", markerType, furnitureType);
   });
 
@@ -666,6 +671,30 @@
   const defaultTileSize = $derived(interior ? 32 : 96);
   const textured = $derived(selectedShapes.filter(shape => shape.material && !shape.locked && !findShape(doc, shape.id)?.layer.locked));
   const tileSize = $derived(textured[0]?.material?.size);
+  let diameter = $state(48);
+  const sizeLabel = $derived(Math.round(diameter) + " px");
+  let sizeTimer = $state<number>();
+
+  function hideSize() {
+    window.clearTimeout(sizeTimer);
+    sizeTimer = undefined;
+  }
+  let opacity = $state(100);
+  const opacityPercent = $derived(Math.round(opacity));
+  let color = $state("#568053");
+  let pigment = $state.raw<{ tile: string; title: string } | null>(null);
+  let brushCenter = $state.raw<Point | null>(null);
+  let brush: { ids: Set<string>; stroke: PaintStroke; pointer: number } | undefined;
+  const paintIds = $derived(tool === "paint" ? materialTargets(doc, selectedIds, selectedIds[0] ?? null) : []);
+
+  function extendStroke(point: Point) {
+    if (!brush) return;
+    const points = brush.stroke.points;
+    const last = points.at(-1)!;
+    if (last.x !== point.x || last.y !== point.y) points.push(point);
+    invalidate(true);
+  }
+
   let materialDrag: { material: Material; image: HTMLImageElement } | undefined;
   let materialPreview: { ids: Set<string>; material: Material; image: HTMLImageElement } | undefined;
 
@@ -1007,7 +1036,7 @@
 
   function onPointerDown(event: PointerEvent) {
     cancelAnimationFrame(flight);
-    if (event.button === 2) return;
+    if (event.button === 2 || brush) return;
     overlayCanvas.setPointerCapture(event.pointerId);
     if (tool === "hand" || spaceHeld || event.button === 1) {
       spacePanned = spaceHeld;
@@ -1016,7 +1045,22 @@
       return;
     }
     const point = worldPoint(event);
-    if (tool === "marker") pressMarkerTool(point);
+    if (tool === "paint") {
+      brushCenter = screenPoint(event);
+      if (!paintIds.length) return;
+      brush = {
+        pointer: event.pointerId,
+        ids: new Set(paintIds),
+        stroke: {
+          source: pigment ? { tile: pigment.tile, size: defaultTileSize } : color,
+          width: diameter / camera.zoom,
+          opacity: opacityPercent / 100,
+          points: [point],
+        },
+      };
+      invalidate(true);
+    }
+    else if (tool === "marker") pressMarkerTool(point);
     else if (tool === "furniture") pressFurnitureTool(point);
     else if (tool === "select") pressSelect(point, event.shiftKey);
     else if (tool === "direct") pressDirect(point, event.shiftKey);
@@ -1043,6 +1087,11 @@
     shiftHeld = event.shiftKey;
     const point = worldPoint(event);
     cursor = point;
+    if (tool === "paint") brushCenter = screenPoint(event);
+    if (brush?.pointer === event.pointerId) {
+      extendStroke(point);
+      return;
+    }
     if (!drag) {
       if (drawingStroke && pen) invalidate(false);
       return;
@@ -1098,6 +1147,16 @@
   }
 
   function onPointerUp(event: PointerEvent) {
+    if (brush?.pointer === event.pointerId) {
+      if (event.type === "pointerup") {
+        extendStroke(worldPoint(event));
+        const next = paintShapes(doc, [...brush.ids], brush.stroke);
+        if (next !== doc) commit(next);
+      }
+      brush = undefined;
+      invalidate(true);
+      return;
+    }
     if (event.type === "pointerup" && drag?.kind === "move" && drag.narrowTo && doc === drag.base) {
       selectedIds = [drag.narrowTo];
       invalidate(false);
@@ -1120,6 +1179,15 @@
     event.preventDefault();
     cancelAnimationFrame(flight);
     const screen = screenPoint(event);
+    if (tool === "paint") {
+      brushCenter = screen;
+      shiftHeld = event.shiftKey;
+      if (brush) return;
+      ({ diameter, opacity } = adjustBrush(diameter, opacity, event, viewport.height));
+      hideSize();
+      if (!shiftHeld && event.deltaY) sizeTimer = window.setTimeout(hideSize, 800);
+      return;
+    }
     camera = zoomAt(camera, screen.x, screen.y, Math.exp(-event.deltaY * WHEEL_SENSITIVITY));
     invalidate(true);
   }
@@ -1267,6 +1335,12 @@
   function setTool(next: Tool) {
     if (next === "path" && interior) return;
     if (drawingStroke && next !== tool && pen) finishPen();
+    if (brush) {
+      brush = undefined;
+      invalidate(true);
+    }
+    hideSize();
+    brushCenter = null;
     tool = next;
     invalidate(false);
   }
@@ -1296,6 +1370,7 @@
         invalidate(true);
       });
     return () => {
+      hideSize();
       void saver.flush();
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
@@ -1364,6 +1439,7 @@
     bind:this={overlayCanvas}
     onwheel={onWheel}
     oncontextmenu={openMenu}
+    onpointerleave={() => (brushCenter = null)}
     onpointerdown={onPointerDown}
     onpointermove={onPointerMove}
     onpointerup={onPointerUp}
@@ -1378,7 +1454,34 @@
     {#if tool === "furniture"}<FurnitureBar type={furnitureType} onChange={(type) => (furnitureType = type)} />{/if}
     {#if tool === "path" && !interior}<PathBar kind={pathKind} onChange={(kind) => (pathKind = kind)} />{/if}
     {#if tool === "shape"}<ShapeBar kind={primitiveKind} onChange={(kind) => (primitiveKind = kind)} />{/if}
-    {#if firstSelected}
+    {#if tool === "paint"}
+      {#if brushCenter && !panning}
+        <div class="brush-ring" style:left={brushCenter.x+"px"} style:top={brushCenter.y+"px"} style:width={diameter+"px"}></div>
+        {#if shiftHeld || sizeTimer !== undefined}
+          <span class="brush-readout"
+            style:left={brushCenter.x+"px"} style:top={brushCenter.y+"px"}
+            class:flip-x={brushCenter.x > viewport.width - 80}
+            class:flip-y={brushCenter.y > viewport.height - 48}>{shiftHeld ? opacityPercent + "%" : sizeLabel}</span>
+        {/if}
+      {/if}
+      <div class="paint-bar">
+        {#if paintIds.length}
+          <button class:solid={!pigment} aria-pressed={!pigment} onclick={() => (pigment = null)}>Solid</button>
+          <input type="color" aria-label="Brush color" bind:value={color} oninput={() => (pigment = null)} />
+          {#if pigment}<strong title={pigment.title}>{pigment.title}</strong>{/if}
+          <span class="brush-size" title="Scroll over the map to resize">{sizeLabel}</span>
+          <label title="Hold Shift and scroll over the map to adjust opacity">
+            Opacity
+            <input type="range" aria-label="Brush opacity" min="1" max="100" value={opacityPercent}
+              style:--progress={(opacityPercent - 1) / 99 * 100 + "%"}
+              oninput={(event) => (opacity = event.currentTarget.valueAsNumber)} />
+            <span>{opacityPercent}%</span>
+          </label>
+        {:else}
+          Select an unlocked filled shape with V, then press B.
+        {/if}
+      </div>
+    {:else if firstSelected}
       <PropertiesBar
         shape={firstSelected}
         materialScale={tileSize ? Math.round(tileSize / defaultTileSize * 100) : undefined}
@@ -1445,9 +1548,10 @@
       onColor={(id, color) => commit(updateMarker(doc, id, { color }))}
       onRemove={(id) => (deletingMarkerId = id)}
     />
-    {#if !browsingMaterials}
-      <MaterialsPanel onStart={startMaterial} onMove={previewMaterial} onEnd={finishMaterial} />
     {/if}
+    {#if !view3d && !browsingMaterials && (!layersPane || tool === "paint")}
+      <MaterialsPanel onPick={tool === "paint" ? (image,title) => (pigment = {tile:image.src,title}) : undefined}
+        onStart={startMaterial} onMove={previewMaterial} onEnd={finishMaterial} />
     {/if}
   </div>
   {#if loading}<p class="hint map-loading">Loading map</p>{/if}
@@ -1566,6 +1670,116 @@
     min-height: 0;
     overflow: hidden;
   }
+
+  .brush-ring {
+    position: absolute;
+    pointer-events: none;
+    aspect-ratio: 1;
+    transform: translate(-50%, -50%);
+    border: 1px solid white;
+    box-shadow: 0 0 0 1px #0009;
+    border-radius: 50%;
+  }
+
+  .paint-bar {
+    position: absolute;
+    top: var(--space-sm);
+    left: 0;
+    right: 0;
+    width: fit-content;
+    max-width: calc(100% - 2 * var(--space-sm));
+    margin-inline: auto;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: var(--space-sm);
+    padding: var(--space-2xs) var(--space-md);
+    border: var(--rule-hair) solid var(--color-rule);
+    border-radius: 999px;
+    background: var(--color-paper);
+    font-size: var(--text-sm);
+    color: var(--color-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .brush-readout {
+    position: absolute;
+    pointer-events: none;
+    transform: translate(var(--offset-x, 16px), var(--offset-y, 16px));
+    padding: 4px 8px;
+    border-radius: var(--radius-pill);
+    background: var(--color-ink);
+    color: var(--color-paper);
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
+    box-shadow: 0 1px 4px #0003;
+  }
+
+  .flip-x { --offset-x: calc(-100% - 16px); }
+  .flip-y { --offset-y: calc(-100% - 16px); }
+
+  .paint-bar label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+  }
+
+  .paint-bar label span, .brush-size {
+    min-width: 5ch;
+    text-align: right;
+    color: var(--color-ink);
+  }
+
+  .brush-size {
+    padding-right: var(--space-sm);
+    border-right: var(--rule-hair) solid var(--color-rule);
+  }
+
+  .paint-bar strong { max-width: 100px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .paint-bar input[type="color"] {
+    width: 28px;
+    height: 28px;
+    min-height: 0;
+    padding: 3px;
+    border-radius: 50%;
+    border-color: var(--color-rule);
+    cursor: pointer;
+  }
+
+  .paint-bar input::-webkit-color-swatch-wrapper { padding: 0; }
+  .paint-bar input::-webkit-color-swatch { border: none; border-radius: 50%; }
+
+  .paint-bar input[type="range"] {
+    appearance: none;
+    width: 112px;
+    min-height: 28px;
+    margin: 0;
+    padding: 0;
+    border: none;
+    cursor: pointer;
+    background: transparent;
+  }
+
+  .paint-bar input::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: var(--radius-pill);
+    background: linear-gradient(to right, var(--color-accent) var(--progress), var(--color-rule) var(--progress));
+  }
+
+  .paint-bar input::-webkit-slider-thumb {
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    margin-top: -5px;
+    background: var(--color-accent);
+    border: 2px solid var(--color-paper);
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px var(--color-rule), 0 1px 3px #0003;
+  }
+
+  .solid { background: var(--color-accent-soft); }
 
   .side-stack {
     position: absolute;

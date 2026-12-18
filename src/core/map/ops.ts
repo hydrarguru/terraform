@@ -9,6 +9,7 @@ import {
   type Layer,
   type MapDocument,
   type Material,
+  type PaintStroke,
   type Shape,
   emptyDocument,
   layerColor,
@@ -98,8 +99,21 @@ export const setShapesLocked = (doc: MapDocument, ids: string[], locked: boolean
 const shiftAnchors = (anchors: Shape["anchors"], dx: number, dy: number) =>
   anchors.map((anchor) => ({ ...anchor, x: anchor.x + dx, y: anchor.y + dy }));
 
+function mapPaint(shape: Shape, mapPoint: (point: Point) => Point, scale = 1) {
+  return (
+    shape.paint && {
+      paint: shape.paint.map((stroke) => ({
+        ...stroke,
+        width: stroke.width * scale,
+        points: stroke.points.map(mapPoint),
+      })),
+    }
+  );
+}
+
 export const moveShape = (shape: Shape, dx: number, dy: number): Shape => ({
   ...shape,
+  ...mapPaint(shape, ({ x, y }) => ({ x: x + dx, y: y + dy })),
   anchors: shiftAnchors(shape.anchors, dx, dy),
   ...(shape.holes && { holes: shape.holes.map((hole) => shiftAnchors(hole, dx, dy)) }),
   ...(shape.terrain && {
@@ -160,6 +174,14 @@ export function transformShapes(
       updateShape(next, id, ({ terrain, holes, ...shape }) => {
         return {
           ...shape,
+          ...mapPaint(
+            shape,
+            ({ x, y }) => {
+              const offset = turn(x - pivot.x, y - pivot.y);
+              return { x: pivot.x + offset.x, y: pivot.y + offset.y };
+            },
+            scale,
+          ),
           anchors: transformAnchors(shape.anchors, pivot, turn),
           ...(holes && { holes: holes.map((hole) => transformAnchors(hole, pivot, turn)) }),
           ...(terrain &&
@@ -195,6 +217,10 @@ export function stretchShapes(
     (next, id) =>
       updateShape(next, id, (shape) => ({
         ...shape,
+        ...mapPaint(shape, (point) => ({
+          ...point,
+          [axis]: fixed + (point[axis] - fixed) * factor,
+        })),
         anchors: stretch(shape.anchors),
         ...(shape.holes && { holes: shape.holes.map(stretch) }),
       })),
@@ -518,4 +544,38 @@ export function editMaterials(doc: MapDocument, ids: string[], change: Material 
       };
     }),
   };
+}
+
+function crossesBounds({ points, width }: PaintStroke, bounds: Bounds) {
+  const radius = width / 2;
+  return points.some(({ x, y }, i) => {
+    const previous = points[i - 1] ?? points[i]!;
+    return (
+      Math.max(previous.x, x) + radius >= bounds.minX &&
+      Math.min(previous.x, x) - radius <= bounds.maxX &&
+      Math.max(previous.y, y) + radius >= bounds.minY &&
+      Math.min(previous.y, y) - radius <= bounds.maxY
+    );
+  });
+}
+
+export function paintShapes(doc: MapDocument, ids: string[], stroke: PaintStroke) {
+  const targets = new Set(ids);
+  let changed = false;
+  const layers = doc.layers.map((layer) => {
+    if (!layer.visible || layer.locked) return layer;
+    const shapes = layer.shapes.map((shape) => {
+      if (
+        !targets.has(shape.id) ||
+        shape.locked ||
+        shape.fill === null ||
+        !crossesBounds(stroke, shapeBounds(shape))
+      )
+        return shape;
+      changed = true;
+      return { ...shape, paint: [...(shape.paint ?? []), stroke] };
+    });
+    return { ...layer, shapes };
+  });
+  return changed ? { ...doc, layers } : doc;
 }

@@ -4,7 +4,8 @@
   import type { SavedPatchMaterial } from "../../shared/patchMaterials";
   import { api } from "../state/api";
 
-  let { onStart, onMove, onEnd }: {
+  let { onStart, onMove, onEnd, onPick }: {
+    onPick?: (image: HTMLImageElement, title: string) => void;
     onStart: (image: HTMLImageElement) => void;
     onMove: (event: PointerEvent) => void;
     onEnd: (event?: PointerEvent) => void;
@@ -54,6 +55,15 @@
     {:else}
       <ul>
         {#each materials as material (material.id)}
+          {#if onPick}
+            <li><button title={material.title} onclick={()=>{
+              const image = images.get(material.id);
+              if (image) onPick?.(image,material.title);
+            }}>
+              <MaterialSphere id={material.id} onReady={(image) => images.set(material.id, image)} />
+              <span>{material.title}</span>
+            </button></li>
+          {:else}
           <li title={material.title}
             onpointerdown={(event) => startDrag(event, material.id)}
             onpointermove={moveDrag} onpointerup={endDrag} onlostpointercapture={endDrag}>
@@ -62,6 +72,7 @@
               style:left={drag?.x + "px"} style:top={drag?.y + "px"}><MaterialSphere id={material.id} onReady={(image) => images.set(material.id, image)} /></div>
             <div>{material.title}</div>
           </li>
+          {/if}
         {/each}
       </ul>
     {/if}
@@ -69,6 +80,8 @@
 {/if}
 
 <style>
+  button { display:grid; justify-items:center; width:100%; height:auto; padding:0; background:none; border:none; }
+  button span { max-width:100%; overflow:hidden; text-overflow:ellipsis; }
   aside {
     pointer-events: auto;
     max-height: 30%;

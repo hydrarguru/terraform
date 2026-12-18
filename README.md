@@ -31,6 +31,8 @@ my-world/
 
 The Map view (map button in the sidebar footer) is a vector canvas stored as plain `maps/map.svg`, which opens in Illustrator or Inkscape. Tools: select (`V`), direct select (`A`), pen (`P`), marker (`M`, press again to cycle the marker type) and hand (`H`, or hold `Space`). `Delete` removes the selection, `Enter` or double click finishes a pen path, `Escape` cancels the selection and any pen path and returns to select, `Cmd/Ctrl+Z` and `Cmd/Ctrl+Shift+Z` undo and redo. On the world map, press `L` to draw paths. Press `L` again or `Shift+L` to cycle kinds, `Backspace` to remove the last anchor, and `Enter` to finish. Paths snap to nearby anchors on open strokes. The **Kind** field lets you change a selected path or turn an open stroke into a path. Press `K` to toggle Layers. Use **Generate island** to add a generated landmass to the active layer. Saves are debounced by one second.
 
+In the 2D map, select one or more unlocked filled shapes and press `B` for **Free Paint**. Pick a solid color or click a saved material in the Materials panel. Scroll over the map to resize the circular brush. Click to dab or drag to paint. Hold `Shift` and scroll to blend strokes by adjusting opacity. The percentage appears beside the brush while you hold `Shift`. Each stroke is a separate undo step.
+
 Right-click a world marker linked to an entry and choose **Open interior map** to open that entry's own map, stored as `maps/interiors/<entry>.svg` and renamed with the entry. **Generate interior** adds a floor plan (kind, size and seed) as three layers: floors, walls, and doors and fixtures. Doors are drawn as door frames in the walls; the bar, hearth and stairs are drawn as small shapes. **Back to world map** returns to the world.
 
 ## Develop

@@ -2,7 +2,7 @@ import { type Bounds, contourShapes, shapeBounds } from "../../core/geometry/bez
 import { lodLevel, lodPolyline } from "../../core/geometry/simplify";
 import { createGridIndex } from "../../core/geometry/spatial";
 import { type LineRenderOptions, strokePasses } from "../../core/map/lines";
-import type { MapDocument, Material, Shape } from "../../core/map/vector";
+import type { MapDocument, Material, PaintStroke, Shape } from "../../core/map/vector";
 import { type Camera, type Viewport, viewBounds } from "../../core/geometry/viewCamera";
 
 const GRID_CELL = 256;
@@ -155,6 +155,7 @@ export function createSceneRenderer(onMaterialLoad: () => void, lineOptions?: Li
       background: string,
       focusLayer: number | null = null,
       preview?: { ids: Set<string>; material: Material; image: HTMLImageElement },
+      brush?: { ids: Set<string>; stroke: PaintStroke },
     ) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.fillStyle = background;
@@ -186,6 +187,32 @@ export function createSceneRenderer(onMaterialLoad: () => void, lineOptions?: Li
           const material = hover?.material ?? shape.material;
           ctx.fillStyle = (material && patternFor(ctx, material, hover?.image)) || shape.fill;
           ctx.fill(path, "evenodd");
+          const live = brush?.ids.has(shape.id) ? brush.stroke : undefined;
+          if (shape.paint || live) {
+            ctx.save();
+            ctx.clip(path, "evenodd");
+            const alpha = ctx.globalAlpha;
+            const strokes = shape.paint ?? [];
+            for (const { points, width, opacity, source } of live ? [...strokes, live] : strokes) {
+              const ink = typeof source === "string" ? source : patternFor(ctx, source);
+              if (!ink) continue;
+              ctx.globalAlpha = alpha * opacity;
+              const start = points[0]!;
+              ctx.beginPath();
+              if (points.length === 1) {
+                ctx.fillStyle = ink;
+                ctx.arc(start.x, start.y, width / 2, 0, Math.PI * 2);
+                ctx.fill();
+              } else {
+                ctx.strokeStyle = ink;
+                ctx.lineWidth = width;
+                ctx.moveTo(start.x, start.y);
+                for (let i = 1; i < points.length; i++) ctx.lineTo(points[i]!.x, points[i]!.y);
+                ctx.stroke();
+              }
+            }
+            ctx.restore();
+          }
         }
         for (const { color, width, dash } of strokePasses(shape, camera.zoom, lineOptions)) {
           ctx.strokeStyle = color;

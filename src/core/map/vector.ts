@@ -22,6 +22,13 @@ export const MAX_MATERIAL_TILE_LENGTH = 262144;
 
 export type Material = { tile: string; size: number };
 
+export type PaintStroke = {
+  source: Material | string;
+  width: number;
+  opacity: number;
+  points: { x: number; y: number }[];
+};
+
 export type Shape = {
   id: string;
   anchors: Anchor[];
@@ -29,6 +36,7 @@ export type Shape = {
   closed: boolean;
   fill: string | null;
   material?: Material;
+  paint?: PaintStroke[];
   stroke: string | null;
   strokeWidth: number;
   line?: LineKind;

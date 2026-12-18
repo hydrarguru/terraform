@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  export type Tool = "select" | "direct" | "pen" | "path" | "shape" | "rotate" | "scale" | "marker" | "furniture" | "hand";
+  export type Tool = "select" | "direct" | "paint" | "pen" | "path" | "shape" | "rotate" | "scale" | "marker" | "furniture" | "hand";
 </script>
 
 <script lang="ts">
@@ -9,7 +9,7 @@
   import type { FurnitureType } from "../../core/map/interior";
   import type { PrimitiveKind } from "../../core/map/primitives";
   import MarkerGlyph from "./MarkerGlyph.svelte";
-  import { Armchair, BedDouble, Circle, Cylinder, Hand, Library, Package, RectangleHorizontal, MousePointer2, PenTool, RotateCw, Route, Scaling, Square, SquareDashedMousePointer, Triangle } from "@lucide/svelte";
+  import { Armchair, Brush, BedDouble, Circle, Cylinder, Hand, Library, Package, RectangleHorizontal, MousePointer2, PenTool, RotateCw, Route, Scaling, Square, SquareDashedMousePointer, Triangle } from "@lucide/svelte";
 
   let {
     tool,
@@ -37,6 +37,7 @@
     { id: "select", label: "Select", key: "V", icon: MousePointer2 },
     { id: "direct", label: "Direct select", key: "A", icon: SquareDashedMousePointer },
     { id: "pen", label: "Pen", key: "P", icon: PenTool },
+    { id: "paint", label: "Free Paint", key: "B", icon: Brush },
     { id: "path", label: "Path", key: "L", icon: Route },
     { id: "shape", label: "Shape", key: "U", icon: null },
     { id: "rotate", label: "Rotate", key: "R", icon: RotateCw },

@@ -2,6 +2,7 @@ import {
   type Anchor,
   type Layer,
   type Material,
+  type PaintStroke,
   MAX_MATERIAL_TILE_LENGTH,
   type Marker,
   type MapDocument,
@@ -70,11 +71,33 @@ function serializeMarker(marker: Marker): string {
   return `<circle data-id="${escapeText(marker.id)}" data-x="${round(marker.x)}" data-y="${round(marker.y)}"${type}${color}${entry}${label} r="4"/>`;
 }
 
-function serializeLayer(layer: Layer, materialId: (material: Material) => string): string {
+function serializeLayer(
+  layer: Layer,
+  materialId: (material: Material) => string,
+  definitions: string[],
+): string {
   const attributes = `data-layer-id="${escapeText(layer.id)}" data-name="${escapeText(layer.name)}" data-visible="${layer.visible}" data-locked="${layer.locked}"${layer.color ? ` data-color="${escapeText(layer.color)}"` : ""}`;
   return `<g ${attributes}>${layer.shapes
     .filter((s) => s.anchors.length >= 2)
-    .map((shape) => serializeShape(shape, shape.material && materialId(shape.material)))
+    .map((shape) => {
+      const base = serializeShape(shape, shape.material && materialId(shape.material));
+      if (!shape.paint?.length || shape.fill === null) return base;
+      const id = "paint-" + definitions.length;
+      definitions.push(
+        `<clipPath id="${id}"><path clip-rule="evenodd" d="${pathData(shape)}"/></clipPath>`,
+      );
+      return (
+        base +
+        shape.paint
+          .map(({ points, width, opacity, source }) => {
+            const color =
+              typeof source === "string" ? escapeText(source) : `url(#${materialId(source)})`;
+            const coords = points.map(({ x, y }) => `${round(x)},${round(y)}`).join(" ");
+            return `<polyline data-owner="${escapeText(shape.id)}" clip-path="url(#${id})" points="${points.length === 1 ? coords + " " + coords : coords}" fill="none" stroke="${color}" stroke-width="${width}" stroke-opacity="${opacity}" stroke-linecap="round" stroke-linejoin="round"/>`;
+          })
+          .join("")
+      );
+    })
     .join("")}${(layer.markers ?? []).map(serializeMarker).join("")}</g>`;
 }
 
@@ -82,17 +105,21 @@ export function serializeSvg(doc: MapDocument): string {
   const ids = new Map<string, string>();
   const patterns: string[] = [];
   const layers = doc.layers.map((layer) =>
-    serializeLayer(layer, ({ tile, size }) => {
-      const key = `${size}:${tile}`;
-      const existing = ids.get(key);
-      if (existing) return existing;
-      const id = `material-${ids.size}`;
-      ids.set(key, id);
-      patterns.push(
-        `<pattern id="${id}" patternUnits="userSpaceOnUse" width="${size}" height="${size}"><image href="${escapeText(tile)}" width="${size}" height="${size}"/></pattern>`,
-      );
-      return id;
-    }),
+    serializeLayer(
+      layer,
+      ({ tile, size }) => {
+        const key = `${size}:${tile}`;
+        const existing = ids.get(key);
+        if (existing) return existing;
+        const id = `material-${ids.size}`;
+        ids.set(key, id);
+        patterns.push(
+          `<pattern id="${id}" patternUnits="userSpaceOnUse" width="${size}" height="${size}"><image href="${escapeText(tile)}" width="${size}" height="${size}"/></pattern>`,
+        );
+        return id;
+      },
+      patterns,
+    ),
   );
   const definitions = patterns.length ? `<defs>${patterns.join("")}</defs>` : "";
   return `<svg xmlns="http://www.w3.org/2000/svg"${doc.name ? ` data-name="${escapeText(doc.name)}"` : ""}>${definitions}${layers.join("\n")}</svg>`;
@@ -232,6 +259,29 @@ function parseMarker(attributes: Record<string, string>): Marker | null {
   };
 }
 
+function parseStroke(
+  attrs: Record<string, string>,
+  materials: Map<string, Material>,
+): PaintStroke | null {
+  const color = attrs.stroke ?? "";
+  const source = /^#[0-9a-f]{6}$/i.test(color)
+    ? color
+    : materials.get(color.match(/^url\(#(material-\d+)\)$/)?.[1] ?? "");
+  const width = Number(attrs["stroke-width"]);
+  const opacity = Number(attrs["stroke-opacity"]);
+  if (!source || !(width > 0 && Number.isFinite(width)) || !(opacity > 0 && opacity <= 1))
+    return null;
+  const points: PaintStroke["points"] = [];
+  for (const pair of (attrs.points ?? "").split(" ")) {
+    const [x, y] = pair.split(",").map(Number);
+    if (x === undefined || y === undefined || !Number.isFinite(x) || !Number.isFinite(y))
+      return null;
+    const last = points.at(-1);
+    if (last?.x !== x || last.y !== y) points.push({ x, y });
+  }
+  return { source, width, opacity, points };
+}
+
 export function parseSvg(text: string): MapDocument {
   const materials = new Map<string, Material>();
   for (const [, pattern, image] of text.matchAll(
@@ -257,6 +307,13 @@ export function parseSvg(text: string): MapDocument {
     const shapes = [...body!.matchAll(/<path\b([^>]*?)\/?>/g)]
       .map(([, pathAttributes]) => parseShape(readAttributes(pathAttributes!), materials))
       .filter((shape): shape is Shape => shape !== null);
+    const owners = new Map(shapes.map((shape) => [shape.id, shape]));
+    for (const [, raw] of body!.matchAll(/<polyline\b([^>]*)\/>/g)) {
+      const attrs = readAttributes(raw!);
+      const owner = owners.get(attrs["data-owner"] ?? "");
+      const stroke = parseStroke(attrs, materials);
+      if (owner && stroke) (owner.paint ??= []).push(stroke);
+    }
     const markers = [...body!.matchAll(/<circle\b([^>]*?)\/?>/g)]
       .map(([, circleAttributes]) => parseMarker(readAttributes(circleAttributes!)))
       .filter((marker): marker is Marker => marker !== null);

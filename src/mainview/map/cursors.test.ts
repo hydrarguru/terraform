@@ -5,6 +5,7 @@ const TOOLS = [
   "select",
   "direct",
   "pen",
+  "paint",
   "hand",
   "rotate",
   "scale",
@@ -54,4 +55,10 @@ describe("furniture cursor", () => {
 test("the path cursor is a centred crosshair", () => {
   expect(cursorStyle("path", "#000")).toBe(cursorStyle("shape", "#000"));
   expect(cursorStyle("path", "#000")).toContain(" 12 12,");
+});
+
+test("paint targets the center of the brush and supports filled cursors", () => {
+  const style = cursorStyle("paint", "#123456", true);
+  expect(style).toContain(" 12 12,");
+  expect(decodeURIComponent(style)).toContain('fill="#123456"');
 });
