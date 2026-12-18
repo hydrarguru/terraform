@@ -1,7 +1,14 @@
 import { fitClosedCurve } from "../geometry/fit";
-import { type Bounds, contourShapes, flatten, insidePolygon } from "../geometry/bezier";
+import {
+  type Bounds,
+  contourShapes,
+  flatten,
+  insidePolygon,
+  shapeBounds,
+} from "../geometry/bezier";
 import { assembleRegions } from "../geometry/rings";
 import { type Point, traceContours } from "../geometry/trace";
+import { crossesBounds } from "./paint";
 import { type Shape, newId } from "./vector";
 
 const GRID = 256;
@@ -102,19 +109,31 @@ export const regionShape = (
 // Parts that do not touch (islands) stay separate shapes but share a group, so they act as one object.
 // shortcut: the result is resampled on a 256-cell grid, so
 // curves are refitted rather than preserved; upgrade to exact polygon clipping if that shows.
+// shortcut: carried paint is clipped to the merged outline, so stroke parts that were hidden outside
+// their own shape can show over the other shapes; clip each stroke to its source outline if that shows.
+function carriedPaint(shapes: Shape[]) {
+  const strokes = shapes.flatMap((shape) => shape.paint ?? []);
+  return [...new Map(strokes.map((stroke) => [JSON.stringify(stroke), stroke])).values()];
+}
+
 export function unionShapes(shapes: Shape[], subtract: Shape[] = []): Shape[] {
   const raster = rasterise(shapes, subtract);
   const { fill, material, stroke, strokeWidth, role } = shapes[0]!;
+  const strokes = carriedPaint(shapes);
   const regions = assembleRegions(traceContours(raster.mask, raster.size, THRESHOLD));
   const group = regions.length > 1 ? newId() : undefined;
-  return regions.map((region) => ({
-    id: newId(),
-    ...regionShape(region, raster),
-    fill,
-    ...(material && { material }),
-    stroke,
-    strokeWidth,
-    ...(group && { group }),
-    ...(role && { role }),
-  }));
+  return regions.map((region) => {
+    const shape: Shape = {
+      id: newId(),
+      ...regionShape(region, raster),
+      fill,
+      ...(material && { material }),
+      stroke,
+      strokeWidth,
+      ...(group && { group }),
+      ...(role && { role }),
+    };
+    const paint = strokes.filter((paint) => crossesBounds(paint, shapeBounds(shape)));
+    return paint.length > 0 ? { ...shape, paint } : shape;
+  });
 }

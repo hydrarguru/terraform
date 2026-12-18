@@ -2,6 +2,7 @@ import { LINE_PRESETS, type LineKind } from "./lines";
 import { type Bounds, shapeBounds } from "../geometry/bezier";
 
 import type { Interior } from "./interior";
+import { crossesBounds, thinStroke } from "./paint";
 import { bandsFor } from "./topography";
 import {
   type Anchor,
@@ -546,21 +547,9 @@ export function editMaterials(doc: MapDocument, ids: string[], change: Material 
   };
 }
 
-function crossesBounds({ points, width }: PaintStroke, bounds: Bounds) {
-  const radius = width / 2;
-  return points.some(({ x, y }, i) => {
-    const previous = points[i - 1] ?? points[i]!;
-    return (
-      Math.max(previous.x, x) + radius >= bounds.minX &&
-      Math.min(previous.x, x) - radius <= bounds.maxX &&
-      Math.max(previous.y, y) + radius >= bounds.minY &&
-      Math.min(previous.y, y) - radius <= bounds.maxY
-    );
-  });
-}
-
-export function paintShapes(doc: MapDocument, ids: string[], stroke: PaintStroke) {
+export function paintShapes(doc: MapDocument, ids: string[], drawn: PaintStroke) {
   const targets = new Set(ids);
+  const stroke = thinStroke(drawn);
   let changed = false;
   const layers = doc.layers.map((layer) => {
     if (!layer.visible || layer.locked) return layer;
