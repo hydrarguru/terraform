@@ -1,4 +1,5 @@
 import { type Bounds, contourShapes, shapeBounds } from "../../core/geometry/bezier";
+import type { Point } from "../../core/geometry/trace";
 import type { PenState } from "../../core/map/pen";
 import type { Anchor, Marker, Shape } from "../../core/map/vector";
 import { DEFAULT_MARKER_TYPE } from "../../core/map/markerTypes";
@@ -24,6 +25,7 @@ export type OverlayState = {
   viewport: Viewport;
   ratio: number;
   gridSpacing: number | null;
+  connections: { from: Point; to: Point }[];
   layerOutlines: LayerOutline[];
   selected: Shape[];
   lockedShapes: Shape[];
@@ -257,6 +259,23 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, state: OverlayState) 
   };
 
   if (state.gridSpacing) drawGrid(ctx, view, state.gridSpacing, camera.zoom);
+
+  if (state.connections.length) {
+    ctx.save();
+    ctx.beginPath();
+    for (const { from, to } of state.connections) {
+      ctx.moveTo(from.x, from.y);
+      ctx.lineTo(to.x, to.y);
+    }
+    ctx.strokeStyle = "rgba(255,255,255,0.8)";
+    ctx.lineWidth = 4 * unit;
+    ctx.stroke();
+    ctx.strokeStyle = ACCENT;
+    ctx.lineWidth = 2 * unit;
+    ctx.setLineDash([7 * unit, 4 * unit]);
+    ctx.stroke();
+    ctx.restore();
+  }
 
   for (const { color, active, shapes } of state.layerOutlines) {
     ctx.strokeStyle = color;

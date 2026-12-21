@@ -124,7 +124,11 @@ export function serializeSvg(doc: MapDocument): string {
     ),
   );
   const definitions = patterns.length ? `<defs>${patterns.join("")}</defs>` : "";
-  return `<svg xmlns="http://www.w3.org/2000/svg"${doc.name ? ` data-name="${escapeText(doc.name)}"` : ""}>${definitions}${layers.join("\n")}</svg>`;
+  const links =
+    doc.interiorLinks
+      ?.map(([a, b]) => `<metadata data-from="${escapeText(a)}" data-to="${escapeText(b)}"/>`)
+      .join("") ?? "";
+  return `<svg xmlns="http://www.w3.org/2000/svg"${doc.name ? ` data-name="${escapeText(doc.name)}"` : ""}>${links}${definitions}${layers.join("\n")}</svg>`;
 }
 
 function readAttributes(text: string): Record<string, string> {
@@ -332,5 +336,11 @@ export function parseSvg(text: string): MapDocument {
   }
   const name = readAttributes(text.match(/<svg\b([^>]*)>/)?.[1] ?? "")["data-name"];
   const base = layers.length > 0 ? { layers } : emptyDocument();
-  return name ? { ...base, name } : base;
+  const interiorLinks: [string, string][] = [];
+  const ids = new Set(layers.flatMap((layer) => layer.shapes.map((shape) => shape.id)));
+  for (const match of text.matchAll(/<metadata\b([^>]*)>/g)) {
+    const { "data-from": a, "data-to": b } = readAttributes(match[1]!);
+    if (a && b && a !== b && ids.has(a) && ids.has(b)) interiorLinks.push([a, b]);
+  }
+  return { ...base, ...(name && { name }), ...(interiorLinks.length && { interiorLinks }) };
 }

@@ -524,7 +524,7 @@ export function addInterior(doc: MapDocument, interior: Interior): MapDocument {
 }
 
 export const replaceWithInterior = (doc: MapDocument, interior: Interior): MapDocument =>
-  addInterior({ ...doc, layers: [] }, interior);
+  addInterior({ name: doc.name, layers: [] }, interior);
 
 export function supportsMaterial(layer: Layer, shape: Shape, includeWalls = false) {
   return (
@@ -575,4 +575,72 @@ export function paintShapes(doc: MapDocument, ids: string[], drawn: PaintStroke)
     return { ...layer, shapes };
   });
   return changed ? { ...doc, layers } : doc;
+}
+
+export function toggleInteriorLink(doc: MapDocument, a: string, b: string): MapDocument {
+  if (a === b || !findShape(doc, a) || !findShape(doc, b)) return doc;
+  const links = doc.interiorLinks ?? [];
+  const remaining = links.filter((pair) => !pair.includes(a) || !pair.includes(b));
+  if (remaining.length === links.length) remaining.push([a, b]);
+  return { ...doc, interiorLinks: remaining };
+}
+
+export function destinations(doc: MapDocument, id: string): string[] {
+  return (doc.interiorLinks ?? [])
+    .flatMap(([a, b]) => (a === id ? [b] : b === id ? [a] : []))
+    .filter((target) => findShape(doc, target));
+}
+
+export function interiorEndpoint(doc: MapDocument, ids: string[]): string | null {
+  const first = ids[0] && findShape(doc, ids[0])?.shape;
+  if (!first) return null;
+  if (!first.group) return ids.length === 1 ? first.id : null;
+  if (ids.some((id) => findShape(doc, id)?.shape.group !== first.group)) return null;
+  for (const layer of doc.layers) {
+    const member = layer.shapes.find((shape) => shape.group === first.group);
+    if (member) return member.id;
+  }
+  return null;
+}
+export function bakeInterior(doc: MapDocument, ids: string[]): MapDocument {
+  const selected = new Set(ids);
+  if (
+    selected.size < 2 ||
+    ids.some((id) => {
+      const found = findShape(doc, id);
+      return !found || found.layer.locked || found.shape.locked;
+    })
+  )
+    return doc;
+  const group = newId();
+  const layers = doc.layers.map((layer) => ({
+    ...layer,
+    shapes: layer.shapes.map((shape) => (selected.has(shape.id) ? { ...shape, group } : shape)),
+  }));
+  const baked = { ...doc, layers };
+  if (!doc.interiorLinks?.length) return baked;
+  const endpoint = interiorEndpoint(baked, ids)!;
+  const targets = new Set<string>();
+  const interiorLinks = doc.interiorLinks.filter(([a, b]) => {
+    if (!selected.has(a) && !selected.has(b)) return true;
+    if (!selected.has(a)) targets.add(a);
+    if (!selected.has(b)) targets.add(b);
+    return false;
+  });
+  for (const target of targets) interiorLinks.push([endpoint, target]);
+  return { ...baked, interiorLinks };
+}
+export function connectionLines(doc: MapDocument): { from: Point; to: Point }[] {
+  const center = (id: string) => {
+    if (!findShape(doc, id)?.layer.visible) return null;
+    return selectionCenter(
+      doc,
+      expandToGroups(doc, [id]).filter((member) => findShape(doc, member)?.layer.visible),
+    );
+  };
+  return (doc.interiorLinks ?? []).flatMap(([a, b]) => {
+    const from = center(a);
+    const to = center(b);
+    return from && to ? [{ from, to }] : [];
+  });
 }

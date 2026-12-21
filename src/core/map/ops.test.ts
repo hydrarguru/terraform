@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import {
   addInterior,
+  interiorEndpoint,
+  bakeInterior,
+  connectionLines,
+  toggleInteriorLink,
+  destinations,
   addLayer,
   addShape,
   deleteAnchors,
@@ -542,6 +547,22 @@ describe("addInterior", () => {
     origin: { x: 0, y: 0 },
   });
 
+  test("a floor connects both ways to multiple floors across a save", () => {
+    const floor = (x: number) =>
+      generateInterior({ kind: "house", size: "small", seed: 4, origin: { x, y: 0 } });
+    const plans = [floor(-600), interior, floor(600)];
+    const map = plans.reduce(addInterior, { layers: [] } as MapDocument);
+    const [a, b, c] = plans.map((plan) => plan.floors[0]!.id) as [string, string, string];
+    const linked = toggleInteriorLink(toggleInteriorLink(map, a, b), b, c);
+    const saved = parseSvg(serializeSvg(linked));
+    expect(destinations(saved, b)).toEqual([a, c]);
+    expect(destinations(saved, a)).toEqual([b]);
+    expect(destinations(toggleInteriorLink(saved, b, a), b)).toEqual([c]);
+    expect(destinations(removeShape(saved, b), a)).toEqual([]);
+    expect(toggleInteriorLink(map, a, a)).toBe(map);
+    expect(toggleInteriorLink(map, a, "missing")).toBe(map);
+  });
+
   test("appends floor, wall and marker layers above the existing ones", () => {
     const original = doc();
     const next = addInterior(original, interior);
@@ -657,4 +678,48 @@ describe("ungroupShapes", () => {
     expect(findShape(next, "a")!.shape.group).toBeUndefined();
     expect(findShape(next, "b")!.shape.group).toBe("g");
   });
+});
+
+test("right-clicking a group member starts from the same endpoint as selecting the group", () => {
+  const map = doc();
+  for (const member of map.layers[0]!.shapes) member.group = "stairs";
+  expect(interiorEndpoint(map, ["b"])).toBe("a");
+  expect(interiorEndpoint(map, ["b", "a"])).toBe("a");
+  expect(interiorEndpoint(map, ["c"])).toBe("c");
+  expect(interiorEndpoint(map, ["a", "c"])).toBeNull();
+  expect(interiorEndpoint(map, ["c", "a"])).toBeNull();
+  expect(interiorEndpoint(map, [])).toBeNull();
+  expect(interiorEndpoint(map, ["missing"])).toBeNull();
+});
+
+test("baking furniture and a floor preserves external connections and drops internal ones", () => {
+  const map = doc();
+  map.layers[1]!.shapes[0] = moveShape(shape("c"), 40, 0);
+  map.interiorLinks = [
+    ["a", "c"],
+    ["c", "b"],
+    ["b", "a"],
+  ];
+  const baked = parseSvg(serializeSvg(bakeInterior(map, ["a", "c"])));
+  expect(expandToGroups(baked, ["a"])).toEqual(["a", "c"]);
+  expect(destinations(baked, "a")).toEqual(["b"]);
+  expect(destinations(baked, "b")).toEqual(["a"]);
+  expect(bakeInterior(map, ["a"])).toBe(map);
+  expect(bakeInterior(map, ["a", "missing"])).toBe(map);
+  map.layers[1]!.locked = true;
+  expect(bakeInterior(map, ["a", "c"])).toBe(map);
+  map.layers[1]!.locked = false;
+  map.layers[0]!.shapes[0]!.locked = true;
+  expect(bakeInterior(map, ["a", "c"])).toBe(map);
+});
+
+test("lines join visible object centers and follow the baked selection", () => {
+  const map = doc();
+  map.layers[1]!.shapes[0] = moveShape(shape("c"), 40, 0);
+  const baked = bakeInterior(toggleInteriorLink(map, "a", "b"), ["a", "c"]);
+  expect(connectionLines(baked)).toEqual([{ from: { x: 25, y: 5 }, to: { x: 5, y: 5 } }]);
+  expect(connectionLines(removeShape(baked, "b"))).toEqual([]);
+  baked.layers[0]!.visible = false;
+  expect(connectionLines(baked)).toEqual([]);
+  expect(connectionLines(doc())).toEqual([]);
 });

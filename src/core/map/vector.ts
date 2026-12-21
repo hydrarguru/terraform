@@ -69,7 +69,7 @@ export type Layer = {
   markers?: Marker[];
 };
 
-export type MapDocument = { name?: string; layers: Layer[] };
+export type MapDocument = { interiorLinks?: [string, string][]; name?: string; layers: Layer[] };
 
 export const corner = (x: number, y: number): Anchor => ({
   x,

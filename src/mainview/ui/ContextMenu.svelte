@@ -1,18 +1,21 @@
 <script lang="ts" module>
   import type { LucideIcon } from "@lucide/svelte";
-  export type MenuItem = {
+  type MenuEntry = {
     label: string;
     icon: LucideIcon;
     hint?: string;
     disabled?: boolean;
     danger?: boolean;
     color?: string;
-    run: () => void;
   };
+  type Action = MenuEntry & { run: () => void; children?: never };
+  export type MenuItem = Action | (MenuEntry & { children: Omit<Action, "icon">[] });
   export type MenuGroup = MenuItem[];
 </script>
 
 <script lang="ts">
+  import { ChevronRight } from "@lucide/svelte";
+  import { tick } from "svelte";
   import { stepIndex } from "./keyboard";
 
   let {
@@ -31,12 +34,43 @@
     menu.style.top = `${Math.max(4, Math.min(y, window.innerHeight - rect.height - 4))}px`;
   });
 
-  function choose(item: MenuItem) {
+  let trigger = $state.raw<{ item: MenuItem; button: HTMLButtonElement } | null>(null);
+  let submenu = $state<HTMLUListElement>();
+
+  function positionSubmenu(node: HTMLUListElement) {
+    const anchor = trigger!.button.getBoundingClientRect();
+    const left = anchor.right + node.offsetWidth <= window.innerWidth - 4
+      ? anchor.right
+      : anchor.left - node.offsetWidth;
+    node.style.left = `${Math.max(4, left)}px`;
+    node.style.top = `${Math.max(4, Math.min(anchor.top, window.innerHeight - node.offsetHeight - 4))}px`;
+  }
+
+  async function choose(item: MenuItem, button: HTMLButtonElement) {
+    if (item.children) {
+      trigger = { item, button };
+      await tick();
+      submenu?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
+      return;
+    }
     onClose();
     item.run();
   }
 
   function onKeydown(event: KeyboardEvent) {
+    if (trigger && (event.key === "ArrowLeft" || event.key === "Escape")) {
+      event.preventDefault();
+      event.stopPropagation();
+      trigger.button.focus();
+      trigger = null;
+      return;
+    }
+    if (event.key === "ArrowRight" && document.activeElement instanceof HTMLButtonElement &&
+        menu.contains(document.activeElement) && document.activeElement.hasAttribute("aria-haspopup")) {
+      event.preventDefault();
+      document.activeElement.click();
+      return;
+    }
     if (event.key === "Escape") {
       event.stopPropagation();
       onClose();
@@ -46,7 +80,7 @@
       onClose();
       return;
     }
-    const buttons = [...menu.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
+    const buttons = [...(submenu ?? menu).querySelectorAll<HTMLButtonElement>(":scope > li > button:not(:disabled)")];
     const next = stepIndex(
       buttons.length,
       buttons.indexOf(document.activeElement as HTMLButtonElement),
@@ -67,23 +101,45 @@
   onkeydowncapture={onKeydown}
 />
 
-<ul class="context-menu" role="menu" bind:this={menu} style:left="{x}px" style:top="{y}px" style:cursor>
+<ul class="context-menu" role="menu" bind:this={menu} onscroll={() => (trigger = null)} style:left="{x}px" style:top="{y}px" style:cursor>
   {#each groups as group, groupIndex (groupIndex)}
     {#if groupIndex > 0}<li class="separator" role="separator"></li>{/if}
     {#each group as item, index (index)}
+      {@const expanded = item.children && trigger?.item === item}
       <li role="none">
         <button
           role="menuitem"
           class:destructive={item.danger}
           disabled={item.disabled}
-          onclick={() => choose(item)}
+          aria-haspopup={item.children ? "menu" : undefined}
+          aria-expanded={expanded}
+          onpointerenter={(event) => (trigger = item.children && !item.disabled ? { item, button: event.currentTarget } : null)}
+          onclick={(event) => choose(item, event.currentTarget)}
         >
           <span class="label">
             <item.icon class="button-icon" size={16} aria-hidden="true" />
             {#if item.color}<i class="dot" style:background={item.color}></i>{/if}{item.label}
           </span>
-          {#if item.hint}<kbd>{item.hint}</kbd>{/if}
+          {#if item.children}
+            <ChevronRight size={16} aria-hidden="true" />
+          {:else if item.hint}
+            <kbd>{item.hint}</kbd>
+          {/if}
         </button>
+        {#if expanded && item.children}
+          <ul class="context-menu" role="menu" aria-label={item.label} bind:this={submenu} use:positionSubmenu>
+            {#each item.children as child}
+              <li role="none">
+                <button role="menuitem" disabled={child.disabled} onclick={() => { onClose(); child.run(); }}>
+                  <span class="label">
+                    {#if child.color}<i class="dot" style:background={child.color}></i>{/if}
+                    {child.label}
+                  </span>
+                </button>
+              </li>
+            {/each}
+          </ul>
+        {/if}
       </li>
     {/each}
   {/each}
@@ -93,7 +149,13 @@
   .context-menu {
     position: fixed;
     z-index: 300;
-    min-width: 200px;
+    box-sizing: border-box;
+    min-width: min(200px, calc(100vw - 8px));
+    max-width: min(360px, calc(100vw - 8px));
+    max-height: calc(100vh - 8px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    overflow-wrap: anywhere;
     margin: 0;
     padding: var(--space-2xs);
     list-style: none;
@@ -119,6 +181,7 @@
     border-radius: calc(var(--radius-card) - 4px);
   }
 
+  button[aria-expanded="true"],
   button:focus-visible {
     background: var(--color-accent-soft);
     color: var(--color-accent-soft-ink);

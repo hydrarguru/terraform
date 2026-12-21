@@ -9,6 +9,7 @@
     setActiveLayer: (id: string) => void;
     select: (ids: string[]) => void;
     selectedIds: string[];
+    jump: (id: string) => void;
     pick: (id: string) => void;
     center: () => { x: number; y: number };
   };
@@ -37,6 +38,9 @@
     addTopography,
     bandIdsOf,
     findShape,
+    interiorEndpoint,
+    bakeInterior,
+    connectionLines,
     moveAnchorPart,
     moveAnchors,
     moveShape,
@@ -69,9 +73,11 @@
   import { materialTargets, anchorsInRect, nearestShapeCenter, pickAnchorPart, pickShape, selectableIds, shapeSelectionIds } from "../../core/map/pick";
   import { parseSvg, serializeSvg } from "../../core/map/svg";
   import { type Camera, type Viewport, MAX_ZOOM, centerOn, panBy, screenToWorld, viewBounds, zoomAt } from "../../core/geometry/viewCamera";
-  import { Box, Dices, DoorOpen, Layers, Lock, LockOpen, Map as MapIcon, MapPin, Merge, Mountain, Pencil, Redo2, Trash2, Undo2, Ungroup, Waves } from "@lucide/svelte";
+  import { Box, Dices, DoorOpen, Link2, Unlink, Layers, Lock, LockOpen, Map as MapIcon, MapPin, Merge, Mountain, Pencil, Redo2, Trash2, Undo2, Ungroup, Waves } from "@lucide/svelte";
   import GridMenu from "./GridMenu.svelte";
   import { cubicInOut } from "svelte/easing";
+  import { connectionAction, disconnectAction } from "./connectionMenu";
+  import { generationAction } from "./generationMenu";
   import ContextMenu, { type MenuGroup, type MenuItem } from "../ui/ContextMenu.svelte";
   import { api } from "../state/api";
   import { createDebouncedSaver } from "../state/debounce";
@@ -135,6 +141,8 @@
     onDeleteEntry,
     mapName,
     onOpenMap,
+    connectionSource = $bindable(null),
+    onGenerateInterior,
     barStart,
     layersPane,
     hostDialogOpen = false,
@@ -153,6 +161,8 @@
     onDeleteEntry: (name: string) => Promise<void>;
     mapName: string | null;
     onOpenMap: (name: string | null) => void;
+    connectionSource?: string | null;
+    onGenerateInterior?: (origin: Point) => void;
     barStart?: Snippet<[MapHost]>;
     layersPane?: Snippet<[MapHost]>;
     hostDialogOpen?: boolean;
@@ -283,6 +293,8 @@
     );
   }
 
+  const connections = $derived(interior ? connectionLines(doc) : []);
+
   function paint() {
     if (view3d) return;
     const ratio = window.devicePixelRatio || 1;
@@ -306,6 +318,7 @@
         viewport,
         ratio,
         gridSpacing: showGrid && gridSize !== "off" ? Number(gridSize) : null,
+        connections,
         layerOutlines: layerOutlines(),
         lockedShapes: lockedInView(),
         markers: visibleMarkers(),
@@ -409,6 +422,14 @@
     setActiveLayer: (id) => (activeLayerId = id),
     select: (ids) => (selectedIds = ids),
     selectedIds,
+    jump: (id) => {
+      const target = selectionCenter(doc, [id]);
+      if (!target) return;
+      cancelAnimationFrame(flight);
+      camera = centerOn(camera, viewport, target);
+      host.pick(id);
+      invalidate(true);
+    },
     pick: (id) => {
       activeLayerId = findShape(doc, id)?.layer.id ?? activeLayerId;
       selectedIds = shapeSelectionIds(doc, [id]);
@@ -522,7 +543,7 @@
       invalidate(false);
     }
     menuWorld = worldPoint(event);
-    menu = { x: event.clientX, y: event.clientY, groups: menuGroups(id !== null) };
+    menu = { x: event.clientX, y: event.clientY, groups: menuGroups(id) };
   }
 
   const overlayCursor = $derived.by(() => {
@@ -560,16 +581,32 @@
 
   const DELETE_HINT = IS_MAC ? shortcut(["Mod", "⌫"]) : "Del";
 
-  function menuGroups(onShape: boolean): MenuGroup[] {
-    const generateHere: MenuItem = { label: "Generate terrain", icon: Mountain, disabled: interior, run: () => (generating = menuWorld) };
+  function menuGroups(shapeId: string | null): MenuGroup[] {
+    const generateHere: MenuItem = {
+      ...generationAction(menuWorld, point => (generating = point), onGenerateInterior),
+      icon: onGenerateInterior ? DoorOpen : Mountain,
+    };
     const edit: MenuGroup = [
       { label: "Undo", icon: Undo2, hint: shortcut(["Mod", "Z"]), disabled: !history.canUndo && !pen, run: undo },
       { label: "Redo", icon: Redo2, hint: shortcut(["Mod", "Shift", "Z"]), disabled: !history.canRedo || !!pen, run: redo },
     ];
-    if (!onShape) return [edit, [generateHere, { label: "Generate sea", icon: Waves, disabled: interior, run: () => addSea() }]];
+    if (!shapeId) return [edit, [generateHere, { label: "Generate sea", icon: Waves, disabled: interior, run: () => addSea() }]];
+    const endpoint = interior && interiorEndpoint(doc, [shapeId]);
+    const disconnect = endpoint && disconnectAction(doc, endpoint, commit);
     return [
       edit,
       [
+        ...(endpoint ? [{
+          icon: Link2,
+          ...connectionAction(doc, connectionSource, endpoint, (id) => (connectionSource = id), commit),
+        }] : []),
+        ...(disconnect ? [{ icon: Unlink, ...disconnect }] : []),
+        ...(interior ? [{
+          label: "Bake selection",
+          icon: Box,
+          disabled: singleObjectSelected || hasLocked || selectedIds.some(id => findShape(doc, id)?.layer.locked),
+          run: () => commit(bakeInterior(doc, selectedIds)),
+        }] : []),
         generateHere,
         { label: "Generate sea around selection", icon: Waves, disabled: interior, run: () => addSea(selectedShapes) },
         { label: "Regenerate terrain", icon: Dices, disabled: interior || !canRegenerate, run: regenerateSelection },
@@ -581,13 +618,17 @@
       ],
       ...(moveTargets.length > 0
         ? [
-            moveTargets.map(({ layer, index }) => ({
-              label: `Move to ${layer.name}`,
+            [{
+              label: "Move to Layer",
               icon: Layers,
-              color: layerColor(layer, index),
-              disabled: layer.locked || hasLocked,
-              run: () => moveSelectionToLayer(layer.id),
-            })),
+              disabled: hasLocked || moveTargets.every(({ layer }) => layer.locked),
+              children: moveTargets.map(({ layer, index }) => ({
+                label: layer.name,
+                color: layerColor(layer, index),
+                disabled: layer.locked,
+                run: () => moveSelectionToLayer(layer.id),
+              })),
+            }],
           ]
         : []),
       [{ label: "Delete", icon: Trash2, hint: DELETE_HINT, danger: true, run: deleteSelection }],
