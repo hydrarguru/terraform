@@ -9,6 +9,10 @@
   let canvas: HTMLCanvasElement;
   let scene = $state.raw<ReturnType<typeof createScene3d>>();
   let failure = $state<string>();
+  let freeMove = $state(false);
+  const pressedKeys = new Set<string>();
+  let movementFrame = 0;
+  let previousFrameTime = 0;
 
   function fail(message: string) {
     failure = message;
@@ -51,6 +55,7 @@
 
     return () => {
       active = false;
+      stopMovement();
       observer.disconnect();
       canvas.removeEventListener("webglcontextlost", onContextLost);
       scene?.dispose();
@@ -60,10 +65,74 @@
   function onContextLost() {
     if (scene) fail("The 3D view lost its graphics context.");
   }
+
+  function onKeyDown(event: KeyboardEvent) {
+    if (event.metaKey || event.ctrlKey || event.altKey || /input|textarea|select/i.test((event.target as HTMLElement)?.tagName ?? "")) return;
+    const key = event.key.toLowerCase();
+    if (key === "v") {
+      event.preventDefault();
+      toggleFreeMove();
+      return;
+    }
+    if (!freeMove) return;
+    const directions: Record<string, [number, number]> = { w: [1, 0], s: [-1, 0], a: [0, -1], d: [0, 1] };
+    const direction = directions[key];
+    if (!direction) return;
+    event.preventDefault();
+    pressedKeys.add(key);
+    if (!movementFrame) movementFrame = requestAnimationFrame(moveFrame);
+  }
+
+  function toggleFreeMove() {
+    freeMove = !freeMove;
+    if (freeMove) canvas.focus();
+    else stopMovement();
+  }
+
+  function onKeyUp(event: KeyboardEvent) {
+    pressedKeys.delete(event.key.toLowerCase());
+    if (!pressedKeys.size) stopMovement();
+  }
+
+  function moveFrame(time: number) {
+    movementFrame = 0;
+    if (!freeMove || !pressedKeys.size || !scene) return;
+    const elapsedSeconds = previousFrameTime ? Math.min((time - previousFrameTime) / 1000, 0.05) : 0;
+    previousFrameTime = time;
+    const forward = Number(pressedKeys.has("w")) - Number(pressedKeys.has("s"));
+    const right = Number(pressedKeys.has("d")) - Number(pressedKeys.has("a"));
+    scene.move(forward, right, elapsedSeconds);
+    movementFrame = requestAnimationFrame(moveFrame);
+  }
+
+  function stopMovement() {
+    pressedKeys.clear();
+    previousFrameTime = 0;
+    cancelAnimationFrame(movementFrame);
+    movementFrame = 0;
+  }
+
+  function onWindowBlur() {
+    stopMovement();
+  }
 </script>
 
+<svelte:window onkeyup={onKeyUp} onblur={onWindowBlur} />
 <div class="scene" bind:this={container}>
-  <canvas bind:this={canvas} aria-label="3D map" class:visible={scene}></canvas>
+  <canvas bind:this={canvas} tabindex="0" aria-label="3D map" class:visible={scene} onkeydown={onKeyDown}></canvas>
+  {#if scene}
+    <div class="navigation" role="toolbar" aria-label="3D navigation">
+      <button
+        type="button"
+        class:active={freeMove}
+        aria-pressed={freeMove}
+        onclick={toggleFreeMove}
+      >
+        Move (V)
+      </button>
+      <span>{freeMove ? "WASD to move · drag to look · scroll to zoom" : "Drag to orbit · scroll to zoom"}</span>
+    </div>
+  {/if}
   {#if failure}
     <div class="notice">
       <p role="alert">{failure}</p>
@@ -93,6 +162,7 @@
     visibility: hidden;
     touch-action: none;
     cursor: grab;
+    outline: none;
   }
 
   canvas.visible {
@@ -105,5 +175,41 @@
 
   .notice {
     text-align: center;
+  }
+
+  .navigation {
+    position: absolute;
+    top: var(--space-sm);
+    left: 0;
+    right: 0;
+    width: fit-content;
+    margin-inline: auto;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px;
+    border: var(--rule-hair) solid var(--color-rule);
+    border-radius: 999px;
+    background: var(--color-paper);
+    color: var(--color-ink-2);
+    box-shadow: var(--shadow-card);
+    font-size: var(--text-sm);
+    white-space: nowrap;
+  }
+
+  .navigation button {
+    min-height: 32px;
+    border-color: transparent;
+    border-radius: 999px;
+    padding: 0 var(--space-md);
+    background: transparent;
+    color: var(--color-ink);
+    cursor: pointer;
+    font: inherit;
+  }
+
+  .navigation button.active {
+    background: var(--color-accent-soft);
+    color: var(--color-accent-soft-ink);
   }
 </style>

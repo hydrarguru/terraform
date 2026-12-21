@@ -6,6 +6,8 @@ import {
   CanvasTexture,
   Color,
   DirectionalLight,
+  PCFSoftShadowMap,
+  ACESFilmicToneMapping,
   Group,
   Mesh,
   MeshStandardMaterial,
@@ -35,6 +37,10 @@ function disposeGroup(group: Group) {
 export function createScene3d(canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
   const renderer = new WebGLRenderer({ canvas, context });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = PCFSoftShadowMap;
+  renderer.toneMapping = ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
   const camera = new PerspectiveCamera(38, 1, 0.1, 1000);
   camera.position.set(0, 1, 1);
   const controls = new OrbitControls(camera, canvas);
@@ -44,6 +50,8 @@ export function createScene3d(canvas: HTMLCanvasElement, context: WebGL2Renderin
   scene.add(new AmbientLight("#ffffff", 1.65));
   const sunlight = new DirectionalLight("#ffffff", 2);
   sunlight.position.set(-1, 2, -1.5);
+  sunlight.castShadow = true;
+  sunlight.shadow.mapSize.set(1024, 1024);
   scene.add(sunlight);
 
   let group = new Group();
@@ -119,6 +127,12 @@ export function createScene3d(canvas: HTMLCanvasElement, context: WebGL2Renderin
   }
 
   function replace(next: Group, refit: boolean) {
+    next.traverse((object) => {
+      if (object instanceof Mesh) {
+        object.castShadow = true;
+        object.receiveShadow = true;
+      }
+    });
     scene.remove(group);
     disposeGroup(group);
     scene.add(next);
@@ -128,6 +142,21 @@ export function createScene3d(canvas: HTMLCanvasElement, context: WebGL2Renderin
   }
 
   return {
+    move(forward: number, right: number, elapsedSeconds: number) {
+      const direction = new Vector3();
+      camera.getWorldDirection(direction);
+      direction.y = 0;
+      direction.normalize();
+      const lateral = new Vector3().crossVectors(direction, new Vector3(0, 1, 0)).normalize();
+      const step =
+        Math.max(camera.position.distanceTo(controls.target) * 0.24, 0.35) * elapsedSeconds;
+      const offset = direction
+        .multiplyScalar(forward * step)
+        .addScaledVector(lateral, right * step);
+      camera.position.add(offset);
+      controls.target.add(offset);
+      redraw();
+    },
     showWorld(doc: MapDocument) {
       const refit = mode !== "world";
       mode = "world";
