@@ -14,6 +14,11 @@
   let movementFrame = 0;
   let previousFrameTime = 0;
 
+  export function pick(event: PointerEvent, world: (x: number, y: number) => string | null) {
+    if (document.elementFromPoint(event.clientX, event.clientY) !== canvas) return null;
+    return scene?.pick(event.clientX, event.clientY, world) ?? null;
+  }
+
   function fail(message: string) {
     failure = message;
     scene?.dispose();

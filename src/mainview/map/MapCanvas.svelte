@@ -217,6 +217,7 @@
   let menu = $state<(Point & { groups: MenuGroup[] }) | null>(null);
   let actionError = $state<string | null>(null);
   let loading = $state(true);
+  let scene3d = $state.raw<ReturnType<typeof Scene3D>>();
   let view3d = $state(false);
   const canShow3d = $derived(doc.layers.some((layer) => layer.shapes.some((shape) => shape.anchors.length >= 2)));
   let browsingMaterials = $state(false);
@@ -621,7 +622,7 @@
   }
 
   function undo() {
-    if (pen) {
+    if (!view3d && pen) {
       pen = penUndo(pen);
       invalidate(false);
       return;
@@ -631,7 +632,7 @@
   }
 
   function redo() {
-    if (pen) return;
+    if (!view3d && pen) return;
     const next = history.redo();
     if (next) apply(next);
   }
@@ -693,13 +694,19 @@
   const paintIds = $derived(tool === "paint" ? materialTargets(doc, selectedIds, selectedIds[0] ?? null) : []);
 
   let materialDrag: { material: Material; image: HTMLImageElement } | undefined;
-  let materialPreview: { ids: Set<string>; material: Material; image: HTMLImageElement } | undefined;
+  let materialPreview = $state.raw<{ ids: Set<string>; material: Material; image: HTMLImageElement }>();
 
   function startMaterial(image: HTMLImageElement) {
     materialDrag = { image, material: {tile: image.src, size: defaultTileSize} };
   }
 
   function materialIds(event: PointerEvent) {
+    if (view3d) {
+      const hit = scene3d?.pick(event, (x, y) => pickShape(doc, renderer.query({
+        minX: x, minY: y, maxX: x, maxY: y,
+      }), x, y, 0));
+      return materialTargets(doc, selectedIds, hit ?? null);
+    }
     if (document.elementFromPoint(event.clientX, event.clientY) !== overlayCanvas) return [];
     return materialTargets(doc, selectedIds, pickAt(worldPoint(event)));
   }
@@ -1224,6 +1231,12 @@
     if (ignoresGlobalShortcuts(event.target as Element | null, event.key)) return;
     const modifier = event.metaKey || event.ctrlKey;
     const key = event.key.toLowerCase();
+    if (modifier && (key === "z" || key === "y") && !dialogOpen) {
+      event.preventDefault();
+      if (key === "y" || event.shiftKey) redo();
+      else undo();
+      return;
+    }
     if (view3d) {
       if (key === "escape" && !dialogOpen) setView3d(false);
       return;
@@ -1233,13 +1246,6 @@
       event.preventDefault();
       if (pen) undo();
       else deleteSelection();
-    } else if (modifier && key === "z") {
-      event.preventDefault();
-      if (event.shiftKey) redo();
-      else undo();
-    } else if (modifier && key === "y") {
-      event.preventDefault();
-      redo();
     } else if (modifier && (key === "c" || key === "x" || key === "v")) {
       event.preventDefault();
       if (key === "c") copySelection();
@@ -1429,7 +1435,8 @@
     ondblclick={onDoubleClick}
   ></canvas>
   {#if view3d}
-    <Scene3D {doc} {interior} onExit={() => setView3d(false)} />
+    <Scene3D bind:this={scene3d}
+      doc={materialPreview ? editMaterials(doc, [...materialPreview.ids], materialPreview.material) : doc} {interior} onExit={() => setView3d(false)} />
   {:else}
     <Toolbar {tool} onChange={setTool} {markerType} {pathKind} {primitiveKind} {furnitureType} {interior} />
     {#if tool === "marker"}<MarkerBar type={markerType} onChange={(type) => (markerType = type)} />{/if}
@@ -1531,8 +1538,8 @@
       onRemove={(id) => (deletingMarkerId = id)}
     />
     {/if}
-    {#if !view3d && !browsingMaterials && (!layersPane || tool === "paint")}
-      <MaterialsPanel cursor={panelCursor(cursorMode, overlayCursor)} onPick={tool === "paint" ? (image,title) => (pigment = {tile:image.src,title}) : undefined}
+    {#if !browsingMaterials}
+      <MaterialsPanel cursor={panelCursor(cursorMode, overlayCursor)} onPick={!view3d && tool === "paint" ? (image,title) => (pigment = {tile:image.src,title}) : undefined}
         onStart={startMaterial} onMove={previewMaterial} onEnd={finishMaterial} />
     {/if}
   </div>

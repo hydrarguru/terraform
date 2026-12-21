@@ -56,9 +56,11 @@ function addBatch(group: Group, { geometries, material }: Batch) {
     material.dispose();
     return;
   }
-  const geometry = mergeGeometries(geometries);
+  const geometry = mergeGeometries(geometries, true);
   for (const item of geometries) item.dispose();
-  group.add(new Mesh(geometry, material));
+  const mesh = new Mesh(geometry, material);
+  mesh.userData.shapeIds = geometries.map((item) => item.userData.shapeId);
+  group.add(mesh);
 }
 
 export function buildInterior(
@@ -69,36 +71,37 @@ export function buildInterior(
   const parts = interiorParts(doc);
   const group = new Group();
   const solids = parts.walls.map((wall) => setVertexColor(prism(wall), wall.color));
-  for (const { shape, height } of parts.props) {
-    solids.push(setVertexColor(extrude(polygon(shape), 0, height), shape.fill!));
-  }
-
-  const tiledFloors = new Map<string, BufferGeometry[]>();
-  for (const floor of parts.floors) {
-    const indexed = new ShapeGeometry(polygon(floor)).rotateX(-Math.PI / 2);
-    const geometry = indexed.toNonIndexed();
-    indexed.dispose();
-    const tile = floor.material;
+  const tiled = new Map<string, BufferGeometry[]>();
+  function addSurface(shape: MapShape, geometry: BufferGeometry) {
+    geometry.userData.shapeId = shape.id;
+    const tile = shape.material;
     if (!tile || tile.size <= 0) {
-      solids.push(setVertexColor(geometry, floor.fill!));
-      continue;
+      solids.push(setVertexColor(geometry, shape.fill!));
+      return;
     }
     const position = geometry.getAttribute("position");
     const uv = geometry.getAttribute("uv");
     for (let i = 0; i < position.count; i++) {
-      uv.setXY(i, position.getX(i) / tile.size, position.getZ(i) / tile.size);
+      uv.setXY(i, uv.getX(i) / tile.size, -uv.getY(i) / tile.size);
     }
-    const batch = tiledFloors.get(tile.tile);
+    const batch = tiled.get(tile.tile);
     if (batch) batch.push(geometry);
-    else tiledFloors.set(tile.tile, [geometry]);
+    else tiled.set(tile.tile, [geometry]);
   }
 
+  for (const { shape, height } of parts.props)
+    addSurface(shape, extrude(polygon(shape), 0, height));
+  for (const floor of parts.floors) {
+    const indexed = new ShapeGeometry(polygon(floor)).rotateX(-Math.PI / 2);
+    addSurface(floor, indexed.toNonIndexed());
+    indexed.dispose();
+  }
   addBatch(group, {
     geometries: solids,
     material: new MeshStandardMaterial({ vertexColors: true }),
   });
   const loader = new TextureLoader();
-  for (const [tile, geometries] of tiledFloors) {
+  for (const [tile, geometries] of tiled) {
     let texture = textures.get(tile);
     if (!texture) {
       texture = loader.load(tile, redraw);

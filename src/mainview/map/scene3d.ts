@@ -1,3 +1,4 @@
+import { materialHit } from "./materialHit";
 import {
   AmbientLight,
   Box3,
@@ -12,6 +13,7 @@ import {
   Mesh,
   MeshStandardMaterial,
   PerspectiveCamera,
+  Vector2,
   Scene,
   type Texture,
   SRGBColorSpace,
@@ -142,6 +144,14 @@ export function createScene3d(canvas: HTMLCanvasElement, context: WebGL2Renderin
   }
 
   return {
+    pick(clientX: number, clientY: number, world: (x: number, y: number) => string | null) {
+      const rect = canvas.getBoundingClientRect();
+      const pointer = new Vector2(
+        (2 * (clientX - rect.left)) / rect.width - 1,
+        1 - (2 * (clientY - rect.top)) / rect.height,
+      );
+      return materialHit(group, camera, pointer, mode === "world" ? world : undefined);
+    },
     move(forward: number, right: number, elapsedSeconds: number) {
       const direction = new Vector3();
       camera.getWorldDirection(direction);
