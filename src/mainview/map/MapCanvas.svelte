@@ -134,6 +134,7 @@
     onDeleteEntry,
     mapName,
     onOpenMap,
+    onGenerateInterior,
     barStart,
     layersPane,
     hostDialogOpen = false,
@@ -151,6 +152,7 @@
     onDeleteEntry: (name: string) => Promise<void>;
     mapName: string | null;
     onOpenMap: (name: string | null) => void;
+    onGenerateInterior?: () => void;
     barStart?: Snippet<[MapHost]>;
     layersPane?: Snippet<[MapHost]>;
     hostDialogOpen?: boolean;
@@ -559,15 +561,16 @@
 
   function menuGroups(onShape: boolean): MenuGroup[] {
     const generateHere: MenuItem = { label: "Generate terrain", icon: Mountain, disabled: interior, run: () => (generating = menuWorld) };
+    const generateInterior: MenuItem = { label: "Generate interior", icon: DoorOpen, run: () => onGenerateInterior?.() };
     const edit: MenuGroup = [
       { label: "Undo", icon: Undo2, hint: shortcut(["Mod", "Z"]), disabled: !history.canUndo && !pen, run: undo },
       { label: "Redo", icon: Redo2, hint: shortcut(["Mod", "Shift", "Z"]), disabled: !history.canRedo || !!pen, run: redo },
     ];
-    if (!onShape) return [edit, [generateHere, { label: "Generate sea", icon: Waves, disabled: interior, run: () => addSea() }]];
+    if (!onShape) return [edit, [interior ? generateInterior : generateHere, { label: "Generate sea", icon: Waves, disabled: interior, run: () => addSea() }]];
     return [
       edit,
       [
-        generateHere,
+        interior ? generateInterior : generateHere,
         { label: "Generate sea around selection", icon: Waves, disabled: interior, run: () => addSea(selectedShapes) },
         { label: "Regenerate terrain", icon: Dices, disabled: interior || !canRegenerate, run: regenerateSelection },
         { label: "Add topography", icon: Layers, disabled: interior || !canAddTopography, run: () => (choosingLevels = true) },

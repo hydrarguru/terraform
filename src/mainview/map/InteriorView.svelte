@@ -27,7 +27,7 @@
   }
 </script>
 
-<MapCanvas {...canvasProps} bind:this={canvas} hostDialogOpen={generating} interior>
+<MapCanvas {...canvasProps} bind:this={canvas} hostDialogOpen={generating} interior onGenerateInterior={() => (generating = true)}>
   {#snippet barStart(host)}
     <button onclick={onBackToWorld}><ArrowLeft class="button-icon" size={16} aria-hidden="true" />Back to world map</button>
     {#if !host.view3d}
