@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { cursorStyle } from "./cursors";
+import { cursorStyle, panelCursor } from "./cursors";
 
 const TOOLS = [
   "select",
@@ -61,4 +61,16 @@ test("paint targets the center of the brush and supports filled cursors", () => 
   const style = cursorStyle("paint", "#123456", true);
   expect(style).toContain(" 12 12,");
   expect(decodeURIComponent(style)).toContain('fill="#123456"');
+});
+
+describe("materials panel cursor", () => {
+  test("uses the generated cursor in custom mode", () => {
+    const style = cursorStyle("select", "#123456");
+    expect(panelCursor("custom", style)).toBe(style);
+  });
+
+  test("does not replace native panel cursors", () => {
+    const style = cursorStyle("select", "#123456");
+    expect(panelCursor("native", style)).toBeUndefined();
+  });
 });

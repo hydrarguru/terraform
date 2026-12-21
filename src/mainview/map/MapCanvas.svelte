@@ -78,7 +78,7 @@
   import { drawOverlay } from "./overlayRenderer";
   import { createSceneRenderer } from "./sceneRenderer";
   import { type CursorFill, type CursorMode, type GridSize, readShowGrid, saveShowGrid } from "../state/preferences";
-  import { cursorStyle } from "./cursors";
+  import { cursorStyle, panelCursor } from "./cursors";
   import MaterialBrowser from "../dialogs/MaterialBrowser.svelte";
   import GenerateDialog from "../dialogs/GenerateDialog.svelte";
   import MarkerBar from "./MarkerBar.svelte";
@@ -1533,7 +1533,7 @@
     />
     {/if}
     {#if !view3d && !browsingMaterials && (!layersPane || tool === "paint")}
-      <MaterialsPanel onPick={tool === "paint" ? (image,title) => (pigment = {tile:image.src,title}) : undefined}
+      <MaterialsPanel cursor={panelCursor(cursorMode, overlayCursor)} onPick={tool === "paint" ? (image,title) => (pigment = {tile:image.src,title}) : undefined}
         onStart={startMaterial} onMove={previewMaterial} onEnd={finishMaterial} />
     {/if}
   </div>

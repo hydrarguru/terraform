@@ -13,6 +13,13 @@ type Icon = {
 
 type CursorTool = Tool | "stretch";
 
+export function panelCursor(
+  mode: "custom" | "native",
+  style: string | undefined,
+): string | undefined {
+  return mode === "custom" ? style : undefined;
+}
+
 const ICONS: Record<Exclude<CursorTool, "marker" | "furniture" | "path">, Icon> = {
   paint: {
     lines: '<path d="M12 3v4m0 10v4M3 12h4m10 0h4"/>',
