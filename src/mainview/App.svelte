@@ -4,7 +4,7 @@
   import { onMount, tick } from "svelte";
   import type { EntryType } from "../core/entries/entry";
   import type { EntrySummary } from "../shared/api";
-  import { readAccentHue, saveAccentHue } from "./ui/accent";
+  import { accentColor, readAccentHue, saveAccentHue } from "./ui/accent";
   import { api, onBeforeClose, onUpdateReady } from "./state/api";
   import { describeError, runAfterFlush } from "./editor/editing";
   import EntryEditor from "./editor/EntryEditor.svelte";
@@ -82,6 +82,7 @@
   const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
   let systemPrefersDark = $state(systemDark.matches);
   systemDark.addEventListener("change", (event) => (systemPrefersDark = event.matches));
+  const cursorColor = $derived(accentColor(accentHue, resolveTheme(theme, systemPrefersDark) === "dark"));
 
   $effect(() => {
     document.documentElement.dataset.theme = resolveTheme(theme, systemPrefersDark);
@@ -373,6 +374,7 @@
                 onToggleSidebar={toggleSidebar}
                 {cursorMode}
                 {cursorFill}
+                {cursorColor}
                 {gridSize}
                 onGridSizeChange={(size) => (gridSize = size)}
                 {entries}
@@ -396,6 +398,7 @@
                 onToggleSidebar={toggleSidebar}
                 {cursorMode}
                 {cursorFill}
+                {cursorColor}
                 {gridSize}
                 onGridSizeChange={(size) => (gridSize = size)}
                 {entries}
@@ -480,6 +483,7 @@
     bind:zoomLevel
     bind:cursorMode
     bind:cursorFill
+    {cursorColor}
     bind:gridSize
     bind:showButtonIcons
     bind:uiFont

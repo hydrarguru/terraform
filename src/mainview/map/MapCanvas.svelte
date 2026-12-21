@@ -126,6 +126,7 @@
     onToggleSidebar,
     cursorMode,
     cursorFill,
+    cursorColor,
     gridSize,
     onGridSizeChange,
     entries,
@@ -143,6 +144,7 @@
     onToggleSidebar: () => void;
     cursorMode: CursorMode;
     cursorFill: CursorFill;
+    cursorColor: string;
     gridSize: GridSize;
     onGridSizeChange: (size: GridSize) => void;
     entries: EntrySummary[];
@@ -524,8 +526,8 @@
 
   const overlayCursor = $derived.by(() => {
     if (cursorMode !== "custom") return panning ? "grabbing" : tool === "paint" ? "crosshair" : undefined;
-    if (tool === "paint" && !panning) return cursorStyle("paint", pigment ? activeColor : color, cursorFill === "filled");
-    return cursorStyle(panning ? "hand" : tool === "scale" && (shiftHeld || drag?.kind === "stretch") ? "stretch" : tool, activeColor, cursorFill === "filled", markerType, furnitureType);
+    if (tool === "paint" && !panning) return cursorStyle("paint", cursorColor, cursorFill === "filled");
+    return cursorStyle(panning ? "hand" : tool === "scale" && (shiftHeld || drag?.kind === "stretch") ? "stretch" : tool, cursorColor, cursorFill === "filled", markerType, furnitureType);
   });
 
   const singleObjectSelected = $derived(
@@ -737,13 +739,6 @@
     });
     return pickShape(doc, candidates, point.x, point.y, reach);
   }
-
-  const activeColor = $derived(
-    layerColor(
-      doc.layers.find((layer) => layer.id === activeLayerId) ?? doc.layers[0]!,
-      Math.max(0, doc.layers.findIndex((layer) => layer.id === activeLayerId)),
-    ),
-  );
 
   const activeLayer = () => doc.layers.find((layer) => layer.id === activeLayerId);
 
@@ -1548,7 +1543,7 @@
     x={menu.x}
     y={menu.y}
     groups={menu.groups}
-    cursor={cursorMode === "custom" ? cursorStyle("select", activeColor, cursorFill === "filled") : undefined}
+    cursor={cursorMode === "custom" ? cursorStyle("select", cursorColor, cursorFill === "filled") : undefined}
     onClose={() => (menu = null)}
   />
 {/if}

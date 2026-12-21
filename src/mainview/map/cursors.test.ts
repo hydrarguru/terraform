@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { cursorStyle, panelCursor } from "./cursors";
+import { cursorStyle, panelCursor, settingsCursor } from "./cursors";
 
 const TOOLS = [
   "select",
@@ -72,5 +72,15 @@ describe("materials panel cursor", () => {
   test("does not replace native panel cursors", () => {
     const style = cursorStyle("select", "#123456");
     expect(panelCursor("native", style)).toBeUndefined();
+  });
+});
+
+describe("settings modal cursor", () => {
+  test("uses a custom select cursor", () => {
+    expect(settingsCursor("custom", "outline", "#123456")).toBe(cursorStyle("select", "#123456"));
+  });
+
+  test("does not replace native settings cursors", () => {
+    expect(settingsCursor("native", "filled", "#123456")).toBeUndefined();
   });
 });

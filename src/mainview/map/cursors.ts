@@ -20,6 +20,15 @@ export function panelCursor(
   return mode === "custom" ? style : undefined;
 }
 
+export function settingsCursor(
+  mode: "custom" | "native",
+  fill: "outline" | "filled",
+  color: string,
+): string | undefined {
+  if (mode === "native") return undefined;
+  return panelCursor(mode, cursorStyle("select", color, fill === "filled"));
+}
+
 const ICONS: Record<Exclude<CursorTool, "marker" | "furniture" | "path">, Icon> = {
   paint: {
     lines: '<path d="M12 3v4m0 10v4M3 12h4m10 0h4"/>',

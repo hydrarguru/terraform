@@ -22,6 +22,7 @@
   import Select from "../ui/Select.svelte";
   import { shortcut } from "../state/shortcuts";
   import { nextZoom } from "../state/zoom";
+  import { settingsCursor } from "../map/cursors";
 
   let {
     accentHue = $bindable(),
@@ -29,6 +30,7 @@
     zoomLevel = $bindable(),
     cursorMode = $bindable(),
     cursorFill = $bindable(),
+    cursorColor,
     gridSize = $bindable(),
     showButtonIcons = $bindable(),
     uiFont = $bindable(),
@@ -44,6 +46,7 @@
     zoomLevel: number;
     cursorMode: CursorMode;
     cursorFill: CursorFill;
+    cursorColor: string;
     gridSize: GridSize;
     showButtonIcons: boolean;
     uiFont: EditorFont;
@@ -106,6 +109,7 @@
   const fontStyle = (font: EditorFont) => `font-family: ${EDITOR_FONT_STACKS[font]}`;
   const FONT_OPTIONS = EDITOR_FONTS.map((value) => ({ value, label: FONT_LABELS[value] }));
   const MODE_LABELS: Record<EntryMode, string> = { preview: "Read", write: "Write", split: "Split" };
+  const dialogCursor = $derived(settingsCursor(cursorMode, cursorFill, cursorColor));
   const SHORTCUTS: [string, string[]][] = [
     ["Open settings", ["Mod", ","]],
     ["Toggle sidebar", ["Mod", "B"]],
@@ -122,7 +126,7 @@
 
 <svelte:window onkeydown={(event) => event.key === "Escape" && onClose()} />
 
-<div class="backdrop" role="presentation" transition:fade|global={{ duration: 150 }} onclick={(event) => event.target === event.currentTarget && onClose()}>
+<div class="backdrop" class:settings-custom-cursor={dialogCursor !== undefined} style:cursor={dialogCursor} role="presentation" transition:fade|global={{ duration: 150 }} onclick={(event) => event.target === event.currentTarget && onClose()}>
   <div class="dialog settings" role="dialog" transition:fly|global={{ y: 12, duration: 200, easing: cubicOut }} aria-modal="true" aria-labelledby="settings-title" use:modal>
     <DialogHeader id="settings-title" title="Settings" onClose={onClose} />
 
@@ -277,3 +281,7 @@
 
   </div>
 </div>
+
+<style>
+  :global(.settings-custom-cursor button) { cursor: inherit; }
+</style>

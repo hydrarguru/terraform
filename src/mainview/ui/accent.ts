@@ -12,6 +12,9 @@ export const ACCENTS = [
 const KEY = "terra.accent.hue";
 const DEFAULT_HUE = ACCENTS[0].hue;
 
+export const accentColor = (hue: number, dark: boolean): string =>
+  dark ? `oklch(74% 0.09 ${hue})` : `oklch(48% 0.075 ${hue})`;
+
 export const readAccentHue = (storage: KeyValueStorage): number => {
   const stored = Number(storage.getItem(KEY));
   return ACCENTS.some((accent) => accent.hue === stored) ? stored : DEFAULT_HUE;
