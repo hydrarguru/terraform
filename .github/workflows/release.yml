@@ -23,6 +23,16 @@ jobs:
             throw "Tag $env:GITHUB_REF_NAME does not match package.json version $version"
           }
 
+      - name: Extract release notes from CHANGELOG
+        run: |
+          $version = [regex]::Escape($env:GITHUB_REF_NAME.TrimStart("v"))
+          $changelog = Get-Content CHANGELOG.md -Raw
+          $section = [regex]::Match($changelog, "(?ms)^## \[$version\][^\n]*\n(.*?)(?=^## \[|^\[[^\]]+\]: |\z)")
+          if (-not $section.Success -or -not $section.Groups[1].Value.Trim()) {
+            throw "CHANGELOG.md has no notes for $env:GITHUB_REF_NAME"
+          }
+          $section.Groups[1].Value.Trim() | Out-File -FilePath "$env:RUNNER_TEMP\notes.md"
+
       - name: Install hutch
         run: |
           & ([scriptblock]::Create((irm https://hutch.blackboard.sh/hutch/install.ps1)))
@@ -34,4 +44,4 @@ jobs:
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create $env:GITHUB_REF_NAME (Get-ChildItem artifacts -File).FullName --generate-notes
+        run: gh release create $env:GITHUB_REF_NAME (Get-ChildItem artifacts -File).FullName --notes-file "$env:RUNNER_TEMP\notes.md"
