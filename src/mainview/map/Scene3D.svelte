@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import type { MapDocument } from "../../core/map/vector";
-  import type { createScene3d } from "./scene3d";
+  import Splash from "../shell/Splash.svelte";
+  import { createScene3d } from "./scene3d";
 
   let { doc, interior, onExit }: { doc: MapDocument; interior: boolean; onExit: () => void } = $props();
 
@@ -9,6 +10,7 @@
   let canvas: HTMLCanvasElement;
   let scene = $state.raw<ReturnType<typeof createScene3d>>();
   let failure = $state<string>();
+  let splashDone = $state(false);
 
   function fail(message: string) {
     failure = message;
@@ -28,14 +30,12 @@
   });
 
   onMount(() => {
-    let active = true;
     const resize = () => scene?.resize(Math.max(container.clientWidth, 1), Math.max(container.clientHeight, 1));
     const observer = new ResizeObserver(resize);
     observer.observe(container);
     canvas.addEventListener("webglcontextlost", onContextLost);
 
-    void import("./scene3d").then(({ createScene3d }) => {
-      if (!active) return;
+    try {
       const context = canvas.getContext("webgl2", { antialias: true });
       if (!context) {
         fail("WebGL 2 is unavailable. You can continue in 2D.");
@@ -43,14 +43,12 @@
       }
       scene = createScene3d(canvas, context);
       resize();
-    }).catch((error) => {
-      if (!active) return;
+    } catch (error) {
       console.error("Could not start the 3D view", error);
       fail("The 3D view could not start.");
-    });
+    }
 
     return () => {
-      active = false;
       observer.disconnect();
       canvas.removeEventListener("webglcontextlost", onContextLost);
       scene?.dispose();
@@ -64,13 +62,18 @@
 
 <div class="scene" bind:this={container}>
   <canvas bind:this={canvas} aria-label="3D map" class:visible={scene}></canvas>
-  {#if failure}
+  {#if !splashDone}
+    <Splash
+      progress={scene || failure ? 1 : 0.35}
+      message={failure ?? (scene ? "Preparing 3D view" : "Starting 3D view")}
+      ready={!!scene || !!failure}
+      onDone={() => (splashDone = true)}
+    />
+  {:else if failure}
     <div class="notice">
       <p role="alert">{failure}</p>
       <button onclick={onExit}>Return to 2D</button>
     </div>
-  {:else if !scene}
-    <p class="notice" role="status">Loading 3D view…</p>
   {/if}
 </div>
 
