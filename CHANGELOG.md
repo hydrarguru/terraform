@@ -6,8 +6,14 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 
 ## [Unreleased]
 
+## [1.22.0] - 2026-12-21
+
 ### Added
 
+- 3D view: press `V` or use the toolbar button for free movement. Use WASD to move and drag to look around.
+- Connect interiors on the same map from the connections panel or the context menu, and disconnect them again. Links are drawn on the map and saved with it.
+- Generate an interior from selected shapes, which bakes them into one interior and keeps its connections.
+- Drop materials on interior maps and onto walls in the 3D view.
 - The 3D interior view uses nine furniture and fixture models for generated rooms and manually placed furniture.
 - Choose furniture in the 3D interior view and click to place it. Drag a piece to move it. Press R or Shift+R to turn it by 45°.
 - The top-left 3D toolbar lets you duplicate and delete furniture. Use the colored handles to move, rotate and scale a selection along each axis.
@@ -25,6 +31,9 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 ### Fixed
 
 - Rename in the context menu now works on interior maps.
+- 3D maps focus on the nearest object.
+- Sea shapes can be merged.
+- Custom cursors use the accent color and stay visible in the materials pane.
 
 ## [1.21.1] - 2026-12-18
 
@@ -217,7 +226,8 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 - The write caret is tracked, so toggling preview does not reset it.
 - The stored type is kept when saving an entry whose read fails.
 
-[Unreleased]: https://github.com/hydrarguru/terraform/compare/v1.21.1...HEAD
+[Unreleased]: https://github.com/hydrarguru/terraform/compare/v1.22.0...HEAD
+[1.22.0]: https://github.com/hydrarguru/terraform/compare/v1.21.1...v1.22.0
 [1.21.1]: https://github.com/hydrarguru/terraform/compare/v1.21.0...v1.21.1
 [1.21.0]: https://github.com/hydrarguru/terraform/compare/v1.17.0...v1.21.0
 [1.17.0]: https://github.com/hydrarguru/terraform/compare/v1.16.0...v1.17.0
