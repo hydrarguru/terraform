@@ -1,7 +1,6 @@
 import { ringArea } from "../geometry/trace";
 import { DEFAULT_PROP_HEIGHT, PROP_HEIGHTS } from "../map/interior";
-import { DETAILS_LAYER, FLOORS_LAYER, WALLS_LAYER } from "../map/ops";
-import type { MapDocument, Shape } from "../map/vector";
+import type { InteriorPart, MapDocument, Shape } from "../map/vector";
 import { outlinePoints, wallPieces, type Opening3D, type WallPiece } from "./walls";
 
 export const WALL_HEIGHT = 14;
@@ -9,17 +8,17 @@ const SILL = 5;
 const WINDOW_HEAD = 10;
 
 export function interiorParts(doc: MapDocument) {
-  const shapesOn = (name: string) =>
+  const shapesOn = (part: InteriorPart) =>
     doc.layers
-      .filter((layer) => layer.visible && layer.name === name)
-      .flatMap((layer) => layer.shapes);
+      .filter((layer) => layer.visible)
+      .flatMap((layer) => layer.shapes.filter((shape) => shape.part === part));
   const isFilled = (shape: Shape) =>
     shape.closed && shape.fill !== null && shape.anchors.length >= 3;
-  const floors = shapesOn(FLOORS_LAYER).filter(isFilled);
+  const floors = shapesOn("floor").filter(isFilled);
   const openings: Opening3D[] = [];
   const panes: WallPiece[] = [];
   const props: { shape: Shape; height: number }[] = [];
-  for (const shape of shapesOn(DETAILS_LAYER).filter(isFilled)) {
+  for (const shape of shapesOn("detail").filter(isFilled)) {
     const name = shape.name?.trim().toLowerCase() ?? "";
     if (name === "door" || name === "window") {
       const polygon = outlinePoints(shape);
@@ -33,7 +32,7 @@ export function interiorParts(doc: MapDocument) {
       props.push({ shape, height: PROP_HEIGHTS.get(name) ?? DEFAULT_PROP_HEIGHT });
     }
   }
-  const walls = shapesOn(WALLS_LAYER).flatMap((shape) =>
+  const walls = shapesOn("wall").flatMap((shape) =>
     wallPieces([shape], openings, WALL_HEIGHT).map((piece) => ({ ...piece, shape })),
   );
   return { floors, walls, props, panes };

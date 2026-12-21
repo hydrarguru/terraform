@@ -563,31 +563,28 @@ describe("addInterior", () => {
     expect(toggleInteriorLink(map, a, "missing")).toBe(map);
   });
 
-  test("appends floor, wall and marker layers above the existing ones", () => {
+  test("appends one interior layer with tagged floors, walls and details", () => {
     const original = doc();
     const next = addInterior(original, interior);
-    expect(next.layers.map((layer) => layer.name)).toEqual([
-      "One",
-      "Two",
-      "Floors",
-      "Walls",
-      "Doors & fixtures",
+    expect(next.layers.map((layer) => layer.name)).toEqual(["One", "Two", "Interior"]);
+    const parts: (string | undefined)[] = next.layers[2]!.shapes.map((shape) => shape.part);
+    expect(parts).toEqual([
+      ...interior.floors.map(() => "floor"),
+      ...interior.walls.map(() => "wall"),
+      ...interior.details.map(() => "detail"),
     ]);
-    const [floors, walls, fixtures] = next.layers.slice(2);
-    expect(floors!.shapes).toEqual(interior.floors);
-    expect(walls!.shapes).toEqual(interior.walls);
-    expect(fixtures!.shapes).toEqual(interior.details);
-    expect(fixtures!.markers ?? []).toEqual([]);
+    expect(next.layers[2]!.shapes.map((shape) => shape.id)).toEqual(
+      [...interior.floors, ...interior.walls, ...interior.details].map((shape) => shape.id),
+    );
     expect(next.layers[0]).toBe(original.layers[0]!);
-    expect(new Set(next.layers.map((layer) => layer.id)).size).toBe(5);
   });
 
-  test("does not mutate the input and stacks on repeat", () => {
+  test("does not mutate the input and adds one layer per interior", () => {
     const original = doc();
     const snapshot = structuredClone(original);
     const twice = addInterior(addInterior(original, interior), interior);
     expect(original).toEqual(snapshot);
-    expect(twice.layers).toHaveLength(8);
+    expect(twice.layers).toHaveLength(4);
   });
 });
 
@@ -601,7 +598,7 @@ describe("replaceWithInterior", () => {
     });
     const next = replaceWithInterior({ ...doc(), name: "Cellar" }, interior);
     expect(next.name).toBe("Cellar");
-    expect(next.layers.map((layer) => layer.name)).toEqual(["Floors", "Walls", "Doors & fixtures"]);
+    expect(next.layers.map((layer) => layer.name)).toEqual(["Interior"]);
   });
 });
 

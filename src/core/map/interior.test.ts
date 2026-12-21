@@ -9,6 +9,7 @@ import {
   type Room,
   FURNITURE_TYPES,
   TILE_SIZE,
+  drawnPart,
   furnitureShapes,
   generateInterior,
   nextFurnitureType,
@@ -436,4 +437,11 @@ describe("placing furniture", () => {
     expect(nextFurnitureType(FURNITURE_TYPES.at(-1)!, 1)).toBe(FURNITURE_TYPES[0]);
     expect(nextFurnitureType(FURNITURE_TYPES[0], -1)).toBe(FURNITURE_TYPES.at(-1));
   });
+});
+
+test("drawn interior shapes default to walls when unfilled and details when filled", () => {
+  const drawn = (closed: boolean, fill: string | null) => ({ closed, fill });
+  expect(drawnPart(drawn(false, null))).toBe("wall");
+  expect(drawnPart(drawn(true, null))).toBe("wall");
+  expect(drawnPart(drawn(true, "#aa8855"))).toBe("detail");
 });

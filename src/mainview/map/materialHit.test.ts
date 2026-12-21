@@ -91,13 +91,13 @@ test("a 3D wall drop survives reopening without filling the room", () => {
       (child) => child instanceof Mesh && child.material.map,
     ),
   ).toBe(false);
-  const layer = doc.layers.find((layer) => layer.shapes.includes(wall))!;
+  const layer = doc.layers.find((layer) => layer.shapes.some(({ id }) => id === wall.id))!;
   layer.locked = true;
   expect(materialTargets(doc, [], hit, true)).toEqual([]);
   layer.locked = false;
   layer.visible = false;
   expect(materialTargets(doc, [], hit, true)).toEqual([]);
   layer.visible = true;
-  wall.strokeWidth = 0;
+  layer.shapes[0]!.strokeWidth = 0;
   expect(materialTargets(doc, [], hit, true)).toEqual([]);
 });

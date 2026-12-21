@@ -118,6 +118,6 @@ export function materialTargets(
   if (!hit) return [];
   return selectableIds(doc, selected.includes(hit) ? selected : [hit]).filter((id) => {
     const found = findShape(doc, id);
-    return found && supportsMaterial(found.layer, found.shape, includeWalls);
+    return found && supportsMaterial(found.shape, includeWalls);
   });
 }

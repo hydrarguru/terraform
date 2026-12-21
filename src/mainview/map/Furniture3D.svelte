@@ -4,8 +4,8 @@
   import type { MapDocument } from "../../core/map/vector";
   import type { FurnitureType } from "../../core/map/interior";
   import type { TransformControlsMode } from "three/addons/controls/TransformControls.js";
-  import { duplicateFurniture, deleteFurniture, furnitureIds, moveFurniture, placeFurniture } from "../../core/map/furniture";
-  import { DETAILS_LAYER, transformShapes } from "../../core/map/ops";
+  import { duplicateFurniture, deleteFurniture, furnitureIds, interiorLayerAt, moveFurniture, placeFurniture } from "../../core/map/furniture";
+  import { transformShapes } from "../../core/map/ops";
   import type { createScene3d } from "./scene3d";
   import FurnitureBar from "./FurnitureBar.svelte";
 
@@ -40,7 +40,7 @@
   const roots = $derived(pieces.map(parts => parts[0]!));
   const ids = $derived(pieces.flat());
   $effect(() => scene.setPlacement(placing));
-  const layer = $derived(doc.layers.find(l => l.name === DETAILS_LAYER && l.visible && !l.locked));
+  const layer = $derived(doc.layers.find(l => l.visible && !l.locked && l.shapes.some(s => s.part)));
   let drag = $state.raw<{
     pointer: number;
     gizmo: boolean;
@@ -154,7 +154,7 @@
     cancelDrag();
     if (!delta || document.elementFromPoint(event.clientX, event.clientY) !== canvas) return;
     if (placing) {
-      const placed = placeFurniture(doc, layer, placing, delta.point, turn);
+      const placed = placeFurniture(doc, interiorLayerAt(doc, delta.point) ?? layer, placing, delta.point, turn);
       if (placed) onCommit(placed.doc);
     } else if (ids.length && (delta.dx || delta.dy)) {
       onCommit(moveFurniture(doc, ids, delta.dx, delta.dy));
@@ -261,7 +261,7 @@
   </div>
   <span role="status">
     {#if !layer}
-      Show and unlock Doors & fixtures in 2D to edit
+      Show and unlock an interior layer in 2D to edit
     {:else if placing}
       Click to place {placing} · R to turn 45° · Esc to finish
     {:else if ids.length}

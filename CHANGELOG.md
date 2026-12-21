@@ -14,6 +14,12 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 - Shift-click furniture to edit multiple pieces together. A translucent preview follows the pointer before placement.
 - Press R or Shift+R while placing furniture to turn the preview by 45°. The chosen piece stays active so you can place several copies, and Esc finishes.
 
+### Changed
+
+- Each generated interior now uses one layer instead of three. Floors, walls and fixtures are marked on each shape, so you can hide or lock a whole interior at once. Maps saved earlier still open and render as before.
+- Furniture goes into the interior whose floor you click on.
+- Shapes you draw on an interior map show in 3D: lines and unfilled outlines become walls, and filled shapes become props. Merged floors stay floors.
+
 ## [1.21.1] - 2026-12-18
 
 ### Fixed

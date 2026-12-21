@@ -5,11 +5,13 @@ import {
   furnitureIds,
   moveFurniture,
   placeFurniture,
+  interiorLayerAt,
 } from "./furniture";
 import { FURNITURE_TYPES, generateInterior } from "./interior";
 import {
+  addInterior,
   bakeInterior,
-  DETAILS_LAYER,
+  setLayerFlag,
   replaceWithInterior,
   selectionCenter,
   transformShapes,
@@ -22,7 +24,7 @@ function room() {
     emptyDocument(),
     generateInterior({ kind: "house", size: "medium", seed: 9, origin: { x: 0, y: 0 } }),
   );
-  return { doc, layer: doc.layers.find((l) => l.name === DETAILS_LAYER)! };
+  return { doc, layer: doc.layers[0]! };
 }
 
 test("place, move and turn all parts together across a save", () => {
@@ -134,7 +136,29 @@ test("duplicate and delete a selection with a shared offset", () => {
   const centers = copy.roots.map((id) => selectionCenter(copy.doc, [id])!);
   expect(centers[1]!.x - centers[0]!.x).toBeCloseTo(10);
   expect(centers[1]!.y - centers[0]!.y).toBeCloseTo(2);
-  expect(deleteFurniture(copy.doc, copy.roots).layers[2]!.shapes).toEqual(
-    second.doc.layers[2]!.shapes,
+  expect(deleteFurniture(copy.doc, copy.roots).layers[0]!.shapes).toEqual(
+    second.doc.layers[0]!.shapes,
   );
+});
+
+test("furniture drops into the editable interior whose floor is under the point", () => {
+  const { doc } = room();
+  const shed = generateInterior({
+    kind: "house",
+    size: "small",
+    seed: 2,
+    origin: { x: 900, y: 0 },
+  });
+  const both = addInterior(doc, shed);
+  const [house, shedLayer] = both.layers;
+  const inside = (layer: typeof house) =>
+    selectionCenter(both, [layer!.shapes.find((s) => s.part === "floor")!.id])!;
+  expect(interiorLayerAt(both, inside(house))).toBe(house);
+  expect(interiorLayerAt(both, inside(shedLayer))).toBe(shedLayer);
+  expect(interiorLayerAt(both, { x: -5000, y: -5000 })).toBeUndefined();
+  expect(
+    interiorLayerAt(setLayerFlag(both, shedLayer!.id, "locked", true), inside(shedLayer)),
+  ).toBeUndefined();
+  const placed = placeFurniture(both, shedLayer, "chair", inside(shedLayer))!;
+  expect(furnitureIds(placed.doc, placed.ids[0]!)).toEqual(placed.ids);
 });

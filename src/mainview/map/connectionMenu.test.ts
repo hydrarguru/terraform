@@ -55,8 +55,8 @@ test("Disconnect lists multiple destinations, then removes the last link directl
   const menu = () => disconnectAction(doc, a, (next) => (doc = next));
   const multiple = menu();
   expect(multiple?.children?.map((child) => child.label)).toEqual([
-    expect.stringContaining("Layer 4"),
-    expect.stringContaining("Layer 7"),
+    expect.stringContaining("Layer 2"),
+    expect.stringContaining("Layer 3"),
   ]);
   multiple?.children?.[1]!.run();
   expect(destinations(doc, a)).toEqual([b]);

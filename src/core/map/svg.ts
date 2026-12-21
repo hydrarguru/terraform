@@ -4,6 +4,8 @@ import {
   type Material,
   type PaintStroke,
   MAX_MATERIAL_TILE_LENGTH,
+  INTERIOR_PARTS,
+  type InteriorPart,
   type Marker,
   type MapDocument,
   type Shape,
@@ -56,6 +58,7 @@ function serializeShape(shape: Shape, materialId?: string): string {
   const stroke = shape.stroke ?? "none";
   const line = !shape.closed && !shape.role && shape.line ? ` data-line="${shape.line}"` : "";
   const role = shape.role ? ` data-role="${shape.role}"` : "";
+  const part = shape.part ? ` data-part="${shape.part}"` : "";
   const pose = shape.modelPose;
   const modelPose = pose
     ? ` data-model-pose="${pose.elevation} ${pose.height} ${pose.tilt} ${pose.roll}"`
@@ -66,7 +69,7 @@ function serializeShape(shape: Shape, materialId?: string): string {
     : "";
   const locked = shape.locked ? ' data-locked="true"' : "";
   const name = shape.name ? ` data-name="${escapeText(shape.name)}"` : "";
-  return `<path data-id="${escapeText(shape.id)}"${name}${group}${modelPose}${role}${line}${terrain}${locked}${wallMaterial} d="${pathData(shape)}" fill="${escapeText(fill)}" stroke="${escapeText(stroke)}" stroke-width="${round(shape.strokeWidth)}"${shape.holes?.length ? ' fill-rule="evenodd"' : ""}/>`;
+  return `<path data-id="${escapeText(shape.id)}"${name}${group}${modelPose}${part}${role}${line}${terrain}${locked}${wallMaterial} d="${pathData(shape)}" fill="${escapeText(fill)}" stroke="${escapeText(stroke)}" stroke-width="${round(shape.strokeWidth)}"${shape.holes?.length ? ' fill-rule="evenodd"' : ""}/>`;
 }
 
 function serializeMarker(marker: Marker): string {
@@ -216,9 +219,17 @@ function parseTerrain(text: string | undefined): TerrainSpec | undefined {
   }
 }
 
+// Maps saved before interior parts were tagged kept them on these three layers.
+const LEGACY_PARTS = new Map<string, InteriorPart>([
+  ["Floors", "floor"],
+  ["Walls", "wall"],
+  ["Doors & fixtures", "detail"],
+]);
+
 function parseShape(
   attributes: Record<string, string>,
   materials: Map<string, Material>,
+  legacyPart?: InteriorPart,
 ): Shape | null {
   const path = parsePath(attributes.d ?? "");
   if (!path) return null;
@@ -230,6 +241,9 @@ function parseShape(
       ? { elevation: values[0]!, height: values[1]!, tilt: values[2]!, roll: values[3]! }
       : undefined;
   const group = attributes["data-group"] || undefined;
+  const part = attributes["data-part"]
+    ? INTERIOR_PARTS.find((value) => value === attributes["data-part"])
+    : legacyPart;
   const role = ["sea", "lake", "contour"].includes(attributes["data-role"] ?? "")
     ? (attributes["data-role"] as Shape["role"])
     : undefined;
@@ -248,6 +262,7 @@ function parseShape(
     ...(attributes["data-name"] && { name: attributes["data-name"] }),
     ...(group && { group }),
     ...(modelPose && { modelPose }),
+    ...(part && { part }),
     ...(role && { role }),
     ...(!path.closed &&
       !role &&
@@ -321,8 +336,11 @@ export function parseSvg(text: string): MapDocument {
   const layers: Layer[] = [];
   for (const [, openAttributes, body] of text.matchAll(/<g\b([^>]*)>([\s\S]*?)<\/g>/g)) {
     const attributes = readAttributes(openAttributes!);
+    const legacyPart = LEGACY_PARTS.get(attributes["data-name"] ?? "");
     const shapes = [...body!.matchAll(/<path\b([^>]*?)\/?>/g)]
-      .map(([, pathAttributes]) => parseShape(readAttributes(pathAttributes!), materials))
+      .map(([, pathAttributes]) =>
+        parseShape(readAttributes(pathAttributes!), materials, legacyPart),
+      )
       .filter((shape): shape is Shape => shape !== null);
     const owners = new Map(shapes.map((shape) => [shape.id, shape]));
     for (const [, raw] of body!.matchAll(/<polyline\b([^>]*)\/>/g)) {

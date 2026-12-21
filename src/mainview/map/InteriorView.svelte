@@ -1,7 +1,7 @@
 <script lang="ts">
   import { ArrowLeft, DoorOpen } from "@lucide/svelte";
   import type { ComponentProps } from "svelte";
-  import { addInterior, renameShapes, replaceWithInterior, setLayerFlag } from "../../core/map/ops";
+  import { addInterior, findShape, renameShapes, replaceWithInterior, setLayerFlag } from "../../core/map/ops";
   import { generateInterior } from "../../core/map/interior";
   import InteriorDialog from "../dialogs/InteriorDialog.svelte";
   import ConnectionsPanel from "./ConnectionsPanel.svelte";
@@ -28,7 +28,7 @@
     const interior = generateInterior({ ...params, origin });
     const next = append && host.doc.layers.some(layer => layer.shapes.length || layer.markers?.length) ? addInterior(host.doc, interior) : replaceWithInterior(host.doc, interior);
     host.commit(next);
-    host.setActiveLayer(next.layers.at(-3)!.id);
+    host.setActiveLayer(findShape(next, interior.floors[0]!.id)!.layer.id);
     host.select(interior.floors.map((shape) => shape.id));
   }
 </script>

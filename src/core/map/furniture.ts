@@ -5,7 +5,6 @@ import { FURNITURE_TYPES, furnitureShapes, TILE_SIZE, type FurnitureType } from 
 import { markersInShapes, shiftMarkers } from "./markers";
 import {
   addShape,
-  DETAILS_LAYER,
   findShape,
   moveShape,
   updateShape,
@@ -25,7 +24,10 @@ export function placeFurniture(
 ) {
   if (!layer?.visible || layer.locked) return;
   const half = TILE_SIZE / 2;
-  const shapes = furnitureShapes(type, { x: point.x - half, y: point.y - half });
+  const shapes = furnitureShapes(type, { x: point.x - half, y: point.y - half }).map((shape) => ({
+    ...shape,
+    part: "detail" as const,
+  }));
   const ids = shapes.map((shape) => shape.id);
   const added = shapes.reduce((next, shape) => addShape(next, layer.id, shape), doc);
   return { doc: transformShapes(added, ids, { angle }), ids };
@@ -33,7 +35,7 @@ export function placeFurniture(
 
 export function furnitureIds(doc: MapDocument, id: string | null): string[] {
   const found = id && findShape(doc, id);
-  if (!found || found.layer.name !== DETAILS_LAYER || !found.layer.visible || found.layer.locked)
+  if (!found || found.shape.part !== "detail" || !found.layer.visible || found.layer.locked)
     return [];
   const { shape, layer } = found;
   const type = shape.name?.trim().toLowerCase();
@@ -91,3 +93,11 @@ export function deleteFurniture(doc: MapDocument, selection: string | string[]) 
     .flatMap((id) => furnitureIds(doc, id))
     .reduce(removeShape, doc);
 }
+
+export const interiorLayerAt = (doc: MapDocument, { x, y }: Point) =>
+  doc.layers.findLast(
+    (layer) =>
+      layer.visible &&
+      !layer.locked &&
+      layer.shapes.some((shape) => shape.part === "floor" && hitShape(shape, x, y, 0)),
+  );

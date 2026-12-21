@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { furnitureShapes, FURNITURE_TYPES, generateInterior } from "../map/interior";
-import { replaceWithInterior } from "../map/ops";
+import { addInterior, replaceWithInterior } from "../map/ops";
 import { emptyDocument } from "../map/vector";
 import { interiorParts } from "./interior";
 
@@ -14,7 +14,7 @@ test("turns a generated tavern into floors, walls, window panes and furniture", 
   });
   const doc = replaceWithInterior(emptyDocument(), tavern);
   const parts = interiorParts(doc);
-  expect(parts.floors).toEqual(tavern.floors);
+  expect(parts.floors.map(({ id }) => id)).toEqual(tavern.floors.map(({ id }) => id));
   expect(parts.walls.length).toBeGreaterThan(tavern.walls.length * 4);
   expect(parts.panes.length).toBeGreaterThan(0);
   expect(parts.panes).toHaveLength(tavern.details.filter(({ name }) => name === "Window").length);
@@ -59,10 +59,16 @@ test("omits hidden layers and leaves unrelated documents empty", () => {
   expect(
     interiorParts({ layers: doc.layers.map((layer) => ({ ...layer, visible: false })) }),
   ).toEqual(empty);
-  const noFixtures = interiorParts({
-    layers: doc.layers.map((layer, i) => ({ ...layer, visible: i !== 2 })),
+  const shed = generateInterior({
+    kind: "house",
+    size: "small",
+    seed: 2,
+    origin: { x: 900, y: 0 },
   });
-  expect(noFixtures.props).toEqual([]);
-  expect(noFixtures.panes).toEqual([]);
-  expect(noFixtures.walls).toHaveLength(doc.layers[1]!.shapes.length * 4);
+  const both = addInterior(doc, shed);
+  expect(interiorParts(both).floors).toHaveLength(
+    doc.layers[0]!.shapes.filter((s) => s.part === "floor").length + shed.floors.length,
+  );
+  const hiddenShed = { layers: both.layers.map((layer, i) => ({ ...layer, visible: i === 0 })) };
+  expect(interiorParts(hiddenShed)).toEqual(interiorParts(doc));
 });

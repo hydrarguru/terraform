@@ -6,6 +6,7 @@ import { crossesBounds, thinStroke } from "./paint";
 import { bandsFor } from "./topography";
 import {
   type Anchor,
+  type InteriorPart,
   LAYER_COLORS,
   type Layer,
   type MapDocument,
@@ -510,27 +511,24 @@ function addFilledLayer(doc: MapDocument, name: string, content: Partial<Layer>)
   return { ...added, layers: [...doc.layers, { ...layer, ...content }] };
 }
 
-export const FLOORS_LAYER = "Floors";
-export const WALLS_LAYER = "Walls";
-export const DETAILS_LAYER = "Doors & fixtures";
-
 export function addInterior(doc: MapDocument, interior: Interior): MapDocument {
-  const layers: [string, Partial<Layer>][] = [
-    [FLOORS_LAYER, { shapes: interior.floors }],
-    [WALLS_LAYER, { shapes: interior.walls }],
-    [DETAILS_LAYER, { shapes: interior.details }],
+  const tag = (shapes: Shape[], part: InteriorPart) => shapes.map((shape) => ({ ...shape, part }));
+  const shapes = [
+    ...tag(interior.floors, "floor"),
+    ...tag(interior.walls, "wall"),
+    ...tag(interior.details, "detail"),
   ];
-  return layers.reduce((next, [name, content]) => addFilledLayer(next, name, content), doc);
+  return addFilledLayer(doc, "Interior", { shapes });
 }
 
 export const replaceWithInterior = (doc: MapDocument, interior: Interior): MapDocument =>
   addInterior({ name: doc.name, layers: [] }, interior);
 
-export function supportsMaterial(layer: Layer, shape: Shape, includeWalls = false) {
+export function supportsMaterial(shape: Shape, includeWalls = false) {
   return (
     !shape.locked &&
     (shape.fill !== null ||
-      (includeWalls && layer.name === WALLS_LAYER && !!shape.stroke && shape.strokeWidth > 0))
+      (includeWalls && shape.part === "wall" && !!shape.stroke && shape.strokeWidth > 0))
   );
 }
 
@@ -543,7 +541,7 @@ export function editMaterials(doc: MapDocument, ids: string[], change: Material 
       return {
         ...layer,
         shapes: layer.shapes.map((shape) => {
-          if (!targets.has(shape.id) || !supportsMaterial(layer, shape, true)) return shape;
+          if (!targets.has(shape.id) || !supportsMaterial(shape, true)) return shape;
           if (typeof change === "number")
             return shape.material
               ? { ...shape, material: { ...shape.material, size: change } }

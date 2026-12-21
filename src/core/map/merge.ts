@@ -127,7 +127,7 @@ function carriedPaint(shapes: Shape[]) {
 
 export function unionShapes(shapes: Shape[], subtract: Shape[] = []): Shape[] {
   const raster = rasterise(shapes, subtract);
-  const { fill, material, stroke, strokeWidth, role } = shapes[0]!;
+  const { fill, material, stroke, strokeWidth, role, part } = shapes[0]!;
   const strokes = carriedPaint(shapes);
   const regions = assembleRegions(traceContours(raster.mask, raster.size, THRESHOLD));
   const group = regions.length > 1 ? newId() : undefined;
@@ -141,6 +141,7 @@ export function unionShapes(shapes: Shape[], subtract: Shape[] = []): Shape[] {
       strokeWidth,
       ...(group && { group }),
       ...(role && { role }),
+      ...(part && { part }),
     };
     const paint = strokes.filter((paint) => crossesBounds(paint, shapeBounds(shape)));
     return paint.length > 0 ? { ...shape, paint } : shape;

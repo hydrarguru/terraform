@@ -213,6 +213,37 @@ describe("roles and layer colours", () => {
   });
 });
 
+describe("interior parts", () => {
+  const layer = (name: string, extra: Partial<Shape> = {}) => ({
+    id: name,
+    name,
+    visible: true,
+    locked: false,
+    shapes: [shape(name, [corner(0, 0), corner(5, 0), corner(5, 5)], true, extra)],
+  });
+
+  test("survive a round trip", () => {
+    const parsed = parseSvg(serializeSvg({ layers: [layer("Inn", { part: "wall" })] }));
+    expect(parsed.layers[0]!.shapes[0]!.part).toBe("wall");
+  });
+
+  test("older maps get parts from their interior layer names", () => {
+    const old = serializeSvg({
+      layers: [layer("Floors"), layer("Walls"), layer("Doors & fixtures"), layer("Trees")],
+    });
+    expect(parseSvg(old).layers.map((l) => l.shapes[0]!.part)).toEqual([
+      "floor",
+      "wall",
+      "detail",
+      undefined,
+    ]);
+    expect(
+      parseSvg(old.replace('data-id="Trees"', 'data-id="Trees" data-part="bogus"')).layers[3]!
+        .shapes[0]!.part,
+    ).toBeUndefined();
+  });
+});
+
 describe("holes", () => {
   test("round-trip through the path data", () => {
     const outer = [corner(0, 0), corner(100, 0), corner(100, 100), corner(0, 100)];

@@ -59,15 +59,14 @@
     stretchShapes,
     doorFrame,
     setLayerFlag,
-    DETAILS_LAYER,
     transformShapes,
     setShapesLocked,
     setShapeLineKind,
     editMaterials,
     updateShape,
   } from "../../core/map/ops";
-  import { placeFurniture } from "../../core/map/furniture";
-  import { FURNITURE_TYPES, type FurnitureType, nextFurnitureType } from "../../core/map/interior";
+  import { interiorLayerAt, placeFurniture } from "../../core/map/furniture";
+  import { FURNITURE_TYPES, type FurnitureType, drawnPart, nextFurnitureType } from "../../core/map/interior";
   import FurnitureBar from "./FurnitureBar.svelte";
   import { PRIMITIVE_KINDS, type PrimitiveKind, nextPrimitiveKind, primitiveAnchors } from "../../core/map/primitives";
   import { type PenState, penDrag, penFinish, penPress, penUndo } from "../../core/map/pen";
@@ -793,14 +792,16 @@
 
   function addDrawnShape(anchors: Anchor[], closed: boolean, line?: LineKind) {
     const { stroke, strokeWidth } = line ? LINE_PRESETS[line] : style;
+    const fill = closed ? style.fill : null;
     const shape: Shape = {
       id: newId(),
       anchors,
       closed,
-      fill: closed ? style.fill : null,
+      fill,
       stroke,
       strokeWidth,
       ...(line && { line }),
+      ...(interior && { part: drawnPart({ fill }) }),
     };
     commit(addShape(doc, activeLayerId, shape));
     selectedMarkerId = null;
@@ -834,7 +835,7 @@
   }
 
   function pressFurnitureTool(point: Point) {
-    const layer = doc.layers.find((candidate) => candidate.name === DETAILS_LAYER) ?? activeLayer();
+    const layer = interiorLayerAt(doc, point) ?? activeLayer();
     const placed = placeFurniture(doc, layer, furnitureType, point);
     if (!placed) return;
     commit(placed.doc);
@@ -1001,6 +1002,7 @@
       fill: style.fill,
       stroke: style.stroke,
       strokeWidth: style.strokeWidth,
+      ...(interior && { part: drawnPart(style) }),
     };
     drag = { kind: "shape", base: doc, start: point, shape };
   }

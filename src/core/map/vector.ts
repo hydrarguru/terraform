@@ -29,7 +29,11 @@ export type PaintStroke = {
   points: { x: number; y: number }[];
 };
 
+export const INTERIOR_PARTS = ["floor", "wall", "detail"] as const;
+export type InteriorPart = (typeof INTERIOR_PARTS)[number];
+
 export type Shape = {
+  part?: InteriorPart;
   modelPose?: { elevation: number; height: number; tilt: number; roll: number };
   id: string;
   anchors: Anchor[];

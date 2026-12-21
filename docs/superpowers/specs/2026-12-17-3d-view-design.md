@@ -39,18 +39,18 @@ Cost: the grid is `rasterise`'s fixed 256 cells across the whole map's extent. A
 
 `createSceneRenderer().draw` renders the document to an offscreen canvas covering the map's bounds. That canvas becomes the terrain mesh's texture. Strokes, topography band colours and Patch materials appear exactly as in 2D, with no re-implementation of fills. The canvas is capped at 4096 pixels or the GPU's maximum texture size, whichever is smaller. A material that finishes loading later triggers a redraw of the texture, the same hook the 2D view already uses (`onMaterialLoad`).
 
-### Interior geometry: classify by layer and name
+### Interior geometry: classify by part and name
 
-Interior maps always have three fixed layers: `Floors`, `Walls`, `Doors & fixtures`. Geometry follows from that:
+Each generated interior gets one layer, and each of its shapes carries a `part`: `floor`, `wall` or `detail` (saved as `data-part`). Maps saved before this kept interiors on three layers named `Floors`, `Walls` and `Doors & fixtures`; loading them sets `part` from those layer names. Geometry follows from the part:
 
 | Source | 3D |
 | --- | --- |
-| `Floors` shapes | Flat filled polygons at height 0. A shape's `material` becomes a repeating texture (one world unit is one UV unit, `repeat = 1 / material.size`). |
-| `Walls` shapes | Each stroked polyline becomes a ribbon `strokeWidth` wide, extruded to wall height. Curves are flattened first. |
-| Shapes named `Door` on `Doors & fixtures` | Not drawn as props. They cut a gap through the wall segments they cross, full height. |
+| `floor` shapes | Flat filled polygons at height 0. A shape's `material` becomes a repeating texture (one world unit is one UV unit, `repeat = 1 / material.size`). |
+| `wall` shapes | Each stroked polyline becomes a ribbon `strokeWidth` wide, extruded to wall height. Curves are flattened first. |
+| `detail` shapes named `Door` | Not drawn as props. They cut a gap through the wall segments they cross, full height. |
 | Shapes named `Window` | Cut the wall between sill and head height, and add a translucent pane. |
-| Other filled shapes on `Doors & fixtures` | Extruded polygons. Height comes from a table keyed by lower-cased shape name (`table`, `chair`, `bed`, `chest`, `shelf`, `barrel`, `bar`, `hearth`, `stairs`). Unknown names are extruded to a small default so hand-drawn shapes still show. |
-| Open line shapes on `Doors & fixtures` (door jambs, steps, chest lids) | Skipped. |
+| Other filled `detail` shapes | Extruded polygons. Height comes from a table keyed by lower-cased shape name (`table`, `chair`, `bed`, `chest`, `shelf`, `barrel`, `bar`, `hearth`, `stairs`). Unknown names are extruded to a small default so hand-drawn shapes still show. |
+| Open line `detail` shapes (door jambs, steps, chest lids) | Skipped. |
 
 Doors cut by geometry, not by connectivity. Each wall segment is clipped against each opening's polygon, which yields the parameter range of the segment inside the opening; the wall is emitted for the rest. This works for any orientation and needs no polygon boolean library. Limit: openings are treated as convex, which holds for everything the generator and the shape tool produce.
 

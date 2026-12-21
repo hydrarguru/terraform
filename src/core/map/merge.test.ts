@@ -23,6 +23,12 @@ describe("unionShapes", () => {
     expect(merged[0]!.fill).toBe("#6a9a55");
   });
 
+  test("merged floors stay floors", () => {
+    const floor = (x: number): Shape => ({ ...square(x, 0, 100), part: "floor" });
+    expect(unionShapes([floor(0), floor(60)])[0]!.part).toBe("floor");
+    expect(unionShapes([square(0, 0, 100)])[0]!.part).toBeUndefined();
+  });
+
   test("disjoint shapes stay separate", () => {
     const parts = unionShapes([square(0, 0, 50), square(200, 0, 50)]);
     expect(parts).toHaveLength(2);

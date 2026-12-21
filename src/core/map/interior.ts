@@ -1,4 +1,4 @@
-import { type Shape, corner, newId } from "./vector";
+import { type InteriorPart, type Shape, corner, newId } from "./vector";
 
 export const INTERIOR_KINDS = ["tavern", "house", "shop", "keep", "city block"] as const;
 export type InteriorKind = (typeof INTERIOR_KINDS)[number];
@@ -550,3 +550,6 @@ export function generateInterior(
     ],
   };
 }
+
+export const drawnPart = ({ fill }: Pick<Shape, "fill">): InteriorPart =>
+  fill === null ? "wall" : "detail";
