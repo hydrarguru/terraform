@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { hitShape, shapeBounds } from "../geometry/bezier";
-import { unionShapes } from "./merge";
+import { mergeableShapes, unionShapes } from "./merge";
 import { type Shape, corner } from "./vector";
 
 const square = (x: number, y: number, side: number): Shape => ({
@@ -28,6 +28,20 @@ describe("unionShapes", () => {
     expect(parts).toHaveLength(2);
     expect(parts[0]!.group).toBeDefined();
     expect(parts[0]!.group).toBe(parts[1]!.group);
+  });
+});
+
+describe("mergeableShapes", () => {
+  test("allows multiple sea shapes to be merged", () => {
+    const sea = (id: string): Shape => ({ ...square(0, 0, 100), id, role: "sea" });
+
+    expect(mergeableShapes([sea("a"), sea("b")])).toHaveLength(2);
+  });
+
+  test("does not mix sea shapes with land or lakes", () => {
+    const sea: Shape = { ...square(0, 0, 100), role: "sea" };
+
+    expect(mergeableShapes([sea, square(0, 0, 100)])).toEqual([]);
   });
 });
 
@@ -83,6 +97,11 @@ describe("carving lakes out of land", () => {
   test("merged lakes stay marked as lakes", () => {
     const lake = (x: number): Shape => ({ ...square(x, 0, 100), role: "lake" });
     expect(unionShapes([lake(0), lake(60)])[0]!.role).toBe("lake");
+  });
+
+  test("merged seas stay marked as seas", () => {
+    const sea = (x: number): Shape => ({ ...square(x, 0, 100), role: "sea" });
+    expect(unionShapes([sea(0), sea(60)])[0]!.role).toBe("sea");
   });
 
   test("paint on merged shapes carries over once", () => {

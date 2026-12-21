@@ -26,7 +26,7 @@
   import { emptyDocument, layerColor, newId } from "../../core/map/vector";
   import { createHistory } from "../../core/map/history";
   import { rollSeed } from "../../core/map/generate";
-  import { unionShapes } from "../../core/map/merge";
+  import { mergeableShapes, unionShapes } from "../../core/map/merge";
   import { createSea } from "../../core/map/sea";
   import {
     type AnchorPart,
@@ -420,7 +420,8 @@
   const lakes = $derived(selectedShapes.filter((shape) => shape.closed && shape.role === "lake"));
   const hasLocked = $derived(selectedShapes.some((shape) => shape.locked));
   const allLocked = $derived(selectedShapes.length > 0 && selectedShapes.every((shape) => shape.locked));
-  const mergeSources = $derived([...lands, ...lakes]);
+  const seas = $derived(selectedShapes.filter((shape) => shape.role === "sea"));
+  const mergeSources = $derived(mergeableShapes(selectedShapes));
   const canMerge = $derived(mergeSources.length >= 2 && !mergeSources.some((shape) => shape.locked));
   const canRegenerate = $derived(
     selectedShapes.length > 0 && !hasLocked && selectedShapes.every((shape) => shape.terrain && shape.group),
@@ -601,7 +602,10 @@
   }
 
   function mergeInto(target: string | null) {
-    const merged = lands.length > 0 ? unionShapes(lands, lakes) : unionShapes(lakes);
+    let merged: Shape[];
+    if (seas.length > 0) merged = unionShapes(seas);
+    else if (lands.length > 0) merged = unionShapes(lands, lakes);
+    else merged = unionShapes(lakes);
     const removeIds = [...mergeSources.map((shape) => shape.id), ...bandIdsOf(doc, mergeSources)];
     if (target === null) {
       commit(replaceShapes(doc, removeIds, merged));

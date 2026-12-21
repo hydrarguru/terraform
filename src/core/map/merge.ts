@@ -52,6 +52,15 @@ export type Raster = {
   extent: number;
 };
 
+export function mergeableShapes(shapes: Shape[]): Shape[] {
+  const candidates = shapes.filter(
+    (shape) =>
+      shape.closed && (shape.role === undefined || shape.role === "lake" || shape.role === "sea"),
+  );
+  const hasSea = candidates.some((shape) => shape.role === "sea");
+  return hasSea && candidates.some((shape) => shape.role !== "sea") ? [] : candidates;
+}
+
 export function rasterise(shapes: Shape[], subtract: Shape[] = [], bounds?: Bounds): Raster {
   const outlines = shapes.map(outline);
   const cuts = subtract.map(outline);
