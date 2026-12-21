@@ -1,7 +1,7 @@
 <script lang="ts">
   import { ArrowLeft, DoorOpen } from "@lucide/svelte";
   import type { ComponentProps } from "svelte";
-  import { addInterior, findShape, renameShapes, replaceWithInterior, setLayerFlag } from "../../core/map/ops";
+  import { addInterior, findShape, renameLayer, renameShapes, replaceWithInterior, setLayerFlag } from "../../core/map/ops";
   import { generateInterior } from "../../core/map/interior";
   import InteriorDialog from "../dialogs/InteriorDialog.svelte";
   import ConnectionsPanel from "./ConnectionsPanel.svelte";
@@ -69,6 +69,9 @@
       selectedIds={host.selectedIds}
       onPick={host.pick}
       onRenameShapes={(ids, name) => host.commit(renameShapes(host.doc, ids, name))}
+      onRename={(id, name) => host.commit(renameLayer(host.doc, id, name))}
+      renamingShapeId={host.renamingShapeId}
+      onRenameHandled={host.renameHandled}
     />
   {/snippet}
 </MapCanvas>

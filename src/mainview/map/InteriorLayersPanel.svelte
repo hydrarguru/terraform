@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ChevronRight, Lock, LockOpen } from "@lucide/svelte";
+  import { ChevronRight, Lock, LockOpen, Pencil } from "@lucide/svelte";
   import EyeIcon from "../ui/EyeIcon.svelte";
   import { type MapDocument, type Shape, layerColor } from "../../core/map/vector";
 
@@ -11,6 +11,9 @@
     selectedIds,
     onPick,
     onRenameShapes,
+    onRename,
+    renamingShapeId,
+    onRenameHandled,
   }: {
     doc: MapDocument;
     activeLayerId: string;
@@ -19,10 +22,30 @@
     selectedIds: string[];
     onPick: (id: string) => void;
     onRenameShapes: (ids: string[], name: string) => void;
+    onRename: (id: string, name: string) => void;
+    renamingShapeId: string | null;
+    onRenameHandled: () => void;
   } = $props();
 
   let expanded = $state<Record<string, boolean>>({});
   let editingObject = $state<string | null>(null);
+  let editingLayer = $state<string | null>(null);
+
+  $effect(() => {
+    if (!renamingShapeId) return;
+    const layer = doc.layers.find((candidate) => candidate.shapes.some((shape) => shape.id === renamingShapeId));
+    const object = layer && objectsOf(layer.shapes).find(({ members }) => members.some((member) => member.id === renamingShapeId));
+    if (layer && object) {
+      expanded[layer.id] = true;
+      editingObject = object.shape.id;
+    }
+    onRenameHandled();
+  });
+
+  function finishLayerRename(id: string, name: string, current: string) {
+    editingLayer = null;
+    onRename(id, name.trim() || current);
+  }
 
   function objectsOf(shapes: Shape[]) {
     const seen = new Set<string>();
@@ -55,18 +78,37 @@
     {#each topFirst as { layer, index } (layer.id)}
       <li class="layer" class:active={layer.id === activeLayerId} class:hidden={!layer.visible} style:--layer-color={layerColor(layer, index)}>
         <div class="row">
-        <button
-          class="name"
-          aria-expanded={!!expanded[layer.id]}
-          onclick={() => {
-            onSelect(layer.id);
-            expanded[layer.id] = !expanded[layer.id];
-          }}
-        >
-          <ChevronRight size={12} aria-hidden="true" />
-          {layer.name}
-        </button>
+        {#if editingLayer === layer.id}
+          <input
+            class="rename layer-rename"
+            aria-label="Layer name"
+            value={layer.name}
+            use:focusAndSelect
+            onblur={(e) => finishLayerRename(layer.id, e.currentTarget.value, layer.name)}
+            onkeydown={(e) => {
+              if (e.key === "Enter") e.currentTarget.blur();
+              else if (e.key === "Escape") editingLayer = null;
+            }}
+          />
+        {:else}
+          <button
+            class="name"
+            aria-expanded={!!expanded[layer.id]}
+            title="Click to expand, double-click to rename"
+            onclick={() => {
+              onSelect(layer.id);
+              expanded[layer.id] = !expanded[layer.id];
+            }}
+            ondblclick={() => (editingLayer = layer.id)}
+          >
+            <ChevronRight size={12} aria-hidden="true" />
+            {layer.name}
+          </button>
+        {/if}
         <span class="count" title="Objects">{objectsOf(layer.shapes).length}</span>
+        <button aria-label="Rename layer" title="Rename layer" onclick={() => (editingLayer = layer.id)}>
+          <Pencil size={14} aria-hidden="true" />
+        </button>
         <button
           aria-label={layer.visible ? "Hide layer" : "Show layer"}
           aria-pressed={!layer.visible}
@@ -206,6 +248,17 @@
   .rename {
     width: 100%;
     font-size: var(--text-xs);
+  }
+
+  .rename:focus-visible {
+    outline: none;
+  }
+
+  .row > .layer-rename {
+    flex: 1;
+    min-width: 0;
+    margin: 2px;
+    font-size: var(--text-sm);
   }
 
   .layer.active {

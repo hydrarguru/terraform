@@ -458,6 +458,10 @@
     min-width: 0;
   }
 
+  .rename:focus-visible {
+    outline: none;
+  }
+
   .name:hover {
     background: transparent;
   }

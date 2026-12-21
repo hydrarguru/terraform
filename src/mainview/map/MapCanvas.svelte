@@ -12,6 +12,8 @@
     jump: (id: string) => void;
     pick: (id: string) => void;
     center: () => { x: number; y: number };
+    renamingShapeId: string | null;
+    renameHandled: () => void;
   };
 </script>
 
@@ -437,6 +439,8 @@
       invalidate(false);
     },
     center: () => screenToWorld(camera, viewport.width / 2, viewport.height / 2),
+    renamingShapeId,
+    renameHandled: () => (renamingShapeId = null),
   });
 
   const selectedShapes = $derived(selectedIds.flatMap((id) => findShape(doc, id)?.shape ?? []));
