@@ -526,6 +526,14 @@ export function addInterior(doc: MapDocument, interior: Interior): MapDocument {
 export const replaceWithInterior = (doc: MapDocument, interior: Interior): MapDocument =>
   addInterior({ ...doc, layers: [] }, interior);
 
+export function supportsMaterial(layer: Layer, shape: Shape, includeWalls = false) {
+  return (
+    !shape.locked &&
+    (shape.fill !== null ||
+      (includeWalls && layer.name === WALLS_LAYER && !!shape.stroke && shape.strokeWidth > 0))
+  );
+}
+
 export function editMaterials(doc: MapDocument, ids: string[], change: Material | number | null) {
   const targets = new Set(ids);
   return {
@@ -535,7 +543,7 @@ export function editMaterials(doc: MapDocument, ids: string[], change: Material 
       return {
         ...layer,
         shapes: layer.shapes.map((shape) => {
-          if (!targets.has(shape.id) || shape.locked || shape.fill === null) return shape;
+          if (!targets.has(shape.id) || !supportsMaterial(layer, shape, true)) return shape;
           if (typeof change === "number")
             return shape.material
               ? { ...shape, material: { ...shape.material, size: change } }

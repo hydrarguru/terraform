@@ -1,10 +1,12 @@
 import { expect, test } from "bun:test";
 import { OrthographicCamera, Group, Vector2, Mesh, BoxGeometry, Texture } from "three";
-import { emptyDocument } from "../../core/map/vector";
+import { corner, emptyDocument } from "../../core/map/vector";
 import { replaceWithInterior, editMaterials } from "../../core/map/ops";
 import { furnitureShapes } from "../../core/map/interior";
 import { buildInterior } from "./interiorMeshes";
 import { materialHit } from "./materialHit";
+import { materialTargets } from "../../core/map/pick";
+import { parseSvg, serializeSvg } from "../../core/map/svg";
 
 const camera = new OrthographicCamera(-100, 100, 100, -100, 1, 500);
 camera.position.set(0, 200, 0);
@@ -53,4 +55,49 @@ test("keeps a floor target after moving it into a textured batch", () => {
       ),
     ).toBe(shape.id);
   }
+});
+
+test("a 3D wall drop survives reopening without filling the room", () => {
+  const wall = {
+    id: "wall",
+    anchors: [corner(-10, 0), corner(10, 0)],
+    closed: false,
+    fill: null,
+    stroke: "#654321",
+    strokeWidth: 2,
+  };
+  const doc = replaceWithInterior(emptyDocument(), { walls: [wall], floors: [], details: [] });
+  const tile = "data:image/jpeg;base64,AA==";
+  const texture = new Texture();
+  const build = (map: typeof doc) => buildInterior(map, () => {}, new Map([[tile, texture]]));
+  const front = new OrthographicCamera(-20, 20, 20, -20, 1, 100);
+  front.position.set(0, 7, 30);
+  front.updateMatrixWorld();
+  const hit = materialHit(build(doc), front, new Vector2());
+  expect(hit).toBe(wall.id);
+  expect(materialTargets(doc, [], hit)).toEqual([]);
+  const ids = materialTargets(doc, [], hit, true);
+  expect(ids).toEqual([wall.id]);
+  const svg = serializeSvg(editMaterials(doc, ids, { tile, size: 32 }));
+  expect(svg).toContain('fill="none"');
+  const reopened = parseSvg(svg);
+  const group = build(reopened);
+  expect(materialHit(group, front, new Vector2())).toBe(wall.id);
+  expect(
+    group.children.some((child) => child instanceof Mesh && child.material.map === texture),
+  ).toBe(true);
+  expect(
+    build(editMaterials(reopened, ids, null)).children.some(
+      (child) => child instanceof Mesh && child.material.map,
+    ),
+  ).toBe(false);
+  const layer = doc.layers.find((layer) => layer.shapes.includes(wall))!;
+  layer.locked = true;
+  expect(materialTargets(doc, [], hit, true)).toEqual([]);
+  layer.locked = false;
+  layer.visible = false;
+  expect(materialTargets(doc, [], hit, true)).toEqual([]);
+  layer.visible = true;
+  wall.strokeWidth = 0;
+  expect(materialTargets(doc, [], hit, true)).toEqual([]);
 });

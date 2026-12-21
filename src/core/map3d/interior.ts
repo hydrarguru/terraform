@@ -34,7 +34,7 @@ export function interiorParts(doc: MapDocument) {
     }
   }
   const walls = shapesOn(WALLS_LAYER).flatMap((shape) =>
-    wallPieces([shape], openings, WALL_HEIGHT).map((piece) => ({ ...piece, color: shape.stroke! })),
+    wallPieces([shape], openings, WALL_HEIGHT).map((piece) => ({ ...piece, shape })),
   );
   return { floors, walls, props, panes };
 }

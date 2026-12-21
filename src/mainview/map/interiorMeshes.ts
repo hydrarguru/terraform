@@ -70,13 +70,13 @@ export function buildInterior(
 ) {
   const parts = interiorParts(doc);
   const group = new Group();
-  const solids = parts.walls.map((wall) => setVertexColor(prism(wall), wall.color));
+  const solids: BufferGeometry[] = [];
   const tiled = new Map<string, BufferGeometry[]>();
-  function addSurface(shape: MapShape, geometry: BufferGeometry) {
+  function addSurface(shape: MapShape, geometry: BufferGeometry, color = shape.fill!) {
     geometry.userData.shapeId = shape.id;
     const tile = shape.material;
     if (!tile || tile.size <= 0) {
-      solids.push(setVertexColor(geometry, shape.fill!));
+      solids.push(setVertexColor(geometry, color));
       return;
     }
     const position = geometry.getAttribute("position");
@@ -89,6 +89,7 @@ export function buildInterior(
     else tiled.set(tile.tile, [geometry]);
   }
 
+  for (const wall of parts.walls) addSurface(wall.shape, prism(wall), wall.shape.stroke!);
   for (const { shape, height } of parts.props)
     addSurface(shape, extrude(polygon(shape), 0, height));
   for (const floor of parts.floors) {

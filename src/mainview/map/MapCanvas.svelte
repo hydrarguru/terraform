@@ -705,7 +705,7 @@
       const hit = scene3d?.pick(event, (x, y) => pickShape(doc, renderer.query({
         minX: x, minY: y, maxX: x, maxY: y,
       }), x, y, 0));
-      return materialTargets(doc, selectedIds, hit ?? null);
+      return materialTargets(doc, selectedIds, hit ?? null, interior);
     }
     if (document.elementFromPoint(event.clientX, event.clientY) !== overlayCanvas) return [];
     return materialTargets(doc, selectedIds, pickAt(worldPoint(event)));

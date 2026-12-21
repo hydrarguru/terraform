@@ -50,7 +50,9 @@ export const pathData = (shape: Shape): string =>
 
 function serializeShape(shape: Shape, materialId?: string): string {
   const color = shape.fill ?? "none";
-  const fill = materialId ? `url(#${materialId}) ${color}` : color;
+  const wallMaterial =
+    materialId && shape.fill === null ? ` data-wall-material="${materialId}"` : "";
+  const fill = materialId && shape.fill !== null ? `url(#${materialId}) ${color}` : color;
   const stroke = shape.stroke ?? "none";
   const line = !shape.closed && !shape.role && shape.line ? ` data-line="${shape.line}"` : "";
   const role = shape.role ? ` data-role="${shape.role}"` : "";
@@ -60,7 +62,7 @@ function serializeShape(shape: Shape, materialId?: string): string {
     : "";
   const locked = shape.locked ? ' data-locked="true"' : "";
   const name = shape.name ? ` data-name="${escapeText(shape.name)}"` : "";
-  return `<path data-id="${escapeText(shape.id)}"${name}${group}${role}${line}${terrain}${locked} d="${pathData(shape)}" fill="${escapeText(fill)}" stroke="${escapeText(stroke)}" stroke-width="${round(shape.strokeWidth)}"${shape.holes?.length ? ' fill-rule="evenodd"' : ""}/>`;
+  return `<path data-id="${escapeText(shape.id)}"${name}${group}${role}${line}${terrain}${locked}${wallMaterial} d="${pathData(shape)}" fill="${escapeText(fill)}" stroke="${escapeText(stroke)}" stroke-width="${round(shape.strokeWidth)}"${shape.holes?.length ? ' fill-rule="evenodd"' : ""}/>`;
 }
 
 function serializeMarker(marker: Marker): string {
@@ -221,7 +223,8 @@ function parseShape(
   const paint = (value: string | undefined) =>
     value === undefined || value === "none" ? null : value;
   const pattern = attributes.fill?.match(/^url\(#(material-\d+)\) (.*)$/);
-  const material = pattern ? materials.get(pattern[1]!) : undefined;
+  const materialId = pattern?.[1] ?? attributes["data-wall-material"];
+  const material = materialId ? materials.get(materialId) : undefined;
   return {
     id: attributes["data-id"] || newId(),
     ...path,

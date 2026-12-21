@@ -1,5 +1,5 @@
 import { type Bounds, hitShape, shapeBounds } from "../geometry/bezier";
-import { expandToGroups, findShape, type AnchorPart } from "./ops";
+import { expandToGroups, findShape, supportsMaterial, type AnchorPart } from "./ops";
 import type { MapDocument, Shape } from "./vector";
 
 export function pickShape(
@@ -113,10 +113,11 @@ export function materialTargets(
   doc: MapDocument,
   selected: string[],
   hit: string | null,
+  includeWalls = false,
 ): string[] {
   if (!hit) return [];
   return selectableIds(doc, selected.includes(hit) ? selected : [hit]).filter((id) => {
-    const shape = findShape(doc, id)?.shape;
-    return shape && !shape.locked && shape.fill !== null;
+    const found = findShape(doc, id);
+    return found && supportsMaterial(found.layer, found.shape, includeWalls);
   });
 }
