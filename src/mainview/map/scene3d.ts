@@ -18,6 +18,7 @@ import {
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { terrainMesh, worldHeightField } from "../../core/map3d/terrain";
+import { cameraFitDistance } from "../../core/map3d/camera";
 import type { MapDocument } from "../../core/map/vector";
 import { buildInterior } from "./interiorMeshes";
 import { createSceneRenderer } from "./sceneRenderer";
@@ -50,6 +51,7 @@ export function createScene3d(canvas: HTMLCanvasElement, context: WebGL2Renderin
   let frame = 0;
   let disposed = false;
   let framed = false;
+  let mode: "world" | "interior" | undefined;
   let updateTexture: (() => void) | undefined;
   let drape:
     | { source: HTMLCanvasElement; ctx: CanvasRenderingContext2D; texture: CanvasTexture }
@@ -81,14 +83,30 @@ export function createScene3d(canvas: HTMLCanvasElement, context: WebGL2Renderin
   controls.addEventListener("change", redraw);
   const drapeRenderer = createSceneRenderer(() => updateTexture?.(), { showAllKinds: true });
 
+  function closestObject() {
+    let closest: { center: Vector3; radius: number } | undefined;
+    let closestDistance = Infinity;
+    group.traverse((object) => {
+      if (!(object instanceof Mesh)) return;
+      const box = new Box3().setFromObject(object);
+      if (box.isEmpty()) return;
+      const center = box.getCenter(new Vector3());
+      const distance = center.distanceTo(camera.position);
+      if (distance >= closestDistance) return;
+      closestDistance = distance;
+      closest = {
+        center,
+        radius: Math.max(box.getSize(new Vector3()).length() / 2, 1),
+      };
+    });
+    return closest;
+  }
+
   function fit() {
-    const box = new Box3().setFromObject(group);
-    if (box.isEmpty()) return;
-    const center = box.getCenter(new Vector3());
-    const radius = Math.max(box.getSize(new Vector3()).length() / 2, 1);
-    const vertical = (camera.fov * Math.PI) / 360;
-    const horizontal = Math.atan(Math.tan(vertical) * camera.aspect);
-    const distance = radius / Math.sin(Math.min(vertical, horizontal));
+    const object = closestObject();
+    if (!object) return;
+    const { center, radius } = object;
+    const distance = cameraFitDistance(radius, camera.fov, camera.aspect);
     controls.target.copy(center);
     camera.position.copy(center).addScaledVector(new Vector3(0, 1, 0.85).normalize(), distance);
     camera.near = radius / 2000;
@@ -100,21 +118,23 @@ export function createScene3d(canvas: HTMLCanvasElement, context: WebGL2Renderin
     framed = true;
   }
 
-  function replace(next: Group) {
+  function replace(next: Group, refit: boolean) {
     scene.remove(group);
     disposeGroup(group);
     scene.add(next);
     group = next;
-    if (!framed) fit();
+    if (refit || !framed) fit();
     redraw();
   }
 
   return {
     showWorld(doc: MapDocument) {
+      const refit = mode !== "world";
+      mode = "world";
       const field = worldHeightField(doc);
       if (!field) {
         updateTexture = undefined;
-        replace(new Group());
+        replace(new Group(), refit);
         return;
       }
       const { positions, uvs, indices } = terrainMesh(field);
@@ -142,12 +162,14 @@ export function createScene3d(canvas: HTMLCanvasElement, context: WebGL2Renderin
       const mesh = new Mesh(geometry, new MeshStandardMaterial({ map: texture }));
       const next = new Group();
       next.add(mesh);
-      replace(next);
+      replace(next, refit);
     },
 
     showInterior(doc: MapDocument) {
+      const refit = mode !== "interior";
+      mode = "interior";
       updateTexture = undefined;
-      replace(buildInterior(doc, redraw, floorTextures));
+      replace(buildInterior(doc, redraw, floorTextures), refit);
     },
 
     resize(width: number, height: number) {
