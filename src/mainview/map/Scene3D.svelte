@@ -1,12 +1,19 @@
 <script lang="ts">
+  import Furniture3D from "./Furniture3D.svelte";
   import { onMount } from "svelte";
   import type { MapDocument } from "../../core/map/vector";
   import type { createScene3d } from "./scene3d";
 
-  let { doc, interior, onExit }: { doc: MapDocument; interior: boolean; onExit: () => void } = $props();
+  let { doc, interior, onExit, onCommit, onSelect }: { onCommit: (doc: MapDocument) => void; onSelect: (ids: string[]) => void; doc: MapDocument; interior: boolean; onExit: () => void } = $props();
+
+  let editor = $state.raw<ReturnType<typeof Furniture3D>>();
+
+  export function cancelEdit() {
+    return editor?.cancelEdit() ?? false;
+  }
 
   let container: HTMLDivElement;
-  let canvas: HTMLCanvasElement;
+  let canvas = $state<HTMLCanvasElement>()!;
   let scene = $state.raw<ReturnType<typeof createScene3d>>();
   let failure = $state<string>();
   let freeMove = $state(false);
@@ -27,13 +34,19 @@
 
   $effect(() => {
     if (!scene) return;
-    try {
-      if (interior) scene.showInterior(doc);
-      else scene.showWorld(doc);
-    } catch (error) {
+    const controller = new AbortController();
+    function onError(error: unknown) {
+      if (controller.signal.aborted) return;
       console.error("Could not display the 3D map", error);
       fail("The 3D view could not display this map.");
     }
+    try {
+      if (interior) void scene.showInterior(doc, controller.signal).catch(onError);
+      else scene.showWorld(doc);
+    } catch (error) {
+      onError(error);
+    }
+    return () => controller.abort();
   });
 
   onMount(() => {
@@ -126,6 +139,9 @@
 <div class="scene" bind:this={container}>
   <canvas bind:this={canvas} tabindex="0" aria-label="3D map" class:visible={scene} onkeydown={onKeyDown}></canvas>
   {#if scene}
+    {#if interior}
+      <Furniture3D bind:this={editor} {scene} {doc} {canvas} {onCommit} {onSelect} {freeMove} />
+    {/if}
     <div class="navigation" role="toolbar" aria-label="3D navigation">
       <button
         type="button"
@@ -159,6 +175,7 @@
 
   .scene {
     display: grid;
+    container-type: inline-size;
     place-items: center;
     background: var(--color-paper-2);
   }
@@ -200,6 +217,17 @@
     box-shadow: var(--shadow-card);
     font-size: var(--text-sm);
     white-space: nowrap;
+  }
+
+  @container (max-width: 570px) {
+    .navigation {
+      left: auto;
+      right: var(--space-sm);
+    }
+
+    .navigation span {
+      display: none;
+    }
   }
 
   .navigation button {

@@ -6,6 +6,14 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 
 ## [Unreleased]
 
+### Added
+
+- The 3D interior view uses nine furniture and fixture models for generated rooms and manually placed furniture.
+- Choose furniture in the 3D interior view and click to place it. Drag a piece to move it. Press R or Shift+R to turn it by 45°.
+- The top-left 3D toolbar lets you duplicate and delete furniture. Use the colored handles to move, rotate and scale a selection along each axis.
+- Shift-click furniture to edit multiple pieces together. A translucent preview follows the pointer before placement.
+- Press R or Shift+R while placing furniture to turn the preview by 45°. The chosen piece stays active so you can place several copies, and Esc finishes.
+
 ## [1.21.1] - 2026-12-18
 
 ### Fixed

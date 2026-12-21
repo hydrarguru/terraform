@@ -1,0 +1,8 @@
+units("mm")
+body = revolve([(452,0),(482,105),(536,330),(536,470),(482,695),(452,800),(423,800),(423,760)],segs=16) | mat("oak",color=(0.61,0.34,0.17))
+def hoop(r,h,z) = pipe(r,r-46,h,segs=16,z0=z) | mat("iron",color=(0.21,0.23,0.26),metallic=0.46)
+rims = hoop(495,58,32) | array(2,step=(0,0,678))
+belts = hoop(560,62,273) | array(2,step=(0,0,192))
+lid = cyl(422,18,segs=16,z0=760) | cut(box(900,7,12,at=[(0,i*152,775) for i in range(-2,3)])) | color(0.73,0.45,0.23)
+bung = cyl(48,18,segs=10,at=(180,76,787)) | bevel(top_rim,5) | color(0.4,0.22,0.13)
+rivets = cyl(15,9,segs=8,axis=y,at=(0,-552,304)) | rot(0,0,11.25) | radial(8,r=0) | array(2,step=(0,0,192)) | color(0.92,0.65,0.3)

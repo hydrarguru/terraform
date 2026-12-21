@@ -30,6 +30,7 @@ export type PaintStroke = {
 };
 
 export type Shape = {
+  modelPose?: { elevation: number; height: number; tilt: number; roll: number };
   id: string;
   anchors: Anchor[];
   holes?: Anchor[][];

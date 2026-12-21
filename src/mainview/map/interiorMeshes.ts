@@ -4,6 +4,8 @@ import {
   ExtrudeGeometry,
   Float32BufferAttribute,
   Group,
+  InstancedMesh,
+  type Matrix4,
   Mesh,
   MeshStandardMaterial,
   Path,
@@ -14,10 +16,12 @@ import {
   type Texture,
   TextureLoader,
   Vector2,
+  Vector3,
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { contourShapes } from "../../core/geometry/bezier";
 import type { Point } from "../../core/geometry/trace";
+import { modelPlacements } from "./interiorModels";
 import { interiorParts } from "../../core/map3d/interior";
 import { outlinePoints, type WallPiece } from "../../core/map3d/walls";
 import type { MapDocument, Shape as MapShape } from "../../core/map/vector";
@@ -63,10 +67,26 @@ function addBatch(group: Group, { geometries, material }: Batch) {
   group.add(mesh);
 }
 
+function projectTile(geometry: BufferGeometry, transform: Matrix4, size: number) {
+  const positions = geometry.getAttribute("position");
+  const normals = geometry.getAttribute("normal");
+  const uv = new Float32BufferAttribute(new Float32Array(positions.count * 2), 2);
+  const scale = new Vector3().setFromMatrixScale(transform);
+  for (let i = 0; i < positions.count; i++) {
+    const x = positions.getX(i) * scale.x;
+    const z = positions.getZ(i) * scale.z;
+    const horizontal = Math.abs(normals.getY(i)) > 0.6;
+    const side = !horizontal && Math.abs(normals.getX(i)) > Math.abs(normals.getZ(i));
+    uv.setXY(i, (side ? z : x) / size, (horizontal ? z : positions.getY(i) * scale.y) / size);
+  }
+  geometry.setAttribute("uv", uv);
+}
+
 export function buildInterior(
   doc: MapDocument,
   redraw: () => void,
   textures: Map<string, Texture>,
+  models = new Map<string, BufferGeometry>(),
 ) {
   const parts = interiorParts(doc);
   const group = new Group();
@@ -90,19 +110,8 @@ export function buildInterior(
   }
 
   for (const wall of parts.walls) addSurface(wall.shape, prism(wall), wall.shape.stroke!);
-  for (const { shape, height } of parts.props)
-    addSurface(shape, extrude(polygon(shape), 0, height));
-  for (const floor of parts.floors) {
-    const indexed = new ShapeGeometry(polygon(floor)).rotateX(-Math.PI / 2);
-    addSurface(floor, indexed.toNonIndexed());
-    indexed.dispose();
-  }
-  addBatch(group, {
-    geometries: solids,
-    material: new MeshStandardMaterial({ vertexColors: true }),
-  });
   const loader = new TextureLoader();
-  for (const [tile, geometries] of tiled) {
+  function textureFor(tile: string) {
     let texture = textures.get(tile);
     if (!texture) {
       texture = loader.load(tile, redraw);
@@ -112,6 +121,55 @@ export function buildInterior(
       texture.userData.shared = true;
       textures.set(tile, texture);
     }
+    return texture;
+  }
+  const { placements, details } = modelPlacements(
+    parts.props.map((p) => p.shape),
+    models,
+  );
+  const batches = new Map<
+    string,
+    { model: BufferGeometry; shapes: MapShape[]; matrices: Matrix4[] }
+  >();
+  for (const { shape, height } of parts.props) {
+    if (details.has(shape)) continue;
+    const placement = placements.get(shape);
+    if (!placement) {
+      addSurface(shape, extrude(polygon(shape), 0, height));
+      continue;
+    }
+    const scale = shape.material && new Vector3().setFromMatrixScale(placement.transform);
+    const key = JSON.stringify([placement.model.uuid, shape.material, scale]);
+    const batch = batches.get(key) ?? { model: placement.model, shapes: [], matrices: [] };
+    batch.shapes.push(shape);
+    batch.matrices.push(placement.transform);
+    batches.set(key, batch);
+  }
+  for (const { model, shapes, matrices } of batches.values()) {
+    const geometry = model.clone();
+    const tile = shapes[0]!.material;
+    const material = new MeshStandardMaterial({ vertexColors: true });
+    if (tile && tile.size > 0) {
+      projectTile(geometry, matrices[0]!, tile.size);
+      material.map = textureFor(tile.tile);
+      material.vertexColors = false;
+    }
+    const mesh = new InstancedMesh(geometry, material, shapes.length);
+    matrices.forEach((matrix, index) => mesh.setMatrixAt(index, matrix));
+    mesh.userData.shapeIds = shapes.map((shape) => shape.id);
+    group.add(mesh);
+  }
+  for (const floor of parts.floors) {
+    const indexed = new ShapeGeometry(polygon(floor)).rotateX(-Math.PI / 2);
+    addSurface(floor, indexed.toNonIndexed());
+    indexed.dispose();
+  }
+  addBatch(group, {
+    geometries: solids,
+    material: new MeshStandardMaterial({ vertexColors: true }),
+  });
+  for (const [tile, geometries] of tiled) {
+    const texture = textureFor(tile);
     addBatch(group, { geometries, material: new MeshStandardMaterial({ map: texture }) });
   }
 

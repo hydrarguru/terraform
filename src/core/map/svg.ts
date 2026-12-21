@@ -56,13 +56,17 @@ function serializeShape(shape: Shape, materialId?: string): string {
   const stroke = shape.stroke ?? "none";
   const line = !shape.closed && !shape.role && shape.line ? ` data-line="${shape.line}"` : "";
   const role = shape.role ? ` data-role="${shape.role}"` : "";
+  const pose = shape.modelPose;
+  const modelPose = pose
+    ? ` data-model-pose="${pose.elevation} ${pose.height} ${pose.tilt} ${pose.roll}"`
+    : "";
   const group = shape.group ? ` data-group="${escapeText(shape.group)}"` : "";
   const terrain = shape.terrain
     ? ` data-terrain="${escapeText(JSON.stringify(shape.terrain))}"`
     : "";
   const locked = shape.locked ? ' data-locked="true"' : "";
   const name = shape.name ? ` data-name="${escapeText(shape.name)}"` : "";
-  return `<path data-id="${escapeText(shape.id)}"${name}${group}${role}${line}${terrain}${locked}${wallMaterial} d="${pathData(shape)}" fill="${escapeText(fill)}" stroke="${escapeText(stroke)}" stroke-width="${round(shape.strokeWidth)}"${shape.holes?.length ? ' fill-rule="evenodd"' : ""}/>`;
+  return `<path data-id="${escapeText(shape.id)}"${name}${group}${modelPose}${role}${line}${terrain}${locked}${wallMaterial} d="${pathData(shape)}" fill="${escapeText(fill)}" stroke="${escapeText(stroke)}" stroke-width="${round(shape.strokeWidth)}"${shape.holes?.length ? ' fill-rule="evenodd"' : ""}/>`;
 }
 
 function serializeMarker(marker: Marker): string {
@@ -220,6 +224,11 @@ function parseShape(
   if (!path) return null;
   const width = Number(attributes["stroke-width"]);
   const terrain = parseTerrain(attributes["data-terrain"]);
+  const values = attributes["data-model-pose"]?.trim().split(/\s+/).map(Number);
+  const modelPose =
+    values?.length === 4 && values.every(Number.isFinite) && values[1]! > 0
+      ? { elevation: values[0]!, height: values[1]!, tilt: values[2]!, roll: values[3]! }
+      : undefined;
   const group = attributes["data-group"] || undefined;
   const role = ["sea", "lake", "contour"].includes(attributes["data-role"] ?? "")
     ? (attributes["data-role"] as Shape["role"])
@@ -238,6 +247,7 @@ function parseShape(
     strokeWidth: Number.isFinite(width) ? width : DEFAULT_STROKE_WIDTH,
     ...(attributes["data-name"] && { name: attributes["data-name"] }),
     ...(group && { group }),
+    ...(modelPose && { modelPose }),
     ...(role && { role }),
     ...(!path.closed &&
       !role &&

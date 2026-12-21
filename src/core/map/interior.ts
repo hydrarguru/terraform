@@ -524,6 +524,19 @@ export function generateInterior(
     ];
   };
 
+  const tables = new Set(
+    layout.furniture.filter((item) => item.type === "table").map(({ x, y }) => tileKey(x, y)),
+  );
+  function furniture({ type, x, y }: Furniture) {
+    const shapes = furnitureShapes(type, at(x, y));
+    if (type === "chair") {
+      const corners = shapes[0]!.anchors;
+      const turns = tables.has(tileKey(x - 1, y)) ? 1 : 3;
+      corners.push(...corners.splice(0, turns));
+    }
+    return shapes;
+  }
+
   return {
     floors: layout.rooms.map((room) =>
       roomBox(room, { ...floor, ...(params.material && { material: params.material }) }),
@@ -533,7 +546,7 @@ export function generateInterior(
       ...layout.doors.flatMap(door),
       ...layout.windows.flatMap(window),
       ...layout.fixtures.flatMap(fixture),
-      ...layout.furniture.flatMap(({ type, x, y }) => furnitureShapes(type, at(x, y))),
+      ...layout.furniture.flatMap(furniture),
     ],
   };
 }

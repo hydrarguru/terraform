@@ -1,0 +1,5 @@
+units("mm")
+def step(i) = box(1240,320,75*i+46,z0=0) | bevel(vertical,9) | move(0,320*i-480,0)
+stone = union([step(i) for i in range(4)]) | color(0.46,0.42,0.39)
+treads = box(1280,320,28,z0=46) | bevel(all,7) | move(0,-480,0) | array(4,step=(0,320,75)) | color(0.78,0.69,0.54)
+edges = box(1252,18,8,z0=67) | move(0,-596,0) | array(4,step=(0,320,75)) | color(0.44,0.34,0.25)

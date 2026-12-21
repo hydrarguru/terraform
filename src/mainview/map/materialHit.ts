@@ -11,6 +11,7 @@ export function materialHit(
   if (!hit) return null;
   if (world) return world(hit.point.x, hit.point.z);
   if (!(hit.object instanceof Mesh) || hit.faceIndex == null) return null;
+  if (hit.instanceId != null) return hit.object.userData.shapeIds[hit.instanceId] ?? null;
   const vertex = hit.faceIndex * 3;
   const part = hit.object.geometry.groups.find(
     (range: { start: number; count: number }) =>

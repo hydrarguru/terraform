@@ -66,7 +66,8 @@
     editMaterials,
     updateShape,
   } from "../../core/map/ops";
-  import { FURNITURE_TYPES, type FurnitureType, TILE_SIZE, furnitureShapes, nextFurnitureType } from "../../core/map/interior";
+  import { placeFurniture } from "../../core/map/furniture";
+  import { FURNITURE_TYPES, type FurnitureType, nextFurnitureType } from "../../core/map/interior";
   import FurnitureBar from "./FurnitureBar.svelte";
   import { PRIMITIVE_KINDS, type PrimitiveKind, nextPrimitiveKind, primitiveAnchors } from "../../core/map/primitives";
   import { type PenState, penDrag, penFinish, penPress, penUndo } from "../../core/map/pen";
@@ -834,11 +835,16 @@
 
   function pressFurnitureTool(point: Point) {
     const layer = doc.layers.find((candidate) => candidate.name === DETAILS_LAYER) ?? activeLayer();
-    if (!layer || layer.locked || !layer.visible) return;
-    const half = TILE_SIZE / 2;
-    const shapes = furnitureShapes(furnitureType, { x: point.x - half, y: point.y - half });
-    commit(shapes.reduce((next, shape) => addShape(next, layer.id, shape), doc));
-    selectedIds = shapes.map((shape) => shape.id);
+    const placed = placeFurniture(doc, layer, furnitureType, point);
+    if (!placed) return;
+    commit(placed.doc);
+    selectFurniture(placed.ids);
+  }
+
+  function selectFurniture(ids: string[]) {
+    selectedIds = ids;
+    selectedMarkerId = null;
+    selectedAnchors = {};
   }
 
   function markerAt(point: Point): string | null {
@@ -1279,7 +1285,7 @@
       return;
     }
     if (view3d) {
-      if (key === "escape" && !dialogOpen) setView3d(false);
+      if (key === "escape" && !dialogOpen && !scene3d?.cancelEdit()) setView3d(false);
       return;
     }
     const deleteKey = key === "delete" || key === "backspace";
@@ -1476,7 +1482,7 @@
     ondblclick={onDoubleClick}
   ></canvas>
   {#if view3d}
-    <Scene3D bind:this={scene3d}
+    <Scene3D bind:this={scene3d} onCommit={commit} onSelect={selectFurniture}
       doc={materialPreview ? editMaterials(doc, [...materialPreview.ids], materialPreview.material) : doc} {interior} onExit={() => setView3d(false)} />
   {:else}
     <Toolbar {tool} onChange={setTool} {markerType} {pathKind} {primitiveKind} {furnitureType} {interior} />
