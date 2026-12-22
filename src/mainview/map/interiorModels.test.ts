@@ -45,6 +45,15 @@ test("loads all nine local models with their map heights and floor origins", () 
   }
 });
 
+test("keeps every copy of a mesh shared within a model in its own place", () => {
+  const position = models.get("bed")!.getAttribute("position");
+  const legEnds = new Set<number>();
+  for (let i = 0; i < position.count; i++) {
+    if (position.getY(i) < 0.01) legEnds.add(Math.sign(position.getZ(i)));
+  }
+  expect([...legEnds].sort()).toEqual([-1, 1]);
+});
+
 for (const kind of ["tavern", "house", "shop", "keep"] as const) {
   test(`reopens a generated ${kind} with exactly one model per item`, () => {
     const plan = generateInterior({ kind, size: "medium", seed: 9, origin: { x: 0, y: 0 } });

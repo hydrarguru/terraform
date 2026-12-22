@@ -25,7 +25,7 @@ async function loadModel(name: string, height: number) {
   const parts: BufferGeometry[] = [];
   scene.traverse((child) => {
     if (!(child instanceof Mesh)) return;
-    const geometry: BufferGeometry = child.geometry.applyMatrix4(child.matrixWorld);
+    const geometry: BufferGeometry = child.geometry.clone().applyMatrix4(child.matrixWorld);
     const count = geometry.getAttribute("position").count;
     const colors = new Float32BufferAttribute(new Float32Array(count * 3), 3);
     const { r, g, b } = child.material.color;

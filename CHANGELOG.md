@@ -6,6 +6,10 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 
 ## [Unreleased]
 
+### Changed
+
+- The nine furniture and fixture models have more detail and smoother round parts. The shelf and chair are modelled at the size they take on the map, so they no longer look stretched.
+
 ## [1.22.0] - 2026-12-21
 
 ### Added
