@@ -4,7 +4,7 @@
   import type { MapDocument } from "../../core/map/vector";
   import type { createScene3d } from "./scene3d";
 
-  let { doc, interior, onExit, onCommit, onSelect }: { onCommit: (doc: MapDocument) => void; onSelect: (ids: string[]) => void; doc: MapDocument; interior: boolean; onExit: () => void } = $props();
+  let { doc, interior, gripping = $bindable(), onExit, onCommit, onSelect }: { gripping: boolean; onCommit: (doc: MapDocument) => void; onSelect: (ids: string[]) => void; doc: MapDocument; interior: boolean; onExit: () => void } = $props();
 
   let editor = $state.raw<ReturnType<typeof Furniture3D>>();
 
@@ -132,12 +132,18 @@
 
   function onWindowBlur() {
     stopMovement();
+    gripping = false;
   }
 </script>
 
-<svelte:window onkeyup={onKeyUp} onblur={onWindowBlur} />
+<svelte:window
+  onkeyup={onKeyUp}
+  onblur={onWindowBlur}
+  onpointerupcapture={() => (gripping = false)}
+  onpointercancelcapture={() => (gripping = false)}
+/>
 <div class="scene" bind:this={container}>
-  <canvas bind:this={canvas} tabindex="0" aria-label="3D map" class:visible={scene} onkeydown={onKeyDown}></canvas>
+  <canvas bind:this={canvas} tabindex="0" aria-label="3D map" class:visible={scene} onkeydown={onKeyDown} onpointerdowncapture={() => (gripping = true)}></canvas>
   {#if scene}
     {#if interior}
       <Furniture3D bind:this={editor} {scene} {doc} {canvas} {onCommit} {onSelect} {freeMove} />
@@ -184,6 +190,7 @@
     visibility: hidden;
     touch-action: none;
     cursor: grab;
+    --cursor: var(--cursor-hand);
     outline: none;
   }
 

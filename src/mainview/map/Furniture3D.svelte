@@ -62,6 +62,7 @@
 
   $effect(() => {
     canvas.style.cursor = drag ? "grabbing" : placing ? "crosshair" : "";
+    canvas.style.setProperty("--cursor", !drag && placing ? "var(--cursor-crosshair)" : "");
   });
 
   function select(next: string[], parts?: string[]) {

@@ -11,7 +11,7 @@ export type EntryMode = (typeof ENTRY_MODES)[number];
 export const CURSOR_MODES = ["custom", "native"] as const;
 export type CursorMode = (typeof CURSOR_MODES)[number];
 
-export const CURSOR_FILLS = ["outline", "filled"] as const;
+export const CURSOR_FILLS = ["filled"] as const;
 export type CursorFill = (typeof CURSOR_FILLS)[number];
 
 export const GRID_SIZES = ["off", "16", "32", "64", "128", "256"] as const;

@@ -4,93 +4,70 @@ import { markerIconPaths } from "./markerIcons";
 import type { Tool } from "./Toolbar.svelte";
 
 type Icon = {
-  lines: string;
-  fillable: string;
-  filledExtra: string;
-  solid?: boolean;
+  paper?: string;
+  solid?: string;
+  lines?: string;
+  cuts?: string;
   hotspot: [number, number];
 };
 
-type CursorTool = Tool | "stretch";
+type CursorTool = Tool | "stretch" | "text";
 
-export function panelCursor(
-  mode: "custom" | "native",
-  style: string | undefined,
-): string | undefined {
-  return mode === "custom" ? style : undefined;
-}
+const ARROW = '<path d="M4 2v16l3.7-3.6 2.4 5.8 2.8-1.2-2.4-5.6h5.2z"/>';
 
-export function settingsCursor(
-  mode: "custom" | "native",
-  fill: "outline" | "filled",
-  color: string,
-): string | undefined {
-  if (mode === "native") return undefined;
-  return panelCursor(mode, cursorStyle("select", color, fill === "filled"));
+function handIcon(grip: number): Icon {
+  const blend = (open: number, closed: number) => open + (closed - open) * grip;
+  const index = blend(6, 10.5);
+  const middle = blend(4, 9.5);
+  const ring = blend(6, 10);
+  const little = blend(8, 11);
+  const crease = blend(11, 12);
+  const thumbBase = `${blend(2.41, 4.6)} ${blend(16.06, 17.2)}`;
+  const thumbTip = `${blend(5.24, 6)} ${blend(13.24, 13.6)}`;
+  const knuckle = "a2 2 0 0 1 4 0";
+  return {
+    paper: `<path d="M6 14V${index}${knuckle}V${middle}${knuckle}V${ring}${knuckle}V${little}${knuckle}V14a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34L${thumbBase}A2 2 0 0 1 ${thumbTip}z"/>`,
+    lines: `<path d="M10 ${crease}V${index}M14 ${crease}V${ring}M18 ${crease}V${little}"/>`,
+    hotspot: [12, 12],
+  };
 }
 
 const ICONS: Record<Exclude<CursorTool, "marker" | "furniture" | "path">, Icon> = {
   paint: {
-    lines: '<path d="M12 3v4m0 10v4M3 12h4m10 0h4"/>',
-    fillable: '<circle cx="12" cy="12" r="2.5"/>',
-    filledExtra: "",
+    lines: '<path d="M12 3v5m0 8v5M3 12h5m8 0h5"/>',
+    solid: '<circle cx="12" cy="12" r="1"/>',
     hotspot: [12, 12],
   },
   stretch: {
-    lines: '<path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4M12 5v14"/>',
-    fillable: "",
-    filledExtra: '<path d="M7 8l-4 4 4 4zM17 8l4 4-4 4z"/>',
+    lines: '<path d="M7 12h10M12 6v12"/>',
+    solid: '<path d="M2 12l5-4v8zM22 12l-5-4v8z"/>',
     hotspot: [12, 12],
   },
-  select: {
-    lines: "",
-    fillable:
-      '<path d="M13.97 15.76a3 3 0 0 1 1.8-1.8l5.71-2.08a1 1 0 0 0-.1-1.8l-17-7a1 1 0 0 0-1.3 1.3l7 17a1 1 0 0 0 1.86-.04z"/>',
-    filledExtra: "",
-    hotspot: [3, 3],
-  },
-  direct: {
-    lines:
-      '<path d="M5 3a2 2 0 0 0-2 2M19 3a2 2 0 0 1 2 2M5 21a2 2 0 0 1-2-2M9 3h1M9 21h2M14 3h1M3 9v1M21 9v2M3 14v1"/>',
-    fillable:
-      '<path d="M12.034 12.681a.498.498 0 0 1 .647-.647l9 3.5a.5.5 0 0 1-.033.943l-3.444 1.068a1 1 0 0 0-.66.66l-1.067 3.443a.5.5 0 0 1-.943.033z"/>',
-    filledExtra: "",
+  text: {
+    lines: '<path d="M8 3c2 0 4 .5 4 2 0-1.5 2-2 4-2M12 5v14M8 21c2 0 4-.5 4-2 0 1.5 2 2 4 2"/>',
     hotspot: [12, 12],
   },
+  select: { solid: ARROW, hotspot: [4, 2] },
+  direct: { paper: ARROW, hotspot: [4, 2] },
   pen: {
-    lines:
-      '<path d="m18 13-.654-4.736a4 4 0 0 0-2.756-3.266l-9.163-2.9a2 2 0 0 0-2.017.493l-.82.819a2 2 0 0 0-.492 2.017l2.9 9.163a4 4 0 0 0 3.266 2.756L13 18"/><path d="m3 3 6.586 6.586"/><circle cx="11" cy="11" r="2"/>',
-    fillable:
-      '<path d="M18.648 12.352a1.205 1.205 0 0 1 1.704 0l1.296 1.296a1.205 1.205 0 0 1 0 1.704l-6.296 6.296a1.205 1.205 0 0 1-1.704 0l-1.296-1.296a1.205 1.205 0 0 1 0-1.704z"/>',
-    filledExtra: "",
-    solid: true,
-    hotspot: [3, 3],
+    solid:
+      '<path d="m18 13-.654-4.736a4 4 0 0 0-2.756-3.266L3 2 2 3l2.998 11.59a4 4 0 0 0 3.266 2.756L13 18z"/><path d="m19.5 13.5 2 2-6 6-2-2z"/>',
+    cuts: '<path d="m3.5 3.5 6 6"/><circle cx="11" cy="11" r="1.5"/>',
+    hotspot: [2, 2],
   },
   shape: {
-    lines: '<path d="M12 5v14M5 12h14"/>',
-    fillable: "",
-    filledExtra: "",
+    lines: '<path d="M12 4v16M4 12h16"/>',
     hotspot: [12, 12],
   },
-  hand: {
-    lines:
-      '<path d="M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2M14 10V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v2M10 10.5V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>',
-    fillable: "",
-    filledExtra: '<path d="M6 8H22V14a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34L7 15z"/>',
-    solid: true,
-    hotspot: [12, 12],
-  },
+  hand: handIcon(0),
   rotate: {
-    lines: '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',
-    fillable: "",
-    filledExtra: '<path d="M21 3v5h-5z"/>',
+    lines: '<path d="M19 12A7 7 0 1 1 12 5"/>',
+    solid: '<path d="M12 1v8l5-4z"/>',
     hotspot: [12, 12],
   },
   scale: {
-    lines:
-      '<path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M14 15H9v-5M16 3h5v5M21 3 9 15"/>',
-    fillable: "",
-    filledExtra: '<path d="M14 15H9v-5z"/><path d="M16 3h5v5z"/>',
+    lines: '<path d="M7 17 17 7"/>',
+    solid: '<path d="M20 4v7l-7-7zM4 20v-7l7 7z"/>',
     hotspot: [12, 12],
   },
 };
@@ -108,21 +85,40 @@ const FURNITURE_LINES: Record<FurnitureType, string> = {
 
 const furnitureIcon = (type: FurnitureType): Icon => ({
   lines: FURNITURE_LINES[type],
-  fillable: "",
-  filledExtra: "",
   hotspot: [12, 12],
 });
 
-const HALO = "#000";
+const INK = "#000";
+const PAPER = "#fff";
+const SHADOW_MARGIN = 4;
 
 const markerIcon = (type: MarkerType): Icon => ({
   lines: markerIconPaths(type)
     .map((d) => `<path d="${d}"/>`)
     .join(""),
-  fillable: "",
-  filledExtra: "",
   hotspot: [12, 12],
 });
+
+function render(
+  { paper = "", solid = "", lines = "", cuts = "", hotspot: [x, y] }: Icon,
+  color: string,
+  filled: boolean,
+): string {
+  const [ink, rim] = filled ? [color, PAPER] : [INK, color];
+  const layer = (stroke: string, width: number, content: string, attributes = "") =>
+    `<g fill="none" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"${attributes}>${content}</g>`;
+  const silhouette = paper + solid + lines;
+  const markup = [
+    layer(INK, 4, silhouette, ' opacity=".35" filter="url(#blur)" transform="translate(0 1)"'),
+    layer(rim, 4, silhouette),
+    layer(ink, 1.5, `<g fill="${PAPER}">${paper}</g><g fill="${ink}">${solid}</g>${lines}`),
+    layer(rim, 1, cuts),
+  ].join("");
+  const size = 24 + SHADOW_MARGIN * 2;
+  const bounds = `width="${size}" height="${size}"`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" ${bounds} viewBox="${-SHADOW_MARGIN} ${-SHADOW_MARGIN} ${size} ${size}"><filter id="blur" filterUnits="userSpaceOnUse" x="${-SHADOW_MARGIN}" y="${-SHADOW_MARGIN}" ${bounds}><feGaussianBlur stdDeviation="1"/></filter>${markup}</svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${x + SHADOW_MARGIN} ${y + SHADOW_MARGIN}, auto`;
+}
 
 export function cursorStyle(
   tool: CursorTool,
@@ -131,19 +127,21 @@ export function cursorStyle(
   markerType: MarkerType = DEFAULT_MARKER_TYPE,
   furnitureType: FurnitureType = DEFAULT_FURNITURE_TYPE,
 ): string {
-  const { lines, fillable, filledExtra, solid, hotspot } =
+  const icon =
     tool === "marker"
       ? markerIcon(markerType)
       : tool === "furniture"
         ? furnitureIcon(furnitureType)
         : ICONS[tool === "path" ? "shape" : tool];
-  const extra = filled ? filledExtra : "";
-  const layer = (stroke: string, width: number, fill: string) =>
-    `<g stroke="${stroke}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"><g fill="${solid ? fill : "none"}">${lines}</g><g fill="${fill}">${fillable}${extra}</g></g>`;
-  const detail =
-    filled && solid
-      ? `<g fill="none" stroke="${HALO}" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">${lines}</g>`
-      : "";
-  const markup = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">${layer(HALO, 3.5, "none")}${layer(color, 2, filled ? color : "none")}${detail}</svg>`;
-  return `url("data:image/svg+xml,${encodeURIComponent(markup)}") ${hotspot[0]} ${hotspot[1]}, auto`;
+  return render(icon, color, filled);
 }
+
+export const handCursor = (grip: number, color: string, filled: boolean): string =>
+  render(handIcon(grip), color, filled);
+
+export const cursorProperties = (color: string, filled: boolean): Record<string, string> => ({
+  "--cursor-select": cursorStyle("select", color, filled),
+  "--cursor-text": cursorStyle("text", color, filled),
+  "--cursor-resize": cursorStyle("stretch", color, filled),
+  "--cursor-crosshair": cursorStyle("shape", color, filled),
+});

@@ -7,6 +7,7 @@
   import { api } from "../state/api";
   import { ACCENTS } from "../ui/accent";
   import {
+    CURSOR_FILLS,
     EDITOR_FONT_STACKS,
     EDITOR_FONTS,
     readEntryMode,
@@ -22,7 +23,6 @@
   import Select from "../ui/Select.svelte";
   import { shortcut } from "../state/shortcuts";
   import { nextZoom } from "../state/zoom";
-  import { settingsCursor } from "../map/cursors";
 
   let {
     accentHue = $bindable(),
@@ -30,7 +30,6 @@
     zoomLevel = $bindable(),
     cursorMode = $bindable(),
     cursorFill = $bindable(),
-    cursorColor,
     gridSize = $bindable(),
     showButtonIcons = $bindable(),
     uiFont = $bindable(),
@@ -46,7 +45,6 @@
     zoomLevel: number;
     cursorMode: CursorMode;
     cursorFill: CursorFill;
-    cursorColor: string;
     gridSize: GridSize;
     showButtonIcons: boolean;
     uiFont: EditorFont;
@@ -97,7 +95,7 @@
 
   const THEME_LABELS: Record<Theme, string> = { system: "System", light: "Light", dark: "Dark" };
   const CURSOR_LABELS: Record<CursorMode, string> = { custom: "Custom", native: "Native" };
-  const FILL_LABELS: Record<CursorFill, string> = { outline: "Outline", filled: "Filled" };
+  const FILL_LABELS = { outline: "Outline", filled: "Filled" };
   const gridLabel = (size: GridSize) => (size === "off" ? "Off" : size);
   const FONT_LABELS: Record<EditorFont, string> = {
     epilogue: "Epilogue",
@@ -109,7 +107,6 @@
   const fontStyle = (font: EditorFont) => `font-family: ${EDITOR_FONT_STACKS[font]}`;
   const FONT_OPTIONS = EDITOR_FONTS.map((value) => ({ value, label: FONT_LABELS[value] }));
   const MODE_LABELS: Record<EntryMode, string> = { preview: "Read", write: "Write", split: "Split" };
-  const dialogCursor = $derived(settingsCursor(cursorMode, cursorFill, cursorColor));
   const SHORTCUTS: [string, string[]][] = [
     ["Open settings", ["Mod", ","]],
     ["Toggle sidebar", ["Mod", "B"]],
@@ -126,7 +123,7 @@
 
 <svelte:window onkeydown={(event) => event.key === "Escape" && onClose()} />
 
-<div class="backdrop" class:settings-custom-cursor={dialogCursor !== undefined} style:cursor={dialogCursor} role="presentation" transition:fade|global={{ duration: 150 }} onclick={(event) => event.target === event.currentTarget && onClose()}>
+<div class="backdrop" role="presentation" transition:fade|global={{ duration: 150 }} onclick={(event) => event.target === event.currentTarget && onClose()}>
   <div class="dialog settings" role="dialog" transition:fly|global={{ y: 12, duration: 200, easing: cubicOut }} aria-modal="true" aria-labelledby="settings-title" use:modal>
     <DialogHeader id="settings-title" title="Settings" onClose={onClose} />
 
@@ -218,14 +215,16 @@
           {/each}
         </div>
       </div>
-      <div class="setting">
-        <span id="cursor-fill-label">Cursor style</span>
-        <div class="segmented" role="group" aria-labelledby="cursor-fill-label">
-          {#each Object.entries(FILL_LABELS) as [value, label] (value)}
-            <button aria-pressed={cursorFill === value} disabled={cursorMode === "native"} onclick={() => (cursorFill = value as CursorFill)}>{label}</button>
-          {/each}
+      {#if CURSOR_FILLS.length > 1}
+        <div class="setting">
+          <span id="cursor-fill-label">Cursor style</span>
+          <div class="segmented" role="group" aria-labelledby="cursor-fill-label">
+            {#each CURSOR_FILLS as value (value)}
+              <button aria-pressed={cursorFill === value} disabled={cursorMode === "native"} onclick={() => (cursorFill = value)}>{FILL_LABELS[value]}</button>
+            {/each}
+          </div>
         </div>
-      </div>
+      {/if}
       <div class="setting">
         <div>
           <span id="grid-label">Grid</span>
@@ -281,7 +280,3 @@
 
   </div>
 </div>
-
-<style>
-  :global(.settings-custom-cursor button) { cursor: inherit; }
-</style>

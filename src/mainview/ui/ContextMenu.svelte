@@ -22,9 +22,8 @@
     x,
     y,
     groups,
-    cursor,
     onClose,
-  }: { x: number; y: number; groups: MenuGroup[]; cursor?: string; onClose: () => void } = $props();
+  }: { x: number; y: number; groups: MenuGroup[]; onClose: () => void } = $props();
 
   let menu: HTMLUListElement;
 
@@ -101,7 +100,7 @@
   onkeydowncapture={onKeydown}
 />
 
-<ul class="context-menu" role="menu" bind:this={menu} onscroll={() => (trigger = null)} style:left="{x}px" style:top="{y}px" style:cursor>
+<ul class="context-menu" role="menu" bind:this={menu} onscroll={() => (trigger = null)} style:left="{x}px" style:top="{y}px">
   {#each groups as group, groupIndex (groupIndex)}
     {#if groupIndex > 0}<li class="separator" role="separator"></li>{/if}
     {#each group as item, index (index)}

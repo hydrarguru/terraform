@@ -49,7 +49,7 @@
 </script>
 
 {#if materials.length || failed}
-  <aside aria-label="Materials" class:custom-cursor={cursor !== undefined} style:cursor={cursor}>
+  <aside aria-label="Materials" style:--cursor={cursor}>
     <h3>Materials <span>{materials.length}</span></h3>
     {#if failed}
       <p role="alert">Could not read the offline material library.</p>
@@ -100,6 +100,5 @@
   .sphere.dragging { position:fixed; transform:translate(12px, 12px); opacity:0.5; z-index:10; }
   li div:not(.sphere) { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   li { text-align:center; min-height:72px; font-size:var(--text-xs); touch-action:none; cursor: grab; border-radius: 6px; overflow-wrap: anywhere; }
-  .custom-cursor li, .custom-cursor button { cursor: inherit; }
   li:hover { background: var(--color-paper-3); }
 </style>

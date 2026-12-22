@@ -1453,3 +1453,22 @@ input:focus-visible {
   box-shadow: var(--shadow-card);
   font-size: var(--text-sm);
 }
+
+:root[data-custom-cursor],
+:root[data-custom-cursor] * {
+  cursor: var(--cursor, var(--cursor-select)) !important;
+}
+
+:root[data-custom-cursor] input::-webkit-search-cancel-button,
+:root[data-custom-cursor] input::-webkit-inner-spin-button {
+  cursor: var(--cursor-select) !important;
+}
+
+:is(textarea, .title-button, input:not([type="checkbox"], [type="range"], [type="color"])) {
+  --cursor: var(--cursor-text);
+}
+
+.pane.on-edge,
+.pane.on-edge textarea {
+  --cursor: var(--cursor-resize);
+}

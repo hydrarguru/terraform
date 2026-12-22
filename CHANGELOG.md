@@ -8,6 +8,10 @@ Version numbers come from the `chore: bump version` commits. Earlier work is gro
 
 ### Changed
 
+- Custom cursors have a macOS look: solid shapes with a white rim and a soft shadow. On maps they take the color of the selected layer again, and elsewhere they use the accent color.
+- Custom cursors now cover the whole app, including buttons, text fields, panels, dialogs and the 3D view.
+- The hand cursor closes when you grab the map or the 3D view and opens again when you let go.
+- The Outline cursor style is turned off for now, so custom cursors always use the Filled style.
 - The nine furniture and fixture models have more detail and smoother round parts. The shelf and chair are modelled at the size they take on the map, so they no longer look stretched.
 
 ## [1.22.0] - 2026-12-21

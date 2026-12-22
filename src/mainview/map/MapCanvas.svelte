@@ -78,6 +78,7 @@
   import { Box, Dices, DoorOpen, Link2, Unlink, Layers, Lock, LockOpen, Map as MapIcon, MapPin, Merge, Mountain, Pencil, Redo2, Trash2, Undo2, Ungroup, Waves } from "@lucide/svelte";
   import GridMenu from "./GridMenu.svelte";
   import { cubicInOut } from "svelte/easing";
+  import { Tween, prefersReducedMotion } from "svelte/motion";
   import { connectionAction, disconnectAction } from "./connectionMenu";
   import { generationAction } from "./generationMenu";
   import ContextMenu, { type MenuGroup, type MenuItem } from "../ui/ContextMenu.svelte";
@@ -86,7 +87,7 @@
   import { drawOverlay } from "./overlayRenderer";
   import { createSceneRenderer } from "./sceneRenderer";
   import { type CursorFill, type CursorMode, type GridSize, readShowGrid, saveShowGrid } from "../state/preferences";
-  import { cursorStyle, panelCursor } from "./cursors";
+  import { cursorStyle, handCursor } from "./cursors";
   import MaterialBrowser from "../dialogs/MaterialBrowser.svelte";
   import GenerateDialog from "../dialogs/GenerateDialog.svelte";
   import MarkerBar from "./MarkerBar.svelte";
@@ -135,6 +136,7 @@
     cursorMode,
     cursorFill,
     cursorColor,
+    onLayerColor,
     gridSize,
     onGridSizeChange,
     entries,
@@ -155,6 +157,7 @@
     cursorMode: CursorMode;
     cursorFill: CursorFill;
     cursorColor: string;
+    onLayerColor: (color: string) => void;
     gridSize: GridSize;
     onGridSizeChange: (size: GridSize) => void;
     entries: EntrySummary[];
@@ -550,10 +553,19 @@
     menu = { x: event.clientX, y: event.clientY, groups: menuGroups(id) };
   }
 
+  const GRIP_FRAMES = 6;
+  const grip = new Tween(0, { easing: cubicInOut });
+  $effect(() => {
+    void grip.set(panning ? 1 : 0, { duration: prefersReducedMotion.current ? 0 : 140 });
+  });
+  const gripFrame = $derived(Math.round(grip.current * GRIP_FRAMES) / GRIP_FRAMES);
+  const hand = $derived(handCursor(gripFrame, cursorColor, cursorFill === "filled"));
+
   const overlayCursor = $derived.by(() => {
     if (cursorMode !== "custom") return panning ? "grabbing" : tool === "paint" ? "crosshair" : undefined;
-    if (tool === "paint" && !panning) return cursorStyle("paint", cursorColor, cursorFill === "filled");
-    return cursorStyle(panning ? "hand" : tool === "scale" && (shiftHeld || drag?.kind === "stretch") ? "stretch" : tool, cursorColor, cursorFill === "filled", markerType, furnitureType);
+    if (tool === "hand" || panning || gripFrame > 0) return hand;
+    if (tool === "paint") return cursorStyle("paint", cursorColor, cursorFill === "filled");
+    return cursorStyle(tool === "scale" && (shiftHeld || drag?.kind === "stretch") ? "stretch" : tool, cursorColor, cursorFill === "filled", markerType, furnitureType);
   });
 
   const singleObjectSelected = $derived(
@@ -791,6 +803,14 @@
     });
     return pickShape(doc, candidates, point.x, point.y, reach);
   }
+
+  $effect(() => {
+    const index = Math.max(
+      0,
+      doc.layers.findIndex((layer) => layer.id === activeLayerId),
+    );
+    onLayerColor(layerColor(doc.layers[index]!, index));
+  });
 
   const activeLayer = () => doc.layers.find((layer) => layer.id === activeLayerId);
 
@@ -1365,6 +1385,7 @@
   function setView3d(next: boolean) {
     if (next && (dialogOpen || !canShow3d || drag)) return;
     view3d = next;
+    panning = false;
     if (next) {
       menu = null;
       spaceHeld = false;
@@ -1471,12 +1492,13 @@
     {/if}
   </div>
 </div>
-<div class="map-stage" bind:this={stage}>
+<div class="map-stage" style:--cursor-hand={hand} bind:this={stage}>
   <canvas class="scene" class:hidden={view3d} bind:this={sceneCanvas}></canvas>
   <canvas
     class="overlay tool-{tool}"
     class:hidden={view3d}
     style:cursor={overlayCursor}
+    style:--cursor={overlayCursor}
     bind:this={overlayCanvas}
     onwheel={onWheel}
     oncontextmenu={openMenu}
@@ -1488,7 +1510,7 @@
     ondblclick={onDoubleClick}
   ></canvas>
   {#if view3d}
-    <Scene3D bind:this={scene3d} onCommit={commit} onSelect={selectFurniture}
+    <Scene3D bind:this={scene3d} bind:gripping={panning} onCommit={commit} onSelect={selectFurniture}
       doc={materialPreview ? editMaterials(doc, [...materialPreview.ids], materialPreview.material) : doc} {interior} onExit={() => setView3d(false)} />
   {:else}
     <Toolbar {tool} onChange={setTool} {markerType} {pathKind} {primitiveKind} {furnitureType} {interior} />
@@ -1592,7 +1614,7 @@
     />
     {/if}
     {#if !browsingMaterials}
-      <MaterialsPanel cursor={panelCursor(cursorMode, overlayCursor)} onPick={!view3d && tool === "paint" ? (image,title) => (pigment = {tile:image.src,title}) : undefined}
+      <MaterialsPanel cursor={overlayCursor} onPick={!view3d && tool === "paint" ? (image,title) => (pigment = {tile:image.src,title}) : undefined}
         onStart={startMaterial} onMove={previewMaterial} onEnd={finishMaterial} />
     {/if}
   </div>
@@ -1603,7 +1625,6 @@
     x={menu.x}
     y={menu.y}
     groups={menu.groups}
-    cursor={cursorMode === "custom" ? cursorStyle("select", cursorColor, cursorFill === "filled") : undefined}
     onClose={() => (menu = null)}
   />
 {/if}

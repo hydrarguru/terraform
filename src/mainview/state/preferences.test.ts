@@ -43,11 +43,20 @@ describe("cursor mode", () => {
 });
 
 describe("cursor fill", () => {
-  test("defaults to outline and returns a saved choice", () => {
+  test("defaults to filled", () => {
+    expect(readCursorFill(memory())).toBe("filled");
+  });
+
+  test("moves a saved outline choice to filled while outline is disabled", () => {
     const storage = memory();
-    expect(readCursorFill(storage)).toBe("outline");
-    saveCursorFill(storage, "filled");
+    storage.setItem("terra.cursor.fill", "outline");
     expect(readCursorFill(storage)).toBe("filled");
+  });
+
+  test("saves the chosen fill", () => {
+    const storage = memory();
+    saveCursorFill(storage, "filled");
+    expect(storage.getItem("terra.cursor.fill")).toBe("filled");
   });
 });
 

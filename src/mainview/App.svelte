@@ -4,6 +4,7 @@
   import { onMount, tick } from "svelte";
   import type { EntryType } from "../core/entries/entry";
   import type { EntrySummary } from "../shared/api";
+  import { cursorProperties } from "./map/cursors";
   import { accentColor, readAccentHue, saveAccentHue } from "./ui/accent";
   import { api, onBeforeClose, onUpdateReady } from "./state/api";
   import { describeError, runAfterFlush } from "./editor/editing";
@@ -82,13 +83,24 @@
   const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
   let systemPrefersDark = $state(systemDark.matches);
   systemDark.addEventListener("change", (event) => (systemPrefersDark = event.matches));
-  const cursorColor = $derived(accentColor(accentHue, resolveTheme(theme, systemPrefersDark) === "dark"));
+  let layerColor = $state<string | null>(null);
+  const cursorColor = $derived(
+    (mapOpen && layerColor) || accentColor(accentHue, resolveTheme(theme, systemPrefersDark) === "dark"),
+  );
 
   $effect(() => {
     document.documentElement.dataset.theme = resolveTheme(theme, systemPrefersDark);
     saveTheme(localStorage, theme);
   });
 
+  $effect(() => {
+    if (cursorMode !== "custom") return;
+    const root = document.documentElement;
+    const properties = Object.entries(cursorProperties(cursorColor, cursorFill === "filled"));
+    root.dataset.customCursor = "";
+    for (const [name, value] of properties) root.style.setProperty(name, value);
+    return () => delete root.dataset.customCursor;
+  });
   $effect(() => saveCursorMode(localStorage, cursorMode));
   $effect(() => saveCursorFill(localStorage, cursorFill));
   $effect(() => saveGridSize(localStorage, gridSize));
@@ -375,6 +387,7 @@
                 {cursorMode}
                 {cursorFill}
                 {cursorColor}
+                onLayerColor={(color) => (layerColor = color)}
                 {gridSize}
                 onGridSizeChange={(size) => (gridSize = size)}
                 {entries}
@@ -399,6 +412,7 @@
                 {cursorMode}
                 {cursorFill}
                 {cursorColor}
+                onLayerColor={(color) => (layerColor = color)}
                 {gridSize}
                 onGridSizeChange={(size) => (gridSize = size)}
                 {entries}
@@ -483,7 +497,6 @@
     bind:zoomLevel
     bind:cursorMode
     bind:cursorFill
-    {cursorColor}
     bind:gridSize
     bind:showButtonIcons
     bind:uiFont
